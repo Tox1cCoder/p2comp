@@ -33,12 +33,16 @@ Re-importing a newer download of the same guide updates it and lists what change
 
 One window with five screens: the comparison with the guide, the character (equipment laid out like
 the game's inventory, with in-game style item tooltips), the passive tree map, the guide's stages,
-and settings (character, PoB folder, build imports, game data, cleanup). It checks for
+and settings (character, PoB folder and program, build imports, game data, cleanup). It checks for
 new PoB saves when the window gets focus; closing the window ends the process.
 
 The passive tree map draws the whole tree from PoB's data: your allocated nodes, the guide stage's
 nodes still to take, and the order to take them in (nearest notable first, every step reachable from
 what you have). Pick any guide stage to plan ahead.
+
+"Mở PoB" opens Path of Building (or brings it to the front); PoB reopens the build it had open. Press
+Import and Save there, come back, and the window picks the save up. The app does not log in to the
+game or use PoB's login itself.
 
 - No web server and no open port: the page is built from `src/poe2c/ui/` and handed to WebView2
   (part of Windows 11), and talks to Python through pywebview's bridge.

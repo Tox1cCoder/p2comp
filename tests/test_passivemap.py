@@ -2,7 +2,7 @@ import math
 
 import pytest
 
-from poe2c import gamedata, passivemap
+from poe2c import gamedata, passivemap, pobapp
 
 
 def tree_with_geometry():
@@ -65,3 +65,16 @@ def test_plan_without_map_asks_for_game_data(conn):
     with pytest.raises(LookupError, match="update the game data"):
         passivemap.layout(conn)
 
+
+def test_find_pob_next_to_portable_builds_folder(conn, tmp_path, monkeypatch):
+    for env in ("APPDATA", "LOCALAPPDATA", "ProgramFiles", "ProgramFiles(x86)"):
+        monkeypatch.delenv(env, raising=False)
+    (tmp_path / "POB" / "Builds").mkdir(parents=True)
+    from poe2c import character
+    character.configure(conn, None, tmp_path / "POB" / "Builds")
+    assert pobapp.find_exe(conn) is None
+    exe = tmp_path / "POB" / "Path of Building-PoE2.exe"
+    exe.write_bytes(b"MZ")
+    assert pobapp.find_exe(conn) == exe
+    with pytest.raises(ValueError):
+        pobapp.set_exe(conn, tmp_path / "missing.exe")

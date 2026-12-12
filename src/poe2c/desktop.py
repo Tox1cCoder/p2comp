@@ -18,7 +18,7 @@ from importlib import resources
 from pathlib import Path
 from typing import Any, Callable
 
-from . import builds, character, cleanup, db, gamedata, passivemap, pobfile
+from . import builds, character, cleanup, db, gamedata, passivemap, pobapp, pobfile
 
 APP_TITLE = "PoE2 Companion"
 BUILD_FILE_TYPES = ("Build guide (*.zip;*.build)", "All files (*.*)")
@@ -78,7 +78,9 @@ class Api:
 
     def settings(self) -> dict[str, Any]:
         def run(conn):
+            exe = pobapp.find_exe(conn)
             return {**character.settings(conn), "game_data": gamedata.status(conn), "database": str(db.db_path()),
+                    "pob_exe": str(exe) if exe else None,
                     "builds": builds.list_builds(conn),
                     "snapshots": conn.execute("SELECT count(*) FROM character_snapshots").fetchone()[0]}
         return _call(run)
@@ -95,6 +97,16 @@ class Api:
         if not picked:
             return None
         return _call(character.configure, None, Path(picked[0]))
+
+    def open_pob(self) -> dict[str, Any]:
+        return _call(pobapp.open_pob)
+
+    def choose_pob_exe(self) -> dict[str, Any] | None:
+        import webview
+        picked = self._window.create_file_dialog(webview.FileDialog.OPEN, file_types=("Program (*.exe)",)) if self._window else None
+        if not picked:
+            return None
+        return _call(pobapp.set_exe, Path(picked[0]))
 
     def import_build_dialog(self) -> dict[str, Any] | None:
         import webview

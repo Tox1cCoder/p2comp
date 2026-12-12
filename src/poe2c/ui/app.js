@@ -130,7 +130,17 @@ function renderTopbar(loading) {
     bar.append(h("div", { class: "fresh" + (hours > 6 ? " stale" : ""), title: ch.source },
       `Lưu trong PoB ${ago(ch.saved_at)}`, h("br"), h("span", { class: "faint", text: "Import + Save trong PoB để cập nhật" })));
   }
-  bar.append(h("button", { class: "btn", disabled: loading, onclick: () => loadOverview(true) },
+  // PoB does the game login, import and save; this app only opens it and reads the saves.
+  bar.append(h("button", {
+    class: "btn", title: "Mở Path of Building (hoặc đưa lên trước nếu đang mở). Trong PoB: Import → Save, rồi quay lại đây.",
+    onclick: async () => {
+      try {
+        const r = await api("open_pob");
+        toast(r.status === "focused" ? "PoB đang mở: Import → Save rồi quay lại đây" : "Đang mở PoB: Import → Save rồi quay lại đây");
+      } catch (e) { toast(e.message, true); }
+    },
+  }, "Mở PoB"));
+  bar.append(h("button", { class: "btn", disabled: loading, title: "Đọc bản Save mới nhất của PoB", onclick: () => loadOverview(true) },
     loading ? [h("span", { class: "spinner" }), " Đang đọc…"] : "Làm mới"));
 
   const foot = $("#nav-foot");
@@ -807,6 +817,12 @@ function settingsBody(s) {
           h("div", { class: "row", style: "margin-top:6px" },
             h("span", { class: `pill ${s.pob_builds_dir_exists ? "ok" : "bad"}`, text: s.pob_builds_dir_exists ? "có" : "không thấy" }),
             btn("Chọn thư mục…", async () => { const r = await api("choose_pob_folder"); if (r) { toast("Đã đổi thư mục"); render(); loadOverview(true); } })))),
+      h("div", { class: "field" }, h("label", { text: "Chương trình PoB" }),
+        h("div", {}, h("div", { class: "path", text: s.pob_exe || "Không tìm thấy" }),
+          h("div", { class: "row", style: "margin-top:6px" },
+            h("span", { class: `pill ${s.pob_exe ? "ok" : "bad"}`, text: s.pob_exe ? "có" : "không thấy" }),
+            btn("Chọn file…", async () => { const r = await api("choose_pob_exe"); if (r) { toast("Đã lưu"); render(); } }),
+            h("span", { class: "faint small", text: "Dùng cho nút “Mở PoB” ở thanh trên." })))),
       h("div", { class: "field" }, h("label", { text: "Import thủ công" }),
         h("div", {}, codeInput, h("div", { class: "row", style: "margin-top:6px" },
           btn("Import nhân vật", async () => {
