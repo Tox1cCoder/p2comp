@@ -1,0 +1,422 @@
+"""Character snapshots from Path of Building (PoE2), and comparison with an imported guide.
+
+Sync is lazy: there is no watcher. Each query first checks the PoB builds folder for files
+saved since the last check (a directory listing plus mtimes) and imports new saves of the
+configured character, identified by the character-name hash PoB stores on import.
+"""
+
+from __future__ import annotations
+
+import ctypes
+import hashlib
+import json
+import os
+import re
+import sqlite3
+import urllib.request
+import zlib
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+
+from . import builds, db, pobfile
+from .buildfile import clean_text
+from .builds import Resolver, _active, _passive_summary, slot_label
+
+_HASH_ATTR = re.compile(rb'lastCharacterHash="([0-9a-fA-F]+)"')
+KEY_STATS = (
+    "Life", "EnergyShield", "Mana", "Spirit", "Evasion", "Armour",
+    "FireResist", "ColdResist", "LightningResist", "ChaosResist",
+    "MovementSpeedMod", "TotalDPS", "CombinedDPS", "FullDPS", "TotalEHP",
+)
+# Guide slot codes (game inventory ids) -> PoB slot names.
+GUIDE_TO_POB_SLOT = {
+    "Weapon1": "Weapon 1", "Offhand1": "Weapon 2", "Weapon2": "Weapon 1 Swap", "Offhand2": "Weapon 2 Swap",
+    "Helm1": "Helmet", "BodyArmour1": "Body Armour", "Gloves1": "Gloves", "Boots1": "Boots",
+    "Amulet1": "Amulet", "Belt1": "Belt", "Ring1": "Ring 1", "Ring2": "Ring 2",
+}
+
+
+def _now() -> str:
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+def name_hash(name: str) -> str:
+    return hashlib.sha1(name.encode("utf-8")).hexdigest()
+
+
+# ---------------------------------------------------------------- configuration
+
+
+def _documents_dir() -> Path:
+    if os.name == "nt":
+        try:  # FOLDERID_Documents, follows OneDrive / redirected folders
+            from ctypes import wintypes
+            guid = (ctypes.c_byte * 16).from_buffer_copy(
+                bytes.fromhex("D0 9A D3 FD 8F 23 AF 46 AD B4 6C 85 48 03 69 C7".replace(" ", "")))
+            path = ctypes.c_wchar_p()
+            if ctypes.windll.shell32.SHGetKnownFolderPath(ctypes.byref(guid), 0, None, ctypes.byref(path)) == 0:
+                result = Path(path.value)
+                ctypes.windll.ole32.CoTaskMemFree(path)
+                return result
+        except (AttributeError, OSError):
+            pass
+    return Path.home() / "Documents"
+
+
+def pob_builds_dir(conn: sqlite3.Connection) -> Path:
+    configured = db.get_meta(conn, "pob_builds_dir")
+    return Path(configured) if configured else _documents_dir() / "Path of Building (PoE2)" / "Builds"
+
+
+def configure(conn: sqlite3.Connection, character: str | None = None, builds_dir: Path | None = None) -> dict[str, Any]:
+    with conn:
+        if character is not None:
+            db.set_meta(conn, "character_name", character)
+        if builds_dir is not None:
+            db.set_meta(conn, "pob_builds_dir", str(builds_dir))
+        db.set_meta(conn, "pob_scan_mtime", "0")  # rescan everything with the new settings
+    return settings(conn)
+
+
+def settings(conn: sqlite3.Connection) -> dict[str, Any]:
+    folder = pob_builds_dir(conn)
+    return {"character": db.get_meta(conn, "character_name"), "pob_builds_dir": str(folder),
+            "pob_builds_dir_exists": folder.is_dir()}
+
+
+# ---------------------------------------------------------------- import
+
+
+def _store(conn: sqlite3.Connection, snap: dict[str, Any], xml: str, character: str | None,
+           source: str, saved_at: str) -> dict[str, Any]:
+    """The original XML is kept (compressed) so parser improvements apply to old snapshots too."""
+    raw = xml.encode("utf-8")
+    digest = hashlib.sha256(raw).hexdigest()
+    existing = conn.execute("SELECT id FROM character_snapshots WHERE content_hash=?", (digest,)).fetchone()
+    if existing:
+        return {"status": "unchanged", "snapshot_id": existing["id"]}
+    with conn:
+        sid = conn.execute(
+            "INSERT INTO character_snapshots(character, level, saved_at, imported_at, source, content_hash, data) "
+            "VALUES(?,?,?,?,?,?,?)",
+            (character, snap.get("level"), saved_at, _now(), source, digest, zlib.compress(raw, 9))).lastrowid
+    return {"status": "imported", "snapshot_id": sid, "character": character, "level": snap.get("level")}
+
+
+def load_snapshot(row: sqlite3.Row) -> dict[str, Any]:
+    text = zlib.decompress(row["data"]).decode("utf-8")
+    if text.startswith("{"):  # early snapshots stored the parsed JSON
+        return json.loads(text)
+    return pobfile.parse_xml(text)
+
+
+def _character_for(conn: sqlite3.Connection, snap: dict[str, Any], explicit: str | None) -> str | None:
+    if explicit:
+        return explicit
+    configured = db.get_meta(conn, "character_name")
+    stored_hash = (snap.get("import") or {}).get("lastCharacterHash")
+    if configured and (not stored_hash or stored_hash.lower() == name_hash(configured)):
+        return configured
+    return None
+
+
+def _fetch_link(url: str) -> str:
+    m = re.match(r"https?://pobb\.in/(?:u/[^/]+/)?([\w-]+)", url)
+    if m:
+        url = f"https://pobb.in/{m.group(1)}/raw"
+    m = re.match(r"https?://poe\.ninja/poe2/pob/([\w-]+)$", url)
+    if m:
+        url = f"https://poe.ninja/poe2/pob/raw/{m.group(1)}"
+    req = urllib.request.Request(url, headers={"User-Agent": "poe2c-personal-companion"})
+    with urllib.request.urlopen(req, timeout=30) as resp:
+        return resp.read().decode("utf-8")
+
+
+def import_source(conn: sqlite3.Connection, source: str, character: str | None = None) -> dict[str, Any]:
+    """Import a PoB `.xml` file, a PoB export code, or a pobb.in / poe.ninja PoB link."""
+    path = Path(source).expanduser()
+    if len(source) < 1000 and path.is_file():
+        xml = path.read_bytes().decode("utf-8-sig")
+        snap = pobfile.parse(xml)
+        saved = datetime.fromtimestamp(path.stat().st_mtime, timezone.utc).isoformat(timespec="seconds")
+        return _store(conn, snap, xml, _character_for(conn, snap, character), str(path), saved)
+    text = _fetch_link(source) if source.startswith(("http://", "https://")) else source
+    text = text.lstrip("﻿ \t\r\n")
+    xml = text if text.startswith("<") else pobfile.decode_code(text)
+    snap = pobfile.parse_xml(xml)
+    return _store(conn, snap, xml, _character_for(conn, snap, character),
+                  source if source.startswith("http") else "pob-code", _now())
+
+
+def refresh(conn: sqlite3.Connection) -> dict[str, Any]:
+    """Import PoB saves of the configured character written since the last check."""
+    character = db.get_meta(conn, "character_name")
+    folder = pob_builds_dir(conn)
+    if not character:
+        return {"status": "not_configured", "hint": "run: poe2c character use <name>"}
+    if not folder.is_dir():
+        return {"status": "no_pob_folder", "folder": str(folder)}
+
+    since = float(db.get_meta(conn, "pob_scan_mtime") or 0)
+    wanted = name_hash(character)
+    newest = since
+    candidates = []
+    for p in folder.rglob("*.xml"):
+        try:
+            mtime = p.stat().st_mtime
+        except OSError:
+            continue
+        newest = max(newest, mtime)
+        if mtime <= since:
+            continue
+        head = p.read_bytes()[:4096]  # Import comes early in the file; avoid parsing unrelated builds
+        m = _HASH_ATTR.search(head) or _HASH_ATTR.search(p.read_bytes())
+        if m and m.group(1).decode().lower() == wanted:
+            candidates.append((mtime, p))
+
+    results = []
+    for _, p in sorted(candidates):
+        try:
+            results.append(import_source(conn, str(p), character))
+        except (pobfile.PobError, OSError, UnicodeDecodeError) as e:
+            results.append({"status": "error", "file": str(p), "error": str(e)})
+    with conn:
+        db.set_meta(conn, "pob_scan_mtime", repr(newest))
+    return {"status": "ok", "character": character, "folder": str(folder),
+            "new_snapshots": sum(r["status"] == "imported" for r in results),
+            "errors": [r for r in results if r["status"] == "error"]}
+
+
+# ---------------------------------------------------------------- views
+
+
+def _latest(conn: sqlite3.Connection, character: str | None) -> sqlite3.Row:
+    character = character or db.get_meta(conn, "character_name")
+    if character:
+        row = conn.execute("SELECT * FROM character_snapshots WHERE character=? ORDER BY saved_at DESC, id DESC LIMIT 1",
+                           (character,)).fetchone()
+    else:
+        row = conn.execute("SELECT * FROM character_snapshots ORDER BY saved_at DESC, id DESC LIMIT 1").fetchone()
+    if row is None:
+        raise LookupError(
+            f"no snapshot for {character or 'any character'}: import the character in Path of Building (PoE2) "
+            "and save it, or import a PoB code")
+    return row
+
+
+def _gem_view(res: Resolver, gem: dict[str, Any]) -> dict[str, Any]:
+    key = gem.get("id")
+    name = res.gem(key) if key else gem.get("name")
+    out = {"name": name or gem.get("name"), "level": gem.get("level"), "quality": gem.get("quality"),
+           "support": (res.gem_type(key) == "Support") if key else None}
+    if not gem.get("enabled", True):
+        out["enabled"] = False
+    return out
+
+
+def _snapshot_passives(res: Resolver, tree: dict[str, Any]) -> list[dict[str, Any]]:
+    set_of = {n: int(ws) for ws, nodes in (tree.get("weapon_sets") or {}).items() for n in nodes}
+    out = []
+    for n in tree.get("nodes") or []:
+        entry: dict[str, Any] = {"id": res.string_id(n)}
+        if n in set_of:
+            entry["weapon_set"] = set_of[n]
+        out.append(entry)
+    return out
+
+
+def key_stats(snap: dict[str, Any]) -> dict[str, Any]:
+    stats = snap.get("stats") or {}
+    out: dict[str, Any] = {k: stats[k] for k in KEY_STATS if k in stats}
+    cfg = snap.get("config") or {}
+    penalty = cfg.get("resistance_penalty")
+    if penalty is not None and any(f"{e}Resist" in stats for e in ("Fire", "Cold", "Lightning")):
+        out["resistance_penalty"] = {
+            "applied": penalty,
+            "source": "PoB default (endgame)" if cfg.get("resistance_penalty_is_default") else "PoB configuration",
+            "note": "Fire/Cold/Lightning resistances above include this penalty. In game the penalty grows by act "
+                    "(Act 1: 0%, Act 2: -10% ... endgame: -60%); `before_penalty` removes it "
+                    "(values capped at 75% may be higher in reality).",
+            "before_penalty": {e: stats[f"{e}Resist"] - penalty for e in ("Fire", "Cold", "Lightning")
+                               if f"{e}Resist" in stats},
+        }
+    return out
+
+
+def _source(row: sqlite3.Row, refresh_info: dict[str, Any] | None) -> dict[str, Any]:
+    out = {"source": row["source"], "saved_at": row["saved_at"], "imported_at": row["imported_at"],
+           "snapshot_id": row["id"]}
+    if refresh_info:
+        out["sync"] = refresh_info
+    return out
+
+
+def character_view(conn: sqlite3.Connection, character: str | None = None, sync: bool = True) -> dict[str, Any]:
+    refresh_info = refresh(conn) if sync else None
+    row = _latest(conn, character)
+    snap = load_snapshot(row)
+    res = Resolver(conn)
+    return {
+        "character": row["character"],
+        "level": snap.get("level"),
+        "class": snap.get("class"),
+        "ascendancy": snap.get("ascendancy"),
+        "league": (snap.get("import") or {}).get("lastLeague"),
+        "skills": [{"label": g.get("label") or g.get("slot"), "enabled": g["enabled"],
+                    **({"granted_by": g["source"]} if g.get("source") else {}),
+                    "gems": [_gem_view(res, x) for x in g["gems"]]} for g in snap.get("skills", [])],
+        "passives": _passive_summary(res, _snapshot_passives(res, snap.get("tree") or {})),
+        "items": snap.get("items", []),
+        "key_stats": key_stats(snap),
+        "stats_note": "calculated by Path of Building when the file was saved; depends on its configuration",
+        "unresolved_ids": sorted(res.unresolved),
+        **_source(row, refresh_info),
+    }
+
+
+def history(conn: sqlite3.Connection, character: str | None = None, limit: int = 30) -> list[dict[str, Any]]:
+    character = character or db.get_meta(conn, "character_name")
+    rows = conn.execute(
+        "SELECT id, character, level, saved_at, source FROM character_snapshots "
+        "WHERE (? IS NULL OR character=?) ORDER BY saved_at DESC, id DESC LIMIT ?",
+        (character, character, limit)).fetchall()
+    return [dict(r) for r in rows]
+
+
+# ---------------------------------------------------------------- comparison
+
+
+def _compare_skills(res: Resolver, guide_skills: list[dict[str, Any]], snap_groups: list[dict[str, Any]],
+                    level: int) -> dict[str, Any]:
+    def is_support(key: str | None) -> bool:
+        return res.gem_type(key) == "Support" if key else False
+
+    groups = []
+    for g in snap_groups:
+        if g.get("source"):  # granted by an item or the default attack, not a gem the player chose
+            continue
+        actives = [x["id"] for x in g["gems"] if x.get("id") and not is_support(x["id"])]
+        supports = [x["id"] for x in g["gems"] if x.get("id") and is_support(x["id"])]
+        groups.append({"group": g, "actives": actives, "supports": supports})
+
+    results, used = [], set()
+    for s in guide_skills:
+        if not _active(s, level):
+            continue
+        match = next((i for i, g in enumerate(groups) if s["id"] in g["actives"]), None)
+        entry: dict[str, Any] = {"skill": res.gem(s["id"])}
+        if match is None:
+            entry["status"] = "missing"
+            entry["guide_supports"] = [res.gem(x) for x in s["supports"]]
+            results.append(entry)
+            continue
+        used.add(match)
+        g = groups[match]
+        gem = next(x for x in g["group"]["gems"] if x.get("id") == s["id"])
+        entry["status"] = "disabled" if not (g["group"]["enabled"] and gem.get("enabled", True)) else "ok"
+        entry["gem_level"] = gem.get("level")
+        have = set(g["supports"])
+        missing, tier = [], []
+        for sup in s["supports"]:
+            if sup in have:
+                continue
+            fam = res.gem_family(sup)
+            same_family = [h for h in have if fam and res.gem_family(h) == fam]
+            if same_family:
+                tier.append({"guide": res.gem(sup), "have": res.gem(same_family[0])})
+            else:
+                missing.append(res.gem(sup))
+        tier_have = {t["have"] for t in tier}
+        extra = [res.gem(x) for x in g["supports"] if x not in s["supports"] and res.gem(x) not in tier_have]
+        if missing:
+            entry["supports_missing"] = missing
+        if tier:
+            entry["supports_other_tier"] = tier
+        if extra:
+            entry["supports_not_in_guide"] = extra
+        if entry["status"] == "ok" and (missing or tier):
+            entry["status"] = "supports_differ"
+        results.append(entry)
+
+    not_in_guide = [res.gem(a) for i, g in enumerate(groups) if i not in used for a in g["actives"]]
+    upcoming = [{"skill": res.gem(s["id"]), "from_level": s["from"]} for s in guide_skills if not _active(s, level)]
+    return {"guide_skills": results, "your_skills_not_in_guide": not_in_guide, "guide_skills_later": upcoming}
+
+
+def _compare_passives(res: Resolver, guide: list[dict[str, Any]], snap_tree: dict[str, Any],
+                      has_ascendancy: bool) -> dict[str, Any]:
+    have = _snapshot_passives(res, snap_tree)
+    have_ids = {p["id"] for p in have}
+    guide_ids = {p["id"] for p in guide}
+    missing = [p for p in guide if p["id"] not in have_ids]
+    extra = [p for p in have if p["id"] not in guide_ids]
+
+    def is_asc(p: dict[str, Any]) -> bool:
+        row = res.passives.get(p["id"])
+        return bool(row and row["ascendancy"])
+
+    out = {
+        "your_points": _passive_summary(res, [p for p in have if not is_asc(p)])["total_points"],
+        "guide_stage_points": _passive_summary(res, [p for p in guide if not is_asc(p)])["total_points"],
+        "missing_from_guide": _passive_summary(res, missing if has_ascendancy else [p for p in missing if not is_asc(p)]),
+        "allocated_not_in_guide": _passive_summary(res, extra),
+    }
+    locked = [p for p in missing if is_asc(p)]
+    if locked and not has_ascendancy:
+        out["ascendancy_not_unlocked"] = {
+            "note": "the character has no ascendancy yet (first Trial of Ascendancy not done); "
+                    "these are the guide's first ascendancy picks",
+            "guide_picks": _passive_summary(res, locked)["ascendancy"],
+        }
+    return out
+
+
+def _compare_gear(guide_gear: list[dict[str, Any]], items: list[dict[str, Any]], level: int) -> list[dict[str, Any]]:
+    by_slot = {it["slot"]: it for it in items}
+    out = []
+    for g in guide_gear:
+        if not _active(g, level):
+            continue
+        slot = GUIDE_TO_POB_SLOT.get(g["slot"]) or (
+            f"{g['slot'][:-1]} {g['x'] + 1}" if g["slot"] in ("Flask1", "Charm1") else g["slot"])
+        it = by_slot.get(slot)
+        out.append({
+            "slot": slot_label(g["slot"], g["x"]),
+            "guide_suggestion": clean_text(g["text"]),
+            "equipped": None if it is None else {
+                "name": it.get("name"), "base": it.get("base"), "rarity": it.get("rarity"),
+                "implicits": it.get("implicits"), "explicits": it.get("explicits")},
+        })
+    return out
+
+
+def compare(conn: sqlite3.Connection, build: str | int | None = None, level: int | None = None,
+            character: str | None = None, sync: bool = True) -> dict[str, Any]:
+    refresh_info = refresh(conn) if sync else None
+    row = _latest(conn, character)
+    snap = load_snapshot(row)
+    lvl = level or snap.get("level") or 1
+    b = builds.find_build(conn, build)
+    stage, stages = builds._stage_for_level(conn, b["id"], lvl)
+    guide = db.unpack(stage["data"])
+    res = Resolver(conn)
+
+    out = {
+        "character": row["character"], "character_level": snap.get("level"), "compared_at_level": lvl,
+        "build": b["title"],
+        "stage": {"name": stage["name"], "levels": f"{stage['level_min']}-{stage['level_max']}"},
+        "note": "the guide stage lists everything planned up to its last level, so some passives and "
+                "gear may be missing simply because the character is early in the stage",
+        "skills": _compare_skills(res, guide["skills"], snap.get("skills", []), lvl),
+        "passives": _compare_passives(res, guide["passives"], snap.get("tree") or {}, bool(snap.get("ascendancy"))),
+        "gear": _compare_gear(guide["gear"], snap.get("items", []), lvl),
+        "key_stats": key_stats(snap),
+        "unresolved_ids": sorted(res.unresolved),
+        **_source(row, refresh_info),
+    }
+    if snap.get("ascendancy") and b["ascendancy"]:
+        guide_asc = res.ascendancies.get(b["ascendancy"])
+        if guide_asc and guide_asc["name"] != snap["ascendancy"]:
+            out["warning"] = f"character is {snap['ascendancy']}, guide is {guide_asc['name']}"
+    return out
