@@ -1,0 +1,14 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+*.db
+*.db-wal
+*.db-shm
+
+# Portable Path of Building install (469 MB, Settings.xml holds the PoE login token)
+POB/
+
+# Third-party build downloads used by tests (see samples/README.md)
+samples/*.zip
+samples/*.build
