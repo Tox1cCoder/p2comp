@@ -1,0 +1,157 @@
+"""Read build guides exported as `.build` files (Mobalytics "Download build").
+
+A download is a zip with one `.build` JSON file per leveling stage. Each file has:
+author, link, name, ascendancy, skills[], passives[], inventory_slots[].
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import re
+import zipfile
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+
+from .gamedata import gem_key
+
+_LEVEL_RANGE = re.compile(r"^\s*(?:lvl|level)?\s*(\d+)\s*(?:-\s*(\d+)|(\+))", re.I)
+MAX_LEVEL = 100
+
+
+@dataclass
+class Stage:
+    name: str
+    level_min: int
+    level_max: int
+    skills: list[dict[str, Any]]
+    passives: list[dict[str, Any]]
+    gear: list[dict[str, Any]]
+    warnings: list[str] = field(default_factory=list)
+
+    def to_json(self) -> dict[str, Any]:
+        return {"skills": self.skills, "passives": self.passives, "gear": self.gear, "warnings": self.warnings}
+
+
+@dataclass
+class Guide:
+    title: str
+    author: str | None
+    link: str | None
+    ascendancy: str | None
+    source_name: str
+    content_hash: str
+    stages: list[Stage]
+
+
+_MARKUP = re.compile(r"<[^<>]*>\{([^{}]*)\}")
+
+
+def clean_text(text: str) -> str:
+    """Drop game text markup: `<rgb(242, 191, 67)>{Pounce}` -> `Pounce`."""
+    return _MARKUP.sub(r"\1", text or "")
+
+
+def _interval(obj: dict[str, Any]) -> tuple[int | None, int | None]:
+    iv = obj.get("level_interval")
+    if isinstance(iv, list) and len(iv) == 2:
+        return int(iv[0]), int(iv[1])
+    return None, None
+
+
+def _level_range(name: str) -> tuple[int, int] | None:
+    m = _LEVEL_RANGE.match(name)
+    if not m:
+        return None
+    lo = int(m.group(1))
+    hi = MAX_LEVEL if m.group(3) else int(m.group(2))
+    return (lo, hi) if lo <= hi else (hi, lo)
+
+
+def parse_stage(data: dict[str, Any]) -> Stage:
+    name = str(data.get("name") or "").strip()
+    warnings: list[str] = []
+
+    skills = []
+    for s in data.get("skills") or []:
+        lo, hi = _interval(s)
+        skills.append({
+            "id": gem_key(s["id"]),
+            "from": lo,
+            "to": hi,
+            "supports": [gem_key(x["id"]) for x in s.get("support_skills") or []],
+        })
+
+    passives, seen = [], set()
+    for p in data.get("passives") or []:
+        pid = p["id"]
+        if pid in seen:
+            warnings.append(f"duplicate passive {pid} ignored")
+            continue
+        seen.add(pid)
+        entry: dict[str, Any] = {"id": pid}
+        if p.get("weapon_set"):
+            entry["weapon_set"] = int(p["weapon_set"])
+        passives.append(entry)
+
+    gear = []
+    for g in data.get("inventory_slots") or []:
+        lo, hi = _interval(g)
+        gear.append({
+            "slot": g.get("inventory_id"),
+            "x": g.get("slot_x", 0),
+            "y": g.get("slot_y", 0),
+            "from": lo,
+            "to": hi,
+            "text": (g.get("additional_text") or "").strip(),
+        })
+
+    rng = _level_range(name)
+    if rng is None:
+        warnings.append("level range not found in stage name")
+        rng = (1, MAX_LEVEL)
+    return Stage(name=name, level_min=rng[0], level_max=rng[1], skills=skills, passives=passives, gear=gear, warnings=warnings)
+
+
+def _title_from_stage_name(name: str, fallback: str) -> str:
+    _, sep, rest = name.partition(" - ")
+    return rest.strip() if sep and rest.strip() else fallback
+
+
+def read(path: Path) -> Guide:
+    """Read a downloaded zip, a single `.build` file, or a folder of `.build` files."""
+    path = Path(path)
+    files: list[tuple[str, bytes]] = []
+    if path.is_dir():
+        files = [(p.name, p.read_bytes()) for p in sorted(path.glob("*.build"))]
+        title = path.name
+    elif zipfile.is_zipfile(path):
+        with zipfile.ZipFile(path) as zf:
+            files = [(Path(n).name, zf.read(n)) for n in sorted(zf.namelist()) if n.lower().endswith(".build")]
+        title = path.stem
+    else:
+        files = [(path.name, path.read_bytes())]
+        title = ""
+    if not files:
+        raise ValueError(f"no .build files found in {path}")
+
+    digest = hashlib.sha256()
+    raw: list[dict[str, Any]] = []
+    for fname, blob in files:
+        digest.update(fname.encode("utf-8") + b"\0" + blob + b"\0")
+        raw.append(json.loads(blob.decode("utf-8-sig")))
+
+    stages = sorted((parse_stage(d) for d in raw), key=lambda s: (s.level_min, s.level_max, s.name))
+    first = raw[0]
+    if not title:
+        title = _title_from_stage_name(str(first.get("name") or ""), path.stem)
+    return Guide(
+        title=title,
+        author=first.get("author"),
+        link=first.get("link"),
+        ascendancy=first.get("ascendancy"),
+        source_name=path.name,
+        content_hash=digest.hexdigest(),
+        stages=stages,
+    )
