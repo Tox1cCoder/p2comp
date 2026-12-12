@@ -463,6 +463,261 @@ function renderCharacter() {
   return root;
 }
 
+/* ================================================================ passive tree map */
+
+// Node kinds as sent by passivemap.py (KIND_CODES).
+const KIND = { small: 0, notable: 1, keystone: 2, jewel: 3, start: 4, attribute: 5 };
+const KIND_NAME = ["Node nhỏ", "Notable", "Keystone", "Ô jewel", "Điểm xuất phát", "Attribute"];
+const NODE_R = [20, 34, 46, 30, 40, 20];      // radius in tree units
+const NODE_MIN_PX = [1.2, 2.4, 3.4, 2.2, 3, 1.2];
+const treeState = { layout: null, stage: null, view: null, observer: null };
+
+function prepareLayout(raw) {
+  const nodes = raw.nodes.map(([id, x, y, k, g, o, a, name, stats]) => ({ id, x, y, k, g, o, a, name, stats }));
+  return { nodes, byId: new Map(nodes.map((n) => [n.id, n])), edges: raw.edges, groups: raw.groups, radii: raw.radii };
+}
+
+function renderTree() {
+  const ov = state.overview;
+  if (!ov || !ov.builds || !ov.builds.length) return empty("Chưa có build guide nào.", "Vào Cài đặt → Import build.");
+  const root = h("div", { class: "tree-page" }, h("div", { class: "muted", text: "Đang tải cây passive…" }));
+  (async () => {
+    try {
+      if (!treeState.layout) treeState.layout = prepareLayout(await api("tree_layout"));
+      const plan = await api("passive_plan", treeState.stage, state.buildId);
+      root.replaceChildren(...treeBody(plan));
+    } catch (e) {
+      root.replaceChildren(empty(e.message));
+    }
+  })();
+  return root;
+}
+
+function treeBody(plan) {
+  const L = treeState.layout;
+  const charStage = plan.character ? plan.stages.filter((s) => parseInt(s.levels, 10) <= plan.character.level).pop() : null;
+  const left = plan.order.length;
+  const pick = (idx) => { treeState.stage = idx; treeState.view = null; render(); };
+  const map = treeCanvas(plan);
+  const steps = plan.steps.map((s, i) => {
+    const node = L.byId.get(s.skill);
+    return h("button", {
+      class: "tree-step" + (i === 0 ? " first" : ""),
+      onclick: () => map.focus(node),
+      onmouseenter: () => map.highlight(s.from_step, s.to_step),
+      onmouseleave: () => map.highlight(null),
+    },
+      h("span", { class: "n", text: s.from_step === s.to_step ? `${s.to_step}` : `${s.from_step}–${s.to_step}` }),
+      h("span", { class: "t" }, s.to ? h("b", { text: s.to }) : h("span", { class: "muted", text: "Node nhỏ còn lại" }),
+        h("span", { class: "faint small", text: `  ${s.points} điểm` }),
+        i === 0 ? h("span", { class: "pill info", text: "tiếp theo" }) : null));
+  });
+
+  return [
+    h("div", { class: "tabs" }, plan.stages.map((s) => h("button", {
+      class: s.idx === plan.stage.idx ? "active" : "", onclick: () => pick(s.idx),
+    }, `lv ${s.levels}`, charStage && s.idx === charStage.idx ? h("span", { class: "cur", text: "●" }) : null))),
+    h("div", { class: "tree-legend" },
+      h("span", {}, h("i", { class: "dot alloc" }), `Đã cộng ${plan.allocated.length}`),
+      h("span", {}, h("i", { class: "dot target" }), `Guide cần thêm ${left}`),
+      plan.extra.length ? h("span", {}, h("i", { class: "dot extra" }), `Ngoài guide ${plan.extra.length}`) : null,
+      h("span", {}, h("i", { class: "dot next" }), "Cộng được ngay"),
+      h("span", { class: "faint", text: "Kéo để di chuyển · lăn chuột để zoom · số trên node = thứ tự cộng" })),
+    h("div", { class: "tree-main" },
+      map.el,
+      h("div", { class: "tree-side" },
+        h("div", { class: "section-head" }, h("h2", { text: "Thứ tự cộng" }),
+          h("span", { class: "meta", text: plan.character ? `từ ${plan.allocated.length} node của ${plan.character.character}` : "chưa có nhân vật" })),
+        steps.length ? steps : h("div", { class: "muted", text: "Đã cộng đủ passive của giai đoạn này." }),
+        plan.unresolved_ids.length ? h("div", { class: "faint small", style: "margin-top:10px", text: `Không tra được: ${plan.unresolved_ids.join(", ")}` }) : null)),
+  ];
+}
+
+function treeCanvas(plan) {
+  const L = treeState.layout;
+  const alloc = new Set(plan.allocated), guide = new Set(plan.guide), extra = new Set(plan.extra), next = new Set(plan.next);
+  const step = new Map(plan.order.map((n, i) => [n, i + 1]));
+  const isTarget = (id) => step.has(id);
+  const edgeGroups = { dim: [], alloc: [], path: [] };
+  for (const e of L.edges) {
+    const [a, b] = e;
+    if (alloc.has(a) && alloc.has(b)) edgeGroups.alloc.push(e);
+    else if ((alloc.has(a) || guide.has(a)) && (alloc.has(b) || guide.has(b)) && (isTarget(a) || isTarget(b))) edgeGroups.path.push(e);
+    else edgeGroups.dim.push(e);
+  }
+  let band = null; // [from, to] steps highlighted from the list
+
+  const canvas = h("canvas", {});
+  const tip = h("div", { class: "tree-tip", hidden: true });
+  const wrap = h("div", { class: "tree-wrap" }, canvas, tip,
+    h("div", { class: "tree-tools" },
+      h("button", { class: "btn small", title: "Phóng to", text: "+", onclick: () => zoomBy(1.5) }),
+      h("button", { class: "btn small", title: "Thu nhỏ", text: "−", onclick: () => zoomBy(1 / 1.5) }),
+      h("button", { class: "btn small", text: "Vừa khung", onclick: () => { fit(); draw(); } })));
+  const ctx = canvas.getContext("2d");
+  let W = 0, H = 0, dpr = 1, v = treeState.view;
+
+  const sx = (x) => (x - v.cx) * v.scale + W / 2;
+  const sy = (y) => (y - v.cy) * v.scale + H / 2;
+  const radius = (n) => Math.max(NODE_MIN_PX[n.k] || 1.2, (NODE_R[n.k] || 20) * v.scale);
+
+  function fit() {
+    let pts = [...plan.allocated, ...plan.guide].map((id) => L.byId.get(id)).filter(Boolean);
+    if (!pts.length) pts = L.nodes;
+    const xs = pts.map((n) => n.x), ys = pts.map((n) => n.y), pad = 500;
+    const minx = Math.min(...xs) - pad, maxx = Math.max(...xs) + pad, miny = Math.min(...ys) - pad, maxy = Math.max(...ys) + pad;
+    v = treeState.view = { cx: (minx + maxx) / 2, cy: (miny + maxy) / 2, scale: Math.min(W / (maxx - minx), H / (maxy - miny)) };
+  }
+
+  function edgePath(list) {
+    ctx.beginPath();
+    for (const [ia, ib] of list) {
+      const a = L.byId.get(ia), b = L.byId.get(ib);
+      const ax = sx(a.x), ay = sy(a.y), bx = sx(b.x), by = sy(b.y);
+      if ((ax < -60 && bx < -60) || (ax > W + 60 && bx > W + 60) || (ay < -60 && by < -60) || (ay > H + 60 && by > H + 60)) continue;
+      ctx.moveTo(ax, ay);
+      const c = a.g === b.g && a.o === b.o && a.o > 0 ? L.groups[a.g] : null;
+      if (c) { // same orbit of the same group: the game draws these as arcs
+        const ta = a.a - Math.PI / 2, tb = b.a - Math.PI / 2;
+        let d = tb - ta;
+        while (d > Math.PI) d -= 2 * Math.PI;
+        while (d < -Math.PI) d += 2 * Math.PI;
+        ctx.arc(sx(c[0]), sy(c[1]), L.radii[a.o] * v.scale, ta, ta + d, d < 0);
+      } else {
+        ctx.lineTo(bx, by);
+      }
+    }
+    ctx.stroke();
+  }
+
+  function nodeFill(n) {
+    if (alloc.has(n.id)) return extra.has(n.id) ? "#d9634f" : "#d4af5f";
+    if (isTarget(n.id)) {
+      const s = step.get(n.id);
+      if (band && (s < band[0] || s > band[1])) return "#1d5560";
+      return "#33c2d6";
+    }
+    return n.k === KIND.notable || n.k === KIND.keystone ? "#4b4d53" : "#34363b";
+  }
+
+  function draw() {
+    if (!W || !H) return;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, W, H);
+    const lw = Math.max(1, Math.min(4, 9 * v.scale));
+    ctx.lineCap = "round";
+    ctx.strokeStyle = "#25272b"; ctx.lineWidth = lw; edgePath(edgeGroups.dim);
+    ctx.strokeStyle = "#2a8fa0"; ctx.lineWidth = lw * 1.6; edgePath(edgeGroups.path);
+    ctx.strokeStyle = "#b8923f"; ctx.lineWidth = lw * 1.8; edgePath(edgeGroups.alloc);
+
+    const byColour = new Map();
+    for (const n of L.nodes) {
+      const x = sx(n.x), y = sy(n.y);
+      if (x < -20 || x > W + 20 || y < -20 || y > H + 20) continue;
+      const col = nodeFill(n);
+      if (!byColour.has(col)) byColour.set(col, []);
+      byColour.get(col).push([x, y, radius(n), n]);
+    }
+    for (const [col, list] of byColour) {
+      ctx.fillStyle = col;
+      ctx.beginPath();
+      for (const [x, y, r] of list) { ctx.moveTo(x + r, y); ctx.arc(x, y, r, 0, 2 * Math.PI); }
+      ctx.fill();
+    }
+    // Frames: notables / keystones get a ring, nodes that can be taken now a white one.
+    ctx.lineWidth = 1.2;
+    for (const list of byColour.values()) for (const [x, y, r, n] of list) {
+      if (next.has(n.id)) { ctx.strokeStyle = "#ffffff"; ctx.beginPath(); ctx.arc(x, y, r + 3, 0, 2 * Math.PI); ctx.stroke(); }
+      else if (n.k === KIND.notable || n.k === KIND.keystone) { ctx.strokeStyle = "rgba(0,0,0,.55)"; ctx.beginPath(); ctx.arc(x, y, r, 0, 2 * Math.PI); ctx.stroke(); }
+    }
+    // Step numbers and names once there is room for them.
+    ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    for (const list of byColour.values()) for (const [x, y, r, n] of list) {
+      const s = step.get(n.id);
+      const big = n.k === KIND.notable || n.k === KIND.keystone || n.k === KIND.jewel;
+      if (s && r >= 6) { ctx.font = `600 ${Math.min(13, r * 1.1)}px Segoe UI`; ctx.fillStyle = "#06222a"; ctx.fillText(String(s), x, y + 0.5); }
+      else if (s && big) { ctx.font = "600 10px Segoe UI"; ctx.fillStyle = "#7fe3f0"; ctx.fillText(String(s), x, y - r - 7); }
+      if (big && (alloc.has(n.id) || s) && v.scale > 0.09) {
+        ctx.font = "11px Segoe UI";
+        ctx.fillStyle = alloc.has(n.id) ? "#e9d39a" : "#9fe6f0";
+        ctx.fillText(n.name, x, y + r + 9);
+      }
+    }
+  }
+
+  function zoomAt(f, px, py) {
+    if (!v) return; // not laid out yet
+    const wx = (px - W / 2) / v.scale + v.cx, wy = (py - H / 2) / v.scale + v.cy;
+    v.scale = Math.max(0.01, Math.min(1.2, v.scale * f));
+    v.cx = wx - (px - W / 2) / v.scale; v.cy = wy - (py - H / 2) / v.scale;
+    draw();
+  }
+  const zoomBy = (f) => zoomAt(f, W / 2, H / 2);
+
+  function nodeAt(px, py) {
+    let best = null, bestD = 1e9;
+    for (const n of L.nodes) {
+      const dx = sx(n.x) - px, dy = sy(n.y) - py, d = dx * dx + dy * dy, r = Math.max(8, radius(n) + 3);
+      if (d < r * r && d < bestD) { best = n; bestD = d; }
+    }
+    return best;
+  }
+
+  function showTip(n, px, py) {
+    if (!n) { tip.hidden = true; return; }
+    const s = step.get(n.id);
+    const status = alloc.has(n.id) ? (extra.has(n.id) ? "Đã cộng · không có trong guide giai đoạn này" : "Đã cộng")
+      : s ? `Guide cần · bước ${s}${next.has(n.id) ? " · cộng được ngay" : ""}` : "Chưa cộng";
+    tip.replaceChildren(h("div", { class: "nm", text: n.name || "?" }), h("div", { class: "kd", text: `${KIND_NAME[n.k] || ""} · ${status}` }),
+      n.stats ? h("div", { class: "st" }, n.stats.split("\n").map((l) => h("div", { text: l }))) : null);
+    tip.hidden = false;
+    const tw = tip.offsetWidth, th = tip.offsetHeight;
+    tip.style.left = `${Math.min(px + 14, W - tw - 6)}px`;
+    tip.style.top = `${Math.min(py + 14, H - th - 6)}px`;
+  }
+
+  let drag = null;
+  canvas.addEventListener("pointerdown", (e) => { drag = { x: e.clientX, y: e.clientY, moved: false }; canvas.setPointerCapture(e.pointerId); wrap.classList.add("dragging"); });
+  canvas.addEventListener("pointerup", (e) => { drag = null; canvas.releasePointerCapture(e.pointerId); wrap.classList.remove("dragging"); });
+  canvas.addEventListener("pointermove", (e) => {
+    const r = canvas.getBoundingClientRect();
+    if (drag) {
+      v.cx -= (e.clientX - drag.x) / v.scale; v.cy -= (e.clientY - drag.y) / v.scale;
+      drag.x = e.clientX; drag.y = e.clientY;
+      tip.hidden = true;
+      draw();
+    } else {
+      showTip(nodeAt(e.clientX - r.left, e.clientY - r.top), e.clientX - r.left, e.clientY - r.top);
+    }
+  });
+  canvas.addEventListener("pointerleave", () => (tip.hidden = true));
+  canvas.addEventListener("wheel", (e) => {
+    e.preventDefault();
+    const r = canvas.getBoundingClientRect();
+    zoomAt(e.deltaY < 0 ? 1.2 : 1 / 1.2, e.clientX - r.left, e.clientY - r.top);
+  }, { passive: false });
+  canvas.addEventListener("dblclick", (e) => { const r = canvas.getBoundingClientRect(); zoomAt(1.8, e.clientX - r.left, e.clientY - r.top); });
+
+  if (treeState.observer) treeState.observer.disconnect();
+  treeState.observer = new ResizeObserver(() => {
+    const w = wrap.clientWidth, hgt = wrap.clientHeight;
+    if (!w || !hgt) return;
+    dpr = window.devicePixelRatio || 1;
+    W = w; H = hgt;
+    canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
+    canvas.style.width = `${W}px`; canvas.style.height = `${H}px`;
+    if (!v) fit();
+    draw();
+  });
+  treeState.observer.observe(wrap);
+
+  return {
+    el: wrap,
+    focus(n) { if (!n || !v) return; v.cx = n.x; v.cy = n.y; v.scale = Math.max(v.scale, 0.22); draw(); },
+    highlight(from, to) { band = from == null ? null : [from, to]; draw(); },
+  };
+}
+
 /* ================================================================ guide view */
 
 function renderGuide() {
@@ -608,7 +863,7 @@ function settingsBody(s) {
 
 /* ================================================================ routing */
 
-const VIEWS = { compare: renderCompare, character: renderCharacter, guide: renderGuide, settings: renderSettings };
+const VIEWS = { compare: renderCompare, character: renderCharacter, tree: renderTree, guide: renderGuide, settings: renderSettings };
 
 function render() {
   const view = $("#view");

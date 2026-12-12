@@ -31,9 +31,14 @@ Re-importing a newer download of the same guide updates it and lists what change
 .venv\Scripts\poe2c-app          # or: .venv\Scripts\poe2c app [--debug]
 ```
 
-One window with four screens: the comparison with the guide, the character, the guide's stages
-and settings (character, PoB folder, build imports, game data, cleanup). It checks for new PoB
-saves when the window gets focus; closing the window ends the process.
+One window with five screens: the comparison with the guide, the character (equipment laid out like
+the game's inventory, with in-game style item tooltips), the passive tree map, the guide's stages,
+and settings (character, PoB folder, build imports, game data, cleanup). It checks for
+new PoB saves when the window gets focus; closing the window ends the process.
+
+The passive tree map draws the whole tree from PoB's data: your allocated nodes, the guide stage's
+nodes still to take, and the order to take them in (nearest notable first, every step reachable from
+what you have). Pick any guide stage to plan ahead.
 
 - No web server and no open port: the page is built from `src/poe2c/ui/` and handed to WebView2
   (part of Windows 11), and talks to Python through pywebview's bridge.

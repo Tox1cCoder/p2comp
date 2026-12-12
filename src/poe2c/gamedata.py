@@ -18,7 +18,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from . import db, luadata
+from . import db, luadata, passivemap
 
 REPO = "PathOfBuildingCommunity/PathOfBuilding-PoE2"
 USER_AGENT = "poe2c-personal-companion"
@@ -134,6 +134,8 @@ def load(conn: sqlite3.Connection, src: Sources) -> dict[str, Any]:
             node.get("ascendancyName"), "\n".join(stats) if isinstance(stats, list) else None,
         ))
 
+    layout = passivemap.build_layout(tree, _passive_kind)
+
     asc_rows = []
     for cls in tree["classes"]:
         for i, asc in enumerate(cls.get("ascendancies") or [], start=1):
@@ -147,11 +149,13 @@ def load(conn: sqlite3.Connection, src: Sources) -> dict[str, Any]:
                          [(k, *v) for k, v in gem_rows.items()])
         conn.executemany("INSERT OR REPLACE INTO passives VALUES(?,?,?,?,?,?)", passive_rows)
         conn.executemany("INSERT INTO ascendancies VALUES(?,?,?)", asc_rows)
+        passivemap.save_layout(conn, layout)
         db.set_meta(conn, "gamedata_origin", src.origin)
         db.set_meta(conn, "gamedata_tree_version", src.tree_version)
         db.set_meta(conn, "gamedata_updated_at", datetime.now(timezone.utc).isoformat(timespec="seconds"))
     return {"origin": src.origin, "tree_version": src.tree_version, "gems": len(gem_rows),
-            "passives": len(passive_rows), "ascendancies": len(asc_rows)}
+            "passives": len(passive_rows), "ascendancies": len(asc_rows),
+            "map_nodes": len(layout["nodes"]) if layout else 0}
 
 
 def update(conn: sqlite3.Connection, local: Path | None = None, ref: str | None = None) -> dict[str, Any]:
@@ -176,4 +180,5 @@ def status(conn: sqlite3.Connection) -> dict[str, Any]:
         "updated_at": db.get_meta(conn, "gamedata_updated_at"),
         "gems": conn.execute("SELECT count(*) FROM gems").fetchone()[0],
         "passives": conn.execute("SELECT count(*) FROM passives").fetchone()[0],
+        "has_tree_map": conn.execute("SELECT count(*) FROM tree_layout").fetchone()[0] > 0,
     }

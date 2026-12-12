@@ -10,7 +10,7 @@ from typing import Any
 from mcp.server.mcpserver import MCPServer
 from mcp_types import ToolAnnotations
 
-from . import builds, db, gamedata, pobfile
+from . import builds, db, gamedata, passivemap, pobfile
 from . import character as character_mod
 
 INSTRUCTIONS = """\
@@ -103,6 +103,24 @@ def compare_to_build(build: str | None = None, level: int | None = None) -> dict
         level: level to compare at; defaults to the character's level.
     """
     return _guard(character_mod.compare, build, level)
+
+
+@server.tool(annotations=SYNCING)
+def get_passive_path(stage: int | None = None, build: str | None = None) -> dict[str, Any]:
+    """The order to allocate the guide's passives from what the character already has: steps of
+    small nodes leading to each notable / keystone, nearest branch first. Every step is reachable
+    from already allocated nodes.
+
+    Args:
+        stage: guide stage index (0 = first, see list_builds); defaults to the stage for the character's level.
+        build: build id or part of its title; optional when only one build is imported.
+    """
+    def run(conn: sqlite3.Connection) -> dict[str, Any]:
+        plan = passivemap.plan(conn, stage, build, sync=True)
+        keep = ("build", "stage", "character", "steps", "unresolved_ids")
+        return {**{k: plan[k] for k in keep}, "points_allocated": len(plan["allocated"]),
+                "points_to_take": len(plan["order"]), "allocated_not_in_guide": len(plan["extra"])}
+    return _guard(run)
 
 
 @server.tool(annotations=READ_ONLY)

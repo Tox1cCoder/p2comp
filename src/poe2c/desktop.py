@@ -18,7 +18,7 @@ from importlib import resources
 from pathlib import Path
 from typing import Any, Callable
 
-from . import builds, character, cleanup, db, gamedata, pobfile
+from . import builds, character, cleanup, db, gamedata, passivemap, pobfile
 
 APP_TITLE = "PoE2 Companion"
 BUILD_FILE_TYPES = ("Build guide (*.zip;*.build)", "All files (*.*)")
@@ -64,6 +64,15 @@ class Api:
 
     def history(self) -> Any:
         return _call(character.history)
+
+    # ------------------------------------------------------------ passive tree map
+
+    def tree_layout(self) -> dict[str, Any]:
+        """Positions, links and names of the whole tree (about 0.7 MB): the page asks once and keeps it."""
+        return _call(passivemap.layout)
+
+    def passive_plan(self, stage: int | None = None, build: str | int | None = None) -> dict[str, Any]:
+        return _call(passivemap.plan, None if stage is None else int(stage), build or None)
 
     # ------------------------------------------------------------ settings & imports
 

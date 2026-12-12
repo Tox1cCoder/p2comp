@@ -35,6 +35,12 @@ CREATE TABLE IF NOT EXISTS passives(
 ) WITHOUT ROWID;
 CREATE INDEX IF NOT EXISTS passives_skill ON passives(skill);
 
+-- Passive tree map (positions, links, names): one zlib-compressed JSON row, see passivemap.py.
+CREATE TABLE IF NOT EXISTS tree_layout(
+    id   INTEGER PRIMARY KEY CHECK (id = 1),
+    data BLOB NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS ascendancies(
     code       TEXT PRIMARY KEY,          -- e.g. Ranger1
     class_name TEXT NOT NULL,
