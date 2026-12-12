@@ -5,10 +5,14 @@ description = "Personal Path of Exile 2 companion: build guides, character snaps
 requires-python = ">=3.10"
 dependencies = [
     "mcp>=1.2",
+    "pywebview>=6.2",
 ]
 
 [project.scripts]
 poe2c = "poe2c.cli:main"
+
+[project.gui-scripts]
+poe2c-app = "poe2c.desktop:main"
 
 [dependency-groups]
 dev = ["pytest>=8"]

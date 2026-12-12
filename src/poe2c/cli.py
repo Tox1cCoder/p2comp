@@ -65,12 +65,18 @@ def main(argv: list[str] | None = None) -> int:
                     help="also delete character snapshots older than the newest N per character")
 
     sub.add_parser("mcp", help="run the MCP server on stdio (started by Claude Code)")
+    app = sub.add_parser("app", help="open the desktop window")
+    app.add_argument("--debug", action="store_true", help="enable WebView2 developer tools")
 
     args = ap.parse_args(argv)
 
     if args.cmd == "mcp":
         from . import mcp_server
         mcp_server.run()
+        return 0
+    if args.cmd == "app":
+        from . import desktop
+        desktop.main(debug=args.debug)
         return 0
     if args.cmd == "clean":
         from . import cleanup

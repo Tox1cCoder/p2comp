@@ -1,7 +1,7 @@
 # poe2c: personal Path of Exile 2 companion
 
 Local tool that imports build guides (Mobalytics "Download build" zips) and answers
-"what should I have at level N" through a CLI and an MCP server for Claude Code.
+"what should I have at level N" through a desktop window, a CLI and an MCP server for Claude Code.
 Nothing runs in the background: every command starts, does its job and exits.
 
 ## Setup
@@ -24,6 +24,23 @@ release data is unusable. `--from <PoB2 folder>` reads a local install instead, 
 ```
 
 Re-importing a newer download of the same guide updates it and lists what changed.
+
+## Desktop app
+
+```
+.venv\Scripts\poe2c-app          # or: .venv\Scripts\poe2c app [--debug]
+```
+
+One window with four screens: the comparison with the guide, the character, the guide's stages
+and settings (character, PoB folder, build imports, game data, cleanup). It checks for new PoB
+saves when the window gets focus; closing the window ends the process.
+
+- No web server and no open port: the page is built from `src/poe2c/ui/` and handed to WebView2
+  (part of Windows 11), and talks to Python through pywebview's bridge.
+- The WebView2 profile is temporary and deleted on exit; UI preferences live in the database.
+- GPU acceleration is off to save memory (about 175 MB in total). Set `POE2C_GPU=1` to turn it on.
+- `poe2c-app.exe` is created by `uv sync`. If `uv sync` fails because `poe2c.exe` is in use,
+  close Claude Code (it runs the MCP server) and run it again.
 
 ## Character (from Path of Building PoE2)
 
