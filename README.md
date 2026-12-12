@@ -1,0 +1,81 @@
+# poe2c: personal Path of Exile 2 companion
+
+Local tool that imports build guides (Mobalytics "Download build" zips) and answers
+"what should I have at level N" through a CLI and an MCP server for Claude Code.
+Nothing runs in the background: every command starts, does its job and exits.
+
+## Setup
+
+```
+uv sync
+.venv\Scripts\poe2c gamedata update      # gem / passive names from Path of Building (PoE2)
+```
+
+`gamedata update` uses the latest PoB2 release and falls back to the `dev` branch when the
+release data is unusable. `--from <PoB2 folder>` reads a local install instead, `--ref <tag>` pins a version.
+
+## Use
+
+```
+.venv\Scripts\poe2c import "samples\[1.0] Ice Shot Deadeye Leveling Guide by Fubgun.zip"
+.venv\Scripts\poe2c builds
+.venv\Scripts\poe2c stage 35            # skills, supports, passives, gear at level 35
+.venv\Scripts\poe2c diff 41 42          # what changes between two stages
+```
+
+Re-importing a newer download of the same guide updates it and lists what changed.
+
+## Character (from Path of Building PoE2)
+
+```
+.venv\Scripts\poe2c character use xarcstark   # which character to follow
+.venv\Scripts\poe2c character show            # latest snapshot
+.venv\Scripts\poe2c compare                   # character vs the guide stage for its level
+.venv\Scripts\poe2c character history
+```
+
+To update: in PoB2, Import/Export Build → import the character → Save. There is no watcher:
+`show`, `compare` and the MCP tools check the PoB builds folder for new saves each time they run
+and import saves whose import hash matches the followed character. Other builds in the folder are ignored.
+
+The folder defaults to `Documents\Path of Building (PoE2)\Builds`; change it with
+`character use --dir <folder>`. A PoB code or a pobb.in / poe.ninja PoB link also works:
+`poe2c character import <code-or-link>`.
+
+Stats (Life, resistances, DPS…) are what PoB calculated when the file was saved.
+
+## Claude Code
+
+`.mcp.json` registers the MCP server for sessions started in this folder (it holds this
+machine's absolute path; adjust it after cloning elsewhere). To use it everywhere:
+
+```
+claude mcp add --scope user poe2 -- <repo>\.venv\Scripts\poe2c.exe mcp
+```
+
+Tools: `list_builds`, `get_build_stage`, `compare_build_stages`, `import_build`, `get_character`,
+`compare_to_build`, `get_character_history`, `import_character`, `get_status`.
+
+## Data
+
+One SQLite file at `%LOCALAPPDATA%\poe2-companion\poe2c.db` (override with `POE2C_HOME`).
+Delete it to reset. Build stages are stored compressed; game data is a compact lookup only.
+
+## Clean up
+
+```
+.venv\Scripts\poe2c clean --dry-run        # list what would go
+.venv\Scripts\poe2c clean                  # remove it and compact the database
+.venv\Scripts\poe2c clean --keep-snapshots 20   # also drop older character snapshots
+```
+
+Removes Python caches and build output in the project (never `.venv\` or `POB\`), pytest's
+temp folders, and compacts the SQLite file. Snapshots are only deleted with `--keep-snapshots`.
+
+## Tests
+
+```
+uv run pytest
+```
+
+Tests that need the sample guide download are skipped when it is missing (see `samples/README.md`).

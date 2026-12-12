@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "poe2": {
+      "command": "C:\\Users\\Admin\\Documents\\poe2-companion\\.venv\\Scripts\\poe2c.exe",
+      "args": ["mcp"]
+    }
+  }
+}
