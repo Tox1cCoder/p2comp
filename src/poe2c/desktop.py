@@ -10,7 +10,6 @@ from __future__ import annotations
 
 import json
 import os
-import sys
 import time
 import webbrowser
 from contextlib import closing
@@ -167,9 +166,10 @@ def _inline_safe(text: str) -> str:
 
 
 def _icon() -> str | None:
-    # A built exe carries the icon itself; from source the window would show python.exe's.
+    # Given as a file so the window gets every size (16 px title bar, 24-48 px taskbar). Without it
+    # pywebview takes the exe's single 32 px icon and the taskbar shows a scaled copy.
     icon = resources.files("poe2c") / "ui" / "app.ico"
-    return str(icon) if not getattr(sys, "frozen", False) and icon.is_file() else None
+    return str(icon) if icon.is_file() else None
 
 
 def _open_window(**kwargs: Any):

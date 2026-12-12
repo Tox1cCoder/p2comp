@@ -1,7 +1,8 @@
 """Draw the app icon (a four-facet gold gem on a dark tile) and write src/poe2c/ui/app.ico.
 
-Pure Python, no image library: each size is rendered with 4x4 supersampling and stored as a PNG
-inside the .ico (supported since Windows Vista). Run again only to change the design.
+Pure Python, no image library: each size is rendered with 4x4 supersampling. Sizes below 256 are
+stored as 32-bit BMP (what WinForms' Icon class and the taskbar read reliably), 256 as PNG.
+Run again only to change the design.
 """
 
 from __future__ import annotations
@@ -44,11 +45,12 @@ def _sample(x: float, y: float, size: int) -> tuple[int, int, int, int]:
     return (0, 0, 0, 0)
 
 
-def render(size: int) -> bytes:
-    rows = bytearray()
+def render(size: int) -> list[bytes]:
+    """RGBA rows, top to bottom."""
+    out = []
     n = SS * SS
     for py in range(size):
-        rows.append(0)  # PNG filter: none
+        rows = bytearray()
         for px in range(size):
             acc = [0, 0, 0, 0]
             for sy in range(SS):
@@ -60,10 +62,20 @@ def render(size: int) -> bytes:
                 rows += bytes((acc[0] // alpha, acc[1] // alpha, acc[2] // alpha, alpha // n))
             else:
                 rows += b"\0\0\0\0"
-    return _png(size, bytes(rows))
+        out.append(bytes(rows))
+    return out
 
 
-def _png(size: int, raw: bytes) -> bytes:
+def _bmp(size: int, rows: list[bytes]) -> bytes:
+    """Icon-style DIB: header with double height, BGRA pixels bottom-up, then an all-opaque AND mask."""
+    header = struct.pack("<IiiHHIIiiII", 40, size, size * 2, 1, 32, 0, 0, 0, 0, 0, 0)
+    pixels = b"".join(bytes(b for i in range(0, len(r), 4) for b in (r[i + 2], r[i + 1], r[i], r[i + 3])) for r in reversed(rows))
+    mask = b"\0" * (((size + 31) // 32) * 4 * size)
+    return header + pixels + mask
+
+
+def _png(size: int, rows: list[bytes]) -> bytes:
+    raw = b"".join(b"\0" + r for r in rows)  # PNG filter "none" before each row
     def chunk(kind: bytes, data: bytes) -> bytes:
         return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
     ihdr = struct.pack(">IIBBBBB", size, size, 8, 6, 0, 0, 0)  # 8-bit RGBA
@@ -71,7 +83,7 @@ def _png(size: int, raw: bytes) -> bytes:
 
 
 def main() -> None:
-    images = [(s, render(s)) for s in SIZES]
+    images = [(s, _png(s, render(s)) if s >= 256 else _bmp(s, render(s))) for s in SIZES]
     header = struct.pack("<HHH", 0, 1, len(images))
     offset = len(header) + 16 * len(images)
     entries, blobs = b"", b""
