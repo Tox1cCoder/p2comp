@@ -78,6 +78,8 @@ const state = {
   buildId: null,
   prefs: { resistPenalty: null },
   guideStage: null,   // selected stage index in the guide view
+  gearSel: null,      // selected equipment slot (PoB slot name)
+  weaponSet: 1,
   busy: false,
 };
 
@@ -211,24 +213,148 @@ function passiveBlock(p) {
   return parts;
 }
 
-function itemCell(it) {
-  if (!it) return h("div", { class: "faint", text: "Trống" });
-  const mods = [...(it.implicits || []), ...(it.explicits || [])].map(modText);
-  return h("div", {},
-    h("div", { class: `item-name rarity-${it.rarity || "NORMAL"}`, text: it.name || "?" }),
-    it.base && it.base !== it.name ? h("div", { class: "faint small", text: it.base }) : null,
-    mods.length ? h("div", { class: "mods" }, mods.map((m) => h("div", { text: m }))) : null);
+/* ================================================================ equipment (in-game style) */
+
+// Paper doll on an 8-column grid, slots sized like the game's (weapon 2x4, body 2x3, ring 1x1...).
+// [slot key, grid-column, grid-row]; keys are Path of Building slot names.
+const DOLL = [
+  ["Weapon 1", "1/3", "1/5"], ["Helmet", "4/6", "1/3"], ["Weapon 2", "7/9", "1/5"],
+  ["Amulet", "6/7", "2/3"], ["Ring 1", "3/4", "4/5"], ["Body Armour", "4/6", "3/6"], ["Ring 2", "6/7", "4/5"],
+  ["Gloves", "1/3", "5/7"], ["Belt", "4/6", "6/7"], ["Boots", "7/9", "5/7"],
+  ["Flask 1", "2/3", "8/10"], ["Flask 2", "7/8", "8/10"],
+];
+const CHARMS = ["Charm 1", "Charm 2", "Charm 3"];
+const ONE_BY_ONE = new Set(["Amulet", "Ring 1", "Ring 2", ...CHARMS]);
+const SLOT_SHORT = {
+  "Weapon 1": "Main hand", "Weapon 2": "Off hand", "Weapon 1 Swap": "Main hand", "Weapon 2 Swap": "Off hand",
+  Helmet: "Helmet", "Body Armour": "Body", Gloves: "Gloves", Boots: "Boots", Amulet: "Amulet",
+  "Ring 1": "Ring", "Ring 2": "Ring", Belt: "Belt", "Flask 1": "Life flask", "Flask 2": "Mana flask",
+  "Charm 1": "Charm", "Charm 2": "Charm", "Charm 3": "Charm",
+};
+const SWAP = { "Weapon 1": "Weapon 1 Swap", "Weapon 2": "Weapon 2 Swap" };
+const MOD_TAGS = ["fractured", "crafted", "enchant", "rune", "desecrated", "mutated"];
+
+function rarityClass(it) { return `r-${String((it && it.rarity) || "NORMAL").toLowerCase()}`; }
+
+// Tooltip laid out like the game's: header in the rarity colour, properties, requirements, mods.
+function itemTooltip(it, kicker) {
+  const props = { ...(it.properties || {}) };
+  const take = (k) => { const v = props[k]; delete props[k]; return v; };
+  const itemLevel = take("Item Level"), levelReq = take("LevelReq"), quality = take("Quality");
+  ["Unique ID", "other", "Radius", "Limited to"].forEach(take);
+  const groups = [];
+  const prop = (k, v) => h("div", {}, h("span", { class: "k", text: `${k}: ` }), h("span", { class: "v", text: v }));
+  const top = [];
+  if (Number(quality) > 0) top.push(prop("Quality", `+${quality}%`));
+  Object.entries(props).forEach(([k, v]) => top.push(prop(k, v)));
+  if (top.length) groups.push(top);
+  const req = [];
+  if (Number(levelReq) > 0) req.push(prop("Requires", `Level ${levelReq}`));
+  if (itemLevel) req.push(prop("Item Level", itemLevel));
+  if (req.length) groups.push(req);
+  const modLine = (m, extra) => {
+    const tags = typeof m === "string" ? [] : m.tags || [];
+    const tag = tags.find((t) => MOD_TAGS.includes(t));
+    return h("div", { class: `tt-mod${extra ? " " + extra : ""}${tag ? " " + tag : ""}`, title: tags.join(", ") || null, text: modText(m) });
+  };
+  if ((it.implicits || []).length) groups.push(it.implicits.map((m) => modLine(m, "implicit")));
+  if ((it.explicits || []).length) groups.push(it.explicits.map((m) => modLine(m)));
+  if ((it.flags || []).length) groups.push(it.flags.map((f) => h("div", { class: "tt-flag", text: f })));
+
+  const showBase = it.base && it.base !== it.name;
+  return h("div", { class: `tt ${rarityClass(it)}` },
+    h("div", { class: "tt-head" },
+      kicker ? h("div", { class: "tt-kicker", text: kicker }) : null,
+      h("div", { class: "tt-name", text: it.name || "?" }),
+      showBase ? h("div", { class: "tt-name", text: it.base }) : null),
+    groups.length ? h("div", { class: "tt-body" }, groups.map((g, i) => [i ? h("div", { class: "tt-sep" }) : null, g])) : null);
 }
 
-function gearBlock(gear) {
-  if (!gear.length) return h("div", { class: "muted", text: "Guide không gợi ý đồ cho level này." });
-  return h("div", { class: "gear" },
-    h("div", { class: "h", text: "Ô" }), h("div", { class: "h", text: "Guide gợi ý" }), h("div", { class: "h", text: "Đang đeo" }),
-    gear.map((g) => [
-      h("div", { class: "slot", text: g.slot }),
-      h("div", { class: "pre", text: g.guide_suggestion }),
-      itemCell(g.equipped),
-    ]));
+// The guide author's free text, shown in the same frame: first line is the base, "1. ..." lines are
+// the wanted mods in priority order, anything else is a note.
+function guideTooltip(entries) {
+  return entries.map((g) => {
+    const lines = (g.text || "").split("\n").map((l) => l.trim());
+    const title = lines.shift() || g.slot;
+    const mods = [], notes = [];
+    lines.filter(Boolean).forEach((l) => {
+      const m = l.match(/^(\d+)[.)]\s*(.*)$/);
+      if (m) mods.push(h("div", { class: "tt-mod" }, h("span", { class: "prio", text: m[1] }), m[2]));
+      else notes.push(h("div", { text: l }));
+    });
+    const kicker = "Guide gợi ý" + (g.from_level ? ` · từ lv ${g.from_level}` : "");
+    return h("div", { class: "tt guide" },
+      h("div", { class: "tt-head" }, h("div", { class: "tt-kicker", text: kicker }), h("div", { class: "tt-name", text: title })),
+      mods.length || notes.length ? h("div", { class: "tt-body" }, mods,
+        mods.length && notes.length ? h("div", { class: "tt-sep" }) : null,
+        notes.length ? h("div", { class: "tt-note" }, notes) : null) : null);
+  });
+}
+
+// mode: "char" (what you wear), "compare" (what you wear + the guide), "guide" (the guide only).
+// guideGear: [{slot_key, slot, text, from_level}].
+function equipmentPanel(items, guideGear, mode) {
+  const bySlot = Object.fromEntries((items || []).map((it) => [it.slot, it]));
+  const guide = {};
+  (guideGear || []).forEach((g) => (guide[g.slot_key] = guide[g.slot_key] || []).push(g));
+  const hasSwap = ["Weapon 1 Swap", "Weapon 2 Swap"].some((k) => bySlot[k] || guide[k]);
+  if (!hasSwap) state.weaponSet = 1;
+  const keyFor = (k) => (state.weaponSet === 2 && SWAP[k]) || k;
+  const filled = (k) => bySlot[k] || guide[k];
+  if (!state.gearSel || !filled(state.gearSel)) {
+    state.gearSel = [...DOLL.map((d) => keyFor(d[0])), ...CHARMS].find(filled) || keyFor("Weapon 1");
+  }
+
+  const root = h("div", { class: "equip" });
+  let preview = null; // slot under the mouse
+
+  const cell = (baseKey, col, row) => {
+    const key = keyFor(baseKey);
+    const it = bySlot[key], g = guide[key];
+    const cls = ["slot-cell"];
+    if (it) cls.push("has", rarityClass(it));
+    else if (g && mode === "guide") cls.push("suggest");
+    if (g && mode === "compare" && !it) cls.push("wanted");
+    if (key === state.gearSel) cls.push("sel");
+    if (ONE_BY_ONE.has(key)) cls.push("tiny");
+    const text = it ? it.name : g && mode === "guide" ? (g[0].text || "").split("\n")[0] : SLOT_SHORT[key] || key;
+    return h("button", {
+      class: cls.join(" "), style: col ? `grid-column:${col};grid-row:${row}` : null,
+      onclick: () => { state.gearSel = key; draw(); },
+      onmouseenter: () => { preview = key; drawDetail(); },
+      onmouseleave: () => { preview = null; drawDetail(); },
+    },
+      h("span", { class: "slot-text", text }),
+      g && mode === "compare" ? h("span", { class: "mark", title: "Guide có gợi ý cho ô này", text: "◆" }) : null,
+      g && mode === "guide" && g[0].from_level ? h("span", { class: "from", text: `lv ${g[0].from_level}` }) : null);
+  };
+
+  const detail = h("div", { class: "equip-detail" });
+  const drawDetail = () => {
+    const key = preview || state.gearSel;
+    const it = bySlot[key], g = guide[key] || [];
+    const label = (SLOT_SHORT[key] || key) + (SWAP["Weapon 1"] === key || SWAP["Weapon 2"] === key ? " (bộ II)" : "");
+    const parts = [h("div", { class: "equip-slot-name", text: label })];
+    if (mode !== "guide") parts.push(it ? itemTooltip(it, mode === "compare" ? "Đang mặc" : null) : h("div", { class: "muted", text: "Ô trống." }));
+    if (mode !== "char") parts.push(...(g.length ? guideTooltip(g) : [h("div", { class: "muted small", text: mode === "compare" ? "Guide không gợi ý ô này ở level này." : "Guide không gợi ý ô này." })]));
+    detail.replaceChildren(...parts);
+  };
+
+  const draw = () => {
+    const doll = h("div", { class: "doll" },
+      DOLL.map(([k, c, r]) => cell(k, c, r)),
+      h("div", { class: "charms" }, CHARMS.map((k) => cell(k))));
+    const top = h("div", { class: "doll-top" },
+      hasSwap ? h("div", { class: "seg" }, [1, 2].map((n) => h("button", {
+        class: state.weaponSet === n ? "active" : "", onclick: () => { state.weaponSet = n; draw(); }, text: n === 1 ? "Bộ vũ khí I" : "Bộ vũ khí II",
+      }))) : null,
+      mode === "compare" ? h("span", { class: "faint small" }, h("span", { class: "accent", text: "◆" }), " guide có gợi ý  ·  viền đứt: ô trống mà guide cần") : null,
+      mode === "guide" ? h("span", { class: "faint small", text: "Gợi ý của tác giả, không phải item thật. Bấm vào ô để xem." }) : null);
+    root.replaceChildren(h("div", { class: "equip-left" }, top, doll), detail);
+    drawDetail();
+  };
+  draw();
+  return root;
 }
 
 function resistBlock(ks) {
@@ -299,7 +425,7 @@ function renderCompare() {
 
     section("Passive", null, passiveBlock(c.passives)),
     resistBlock(c.key_stats),
-    section("Trang bị", "gợi ý của tác giả guide, không phải item thật", gearBlock(c.gear)),
+    section("Trang bị", "đang mặc, đặt cạnh gợi ý của guide", equipmentPanel(ch.items, c.gear.map((g) => ({ ...g, text: g.guide_suggestion })), "compare")),
     c.unresolved_ids && c.unresolved_ids.length ? h("div", { class: "faint small", text: `Không tra được tên: ${c.unresolved_ids.join(", ")}` }) : null);
 }
 
@@ -326,8 +452,7 @@ function renderCharacter() {
       [...p.keystones, ...p.notables].length ? h("div", { class: "grid cols-3" }, [...p.keystones.map((n) => notableCard(n, "keystone")), ...p.notables.map((n) => notableCard(n))]) : null,
       p.ascendancy.length ? h("div", { style: "margin-top:10px" }, h("span", { class: "muted small", text: "Ascendancy: " }), p.ascendancy.map((n) => h("span", { class: "chip", title: (n.stats || []).join("\n"), text: n.name }))) : null,
       h("div", { style: "margin-top:10px" }, smallChips(p.small_nodes))),
-    section("Trang bị", null,
-      h("div", { class: "grid cols-3" }, ch.items.map((it) => h("div", { class: "card" }, h("div", { class: "faint small", style: "margin-bottom:4px", text: it.label }), itemCell(it))))));
+    section("Trang bị", "di chuột hoặc bấm vào ô để xem", equipmentPanel(ch.items, null, "char")));
   const hist = h("div", {}, h("div", { class: "muted", text: "Đang tải…" }));
   root.append(section("Lịch sử", "mỗi lần Save trong PoB", hist));
   api("history").then((rows) => {
@@ -394,9 +519,7 @@ function guideStageBody(st, changes) {
     h("div", { class: "grid cols-3" }, [...p.keystones.map((n) => notableCard(n, "keystone")), ...p.notables.map((n) => notableCard(n))]),
     p.ascendancy.length ? h("div", { style: "margin-top:10px" }, h("span", { class: "muted small", text: "Ascendancy: " }), p.ascendancy.map((n) => h("span", { class: "chip", title: (n.stats || []).join("\n"), text: n.name }))) : null,
     h("div", { style: "margin-top:10px" }, smallChips(p.small_nodes))));
-  out.push(section("Trang bị", "gợi ý của tác giả", h("div", { class: "grid cols-3" }, st.gear.map((g) => h("div", { class: "card" },
-    h("div", { class: "row", style: "margin-bottom:4px" }, h("span", { class: "faint small", text: g.slot }), g.from_level ? h("span", { class: "faint small", text: `· từ lv ${g.from_level}` }) : null),
-    h("div", { class: "pre small", text: g.suggestion }))))));
+  out.push(section("Trang bị", "gợi ý của tác giả", equipmentPanel([], st.gear.map((g) => ({ ...g, text: g.suggestion })), "guide")));
   return out;
 }
 
@@ -493,7 +616,7 @@ function render() {
   const sameView = view.dataset.view === state.view;
   view.replaceChildren(VIEWS[state.view]());
   view.dataset.view = state.view;
-  if (sameView) view.scrollTop = scroll;
+  view.scrollTop = sameView ? scroll : 0;
   document.querySelectorAll(".nav nav button").forEach((b) => b.classList.toggle("active", b.dataset.view === state.view));
 }
 

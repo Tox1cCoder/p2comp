@@ -158,6 +158,7 @@ def test_compare_to_guide(conn, tmp_path):
     assert "ascendancy_not_unlocked" not in passives
 
     weapon = next(g for g in cmp["gear"] if g["slot"] == "Main hand (set I)")
+    assert weapon["slot_key"] == "Weapon 1"
     assert weapon["equipped"]["name"] == "Storm Thirst"
     assert all(g["equipped"] is None for g in cmp["gear"] if g["slot"] not in ("Main hand (set I)", "Gloves"))
     # Suggestions whose level window has not started yet are left out (this guide's helmet starts at 65).

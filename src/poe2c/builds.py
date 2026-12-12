@@ -27,6 +27,23 @@ SLOT_LABELS = {
 }
 
 
+# Guide slot codes (game inventory ids) -> PoB slot names, which the UI and comparisons key on.
+GUIDE_TO_POB_SLOT = {
+    "Weapon1": "Weapon 1", "Offhand1": "Weapon 2", "Weapon2": "Weapon 1 Swap", "Offhand2": "Weapon 2 Swap",
+    "Helm1": "Helmet", "BodyArmour1": "Body Armour", "Gloves1": "Gloves", "Boots1": "Boots",
+    "Amulet1": "Amulet", "Belt1": "Belt", "Ring1": "Ring 1", "Ring2": "Ring 2",
+}
+
+
+def pob_slot(slot: str | None, x: int = 0) -> str:
+    """The PoB slot name for a guide slot; flasks and charms are numbered by their x position."""
+    if slot in GUIDE_TO_POB_SLOT:
+        return GUIDE_TO_POB_SLOT[slot]
+    if slot in ("Flask1", "Charm1"):
+        return f"{slot[:-1]} {x + 1}"
+    return slot or "?"
+
+
 def slot_label(slot: str | None, x: int = 0) -> str:
     if slot in SLOT_LABELS:
         return SLOT_LABELS[slot]
@@ -233,6 +250,7 @@ def stage_view(conn: sqlite3.Connection, level: int, build: str | int | None = N
     } for s in data["skills"]]
     gear = [{
         "slot": slot_label(g["slot"], g["x"]),
+        "slot_key": pob_slot(g["slot"], g["x"]),
         "from_level": g["from"],
         "active_at_level": _active(g, level),
         "suggestion": clean_text(g["text"]),

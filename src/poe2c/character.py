@@ -21,7 +21,7 @@ from typing import Any
 
 from . import builds, db, pobfile
 from .buildfile import clean_text
-from .builds import Resolver, _active, _passive_summary, slot_label
+from .builds import Resolver, _active, _passive_summary, pob_slot, slot_label
 
 _HASH_ATTR = re.compile(rb'lastCharacterHash="([0-9a-fA-F]+)"')
 KEY_STATS = (
@@ -29,12 +29,6 @@ KEY_STATS = (
     "FireResist", "ColdResist", "LightningResist", "ChaosResist",
     "MovementSpeedMod", "TotalDPS", "CombinedDPS", "FullDPS", "TotalEHP",
 )
-# Guide slot codes (game inventory ids) -> PoB slot names.
-GUIDE_TO_POB_SLOT = {
-    "Weapon1": "Weapon 1", "Offhand1": "Weapon 2", "Weapon2": "Weapon 1 Swap", "Offhand2": "Weapon 2 Swap",
-    "Helm1": "Helmet", "BodyArmour1": "Body Armour", "Gloves1": "Gloves", "Boots1": "Boots",
-    "Amulet1": "Amulet", "Belt1": "Belt", "Ring1": "Ring 1", "Ring2": "Ring 2",
-}
 
 
 def _now() -> str:
@@ -378,11 +372,11 @@ def _compare_gear(guide_gear: list[dict[str, Any]], items: list[dict[str, Any]],
     for g in guide_gear:
         if not _active(g, level):
             continue
-        slot = GUIDE_TO_POB_SLOT.get(g["slot"]) or (
-            f"{g['slot'][:-1]} {g['x'] + 1}" if g["slot"] in ("Flask1", "Charm1") else g["slot"])
+        slot = pob_slot(g["slot"], g["x"])
         it = by_slot.get(slot)
         out.append({
             "slot": slot_label(g["slot"], g["x"]),
+            "slot_key": slot,
             "guide_suggestion": clean_text(g["text"]),
             "equipped": None if it is None else {
                 "name": it.get("name"), "base": it.get("base"), "rarity": it.get("rarity"),
