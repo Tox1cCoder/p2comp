@@ -42,6 +42,22 @@ saves when the window gets focus; closing the window ends the process.
 - `poe2c-app.exe` is created by `uv sync`. If `uv sync` fails because `poe2c.exe` is in use,
   close Claude Code (it runs the MCP server) and run it again.
 
+## Portable build
+
+```
+.\build.ps1          # builds dist\ (about 56 MB, no Python needed to run it)
+.\build.ps1 -Test    # also checks the command line and opens the window once (self-test)
+```
+
+`dist\` holds `PoE2Companion.exe` (the window, no console), `poe2c.exe` (command line and
+`poe2c mcp`) and `_internal\` (Python runtime and libraries). Copy the folder anywhere; both
+exes use the same data in `%LOCALAPPDATA%\poe2-companion`. The window's exe is built without the
+MCP libraries, so it starts and runs lighter than the command line.
+
+PyInstaller's work files go to `%LOCALAPPDATA%\poe2c-BuildCache`. The build stops if a dist exe is
+running (close the window, or Claude Code when it uses `dist\poe2c.exe mcp`).
+`tools\make_icon.py` redraws `src\poe2c\ui\app.ico`.
+
 ## Character (from Path of Building PoE2)
 
 ```
@@ -86,8 +102,9 @@ Delete it to reset. Build stages are stored compressed; game data is a compact l
 .venv\Scripts\poe2c clean --keep-snapshots 20   # also drop older character snapshots
 ```
 
-Removes Python caches and build output in the project (never `.venv\` or `POB\`), pytest's
-temp folders, and compacts the SQLite file. Snapshots are only deleted with `--keep-snapshots`.
+Removes Python caches and build leftovers in the project (never `.venv\`, `POB\` or the built
+app in `dist\`), pytest's temp folders and the packaging cache, and compacts the SQLite file.
+Snapshots are only deleted with `--keep-snapshots`.
 
 ## Tests
 

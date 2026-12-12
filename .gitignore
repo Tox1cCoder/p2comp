@@ -12,3 +12,6 @@ POB/
 # Third-party build downloads used by tests (see samples/README.md)
 samples/*.zip
 samples/*.build
+
+# Built app (build.ps1)
+dist/

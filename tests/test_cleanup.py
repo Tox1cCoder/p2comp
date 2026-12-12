@@ -5,14 +5,15 @@ from poe2c import character, cleanup
 from test_character import pob_xml, to_code
 
 
-def test_project_leftovers_skip_venv_and_pob(tmp_path):
+def test_project_leftovers_skip_venv_pob_and_dist(tmp_path):
     for p in ("src/pkg/__pycache__/m.pyc", ".pytest_cache/x", "dist/a.whl", "pkg.egg-info/PKG-INFO",
-              ".venv/lib/__pycache__/keep.pyc", "POB/Data/__pycache__/keep.pyc", "src/pkg/stray.pyc", "src/pkg/keep.py"):
+              ".venv/lib/__pycache__/keep.pyc", "POB/Data/__pycache__/keep.pyc",
+              "dist/_internal/__pycache__/keep.pyc", "build/x", "src/pkg/stray.pyc", "src/pkg/keep.py"):
         f = tmp_path / p
         f.parent.mkdir(parents=True, exist_ok=True)
         f.write_text("x")
     found = {str(p.relative_to(tmp_path)).replace("\\", "/") for p in cleanup._project_leftovers(tmp_path)}
-    assert found == {"src/pkg/__pycache__", ".pytest_cache", "dist", "pkg.egg-info", "src/pkg/stray.pyc"}
+    assert found == {"src/pkg/__pycache__", ".pytest_cache", "build", "pkg.egg-info", "src/pkg/stray.pyc"}
 
 
 def test_prune_snapshots_keeps_newest(conn, tmp_path):

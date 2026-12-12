@@ -1,8 +1,10 @@
 """`poe2c clean`: remove temporary files and leftovers, and compact the database.
 
 Only touches things this project creates:
-- Python caches and build output inside the project folder (never `.venv/` or `POB/`);
+- Python caches and build output inside the project folder (never `.venv/`, `POB/`, or `dist/`,
+  which holds the built app);
 - pytest's temporary folders under the system temp directory;
+- the packaging cache that `build.ps1` keeps outside the project (rebuilt on the next build);
 - the SQLite database: merges the write-ahead log and reclaims free space;
 - optionally, old character snapshots beyond the newest N per character.
 """
@@ -20,8 +22,9 @@ from typing import Any
 
 from . import db
 
-SKIP_DIRS = {".venv", "POB", ".git", "node_modules"}
-CACHE_DIRS = {"__pycache__", ".pytest_cache", ".ruff_cache", ".mypy_cache", "build", "dist"}
+SKIP_DIRS = {".venv", "POB", ".git", "node_modules", "dist"}
+CACHE_DIRS = {"__pycache__", ".pytest_cache", ".ruff_cache", ".mypy_cache", "build"}
+BUILD_CACHE_NAME = "poe2c-BuildCache"  # see build.ps1
 
 
 def project_root() -> Path | None:
@@ -72,6 +75,10 @@ def _pytest_temp() -> list[Path]:
     return [base] if base.is_dir() else []
 
 
+def build_cache() -> Path:
+    return Path(os.environ.get("LOCALAPPDATA") or tempfile.gettempdir()) / BUILD_CACHE_NAME
+
+
 def _remove(path: Path) -> str | None:
     try:
         if path.is_dir():
@@ -99,6 +106,8 @@ def clean(dry_run: bool = False, keep_snapshots: int | None = None) -> dict[str,
     if root:
         targets += _project_leftovers(root)
     targets += _pytest_temp()
+    if build_cache().is_dir():
+        targets.append(build_cache())
 
     removed, errors, freed = [], [], 0
     for t in targets:
