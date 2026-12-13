@@ -86,7 +86,7 @@ The folder defaults to `Documents\Path of Building (PoE2)\Builds`; change it wit
 
 Stats (Life, resistances, DPS…) are what PoB calculated when the file was saved.
 
-## Claude Code
+## Claude Code and Codex
 
 `.mcp.json` registers the MCP server for sessions started in this folder (it holds this
 machine's absolute path; adjust it after cloning elsewhere). To use it everywhere:
@@ -95,8 +95,15 @@ machine's absolute path; adjust it after cloning elsewhere). To use it everywher
 claude mcp add --scope user poe2 -- <repo>\.venv\Scripts\poe2c.exe mcp
 ```
 
-Tools: `list_builds`, `get_build_stage`, `compare_build_stages`, `import_build`, `get_character`,
-`compare_to_build`, `get_character_history`, `import_character`, `get_status`.
+Codex (written to `~/.codex/config.toml`, available in every folder):
+
+```
+codex mcp add poe2 -- <repo>\.venv\Scripts\poe2c.exe mcp
+```
+
+Both start the server only while a session uses it. Tools: `list_builds`, `get_build_stage`,
+`compare_build_stages`, `import_build`, `get_character`, `compare_to_build`, `get_passive_path`,
+`get_character_history`, `import_character`, `get_status`.
 
 ## Data
 
