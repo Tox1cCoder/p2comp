@@ -90,8 +90,10 @@ Stats (Life, resistances, DPS…) are what PoB calculated when the file was save
 
 ## Claude Code and Codex
 
-`.mcp.json` registers the MCP server for sessions started in this folder (it holds this
-machine's absolute path; adjust it after cloning elsewhere). To use it everywhere:
+`.mcp.json` registers the MCP server for sessions started in this folder or any folder inside it.
+It holds no machine path: `uv run --no-sync` finds the project from the folder Claude Code starts in
+and runs `.venv`'s `poe2c`, so a clone at any path works after `uv sync`. Claude Code asks once to
+approve the server after `.mcp.json` changes. To use it everywhere:
 
 ```
 claude mcp add --scope user poe2 -- <repo>\.venv\Scripts\poe2c.exe mcp
