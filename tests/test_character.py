@@ -7,7 +7,7 @@ import pytest
 
 from poe2c import builds, character, pobfile
 
-from conftest import SAMPLE_ZIP, needs_sample
+from conftest import needs_sample
 
 
 def pob_xml(name="xarcstark", level=35, ascendancy="Deadeye", config=""):
@@ -138,9 +138,9 @@ def test_character_view(conn, tmp_path):
 
 
 @needs_sample
-def test_compare_to_guide(conn, tmp_path):
+def test_compare_to_guide(conn, tmp_path, sample_zip):
     character.configure(conn, "xarcstark", tmp_path / "missing")
-    builds.import_path(conn, SAMPLE_ZIP)
+    builds.import_path(conn, sample_zip)
     character.import_source(conn, to_code(pob_xml()))
     cmp = character.compare(conn)
     assert cmp["stage"]["levels"] == "31-41" and cmp["compared_at_level"] == 35
@@ -166,10 +166,10 @@ def test_compare_to_guide(conn, tmp_path):
 
 
 @needs_sample
-def test_compare_before_ascendancy(conn, tmp_path):
+def test_compare_before_ascendancy(conn, tmp_path, sample_zip):
     """Guide ascendancy picks are reported separately while the character has none."""
     character.configure(conn, "xarcstark", tmp_path / "missing")
-    builds.import_path(conn, SAMPLE_ZIP)
+    builds.import_path(conn, sample_zip)
     character.import_source(conn, to_code(pob_xml(level=11, ascendancy="None")))
     p = character.compare(conn)["passives"]
     assert p["missing_from_guide"]["ascendancy"] == []

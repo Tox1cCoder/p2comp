@@ -110,7 +110,20 @@ def _stage_changes(old: dict[str, Any], new: dict[str, Any]) -> list[str]:
 
 
 def import_path(conn: sqlite3.Connection, path: Path) -> dict[str, Any]:
-    guide = buildfile.read(path)
+    return _store_guide(conn, buildfile.read(path))
+
+
+def import_paths(conn: sqlite3.Connection, paths: list[Path]) -> list[dict[str, Any]]:
+    """Import zips and folders one by one; loose `.build` files picked together are one guide's stages."""
+    paths = [Path(p) for p in paths]
+    loose = [p for p in paths if p.is_file() and p.suffix.lower() == ".build"]
+    results = [import_path(conn, p) for p in paths if p not in loose]
+    if loose:
+        results.append(_store_guide(conn, buildfile.read_files(loose)))
+    return results
+
+
+def _store_guide(conn: sqlite3.Connection, guide: buildfile.Guide) -> dict[str, Any]:
     existing = conn.execute("SELECT * FROM builds WHERE title=?", (guide.title,)).fetchone()
     if existing and existing["content_hash"] == guide.content_hash:
         return {"status": "unchanged", "build_id": existing["id"], "title": guide.title}

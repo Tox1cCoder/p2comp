@@ -29,7 +29,7 @@ def main(argv: list[str] | None = None) -> int:
     gd_sub.add_parser("status")
 
     imp = sub.add_parser("import", help="import a .build zip / file / folder")
-    imp.add_argument("path", type=Path)
+    imp.add_argument("path", type=Path, nargs="+", help="several .build files given together are one guide")
 
     sub.add_parser("builds", help="list imported builds")
 
@@ -91,7 +91,8 @@ def main(argv: list[str] | None = None) -> int:
                 else:
                     _print({"database": str(db.db_path()), **gamedata.status(conn)})
             elif args.cmd == "import":
-                _print(builds.import_path(conn, args.path))
+                results = builds.import_paths(conn, args.path)
+                _print(results[0] if len(results) == 1 else results)
             elif args.cmd == "builds":
                 _print(builds.list_builds(conn))
             elif args.cmd == "stage":

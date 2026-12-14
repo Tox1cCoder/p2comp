@@ -1,3 +1,4 @@
+import json
 import shutil
 import zipfile
 
@@ -5,12 +6,12 @@ import pytest
 
 from poe2c import buildfile, builds, gamedata
 
-from conftest import SAMPLE_ZIP, needs_sample, TREE_LUA
+from conftest import needs_sample, TREE_LUA
 
 
 @needs_sample
-def test_read_sample_zip():
-    guide = buildfile.read(SAMPLE_ZIP)
+def test_read_sample_zip(sample_zip):
+    guide = buildfile.read(sample_zip)
     assert guide.title == "[1.0] Ice Shot Deadeye Leveling Guide by Fubgun"
     assert guide.author == "Fubgun"
     assert guide.ascendancy == "Ranger1"
@@ -32,14 +33,14 @@ def test_level_range_parsing():
 
 
 @needs_sample
-def test_import_is_idempotent_and_reports_changes(conn, tmp_path):
-    first = builds.import_path(conn, SAMPLE_ZIP)
+def test_import_is_idempotent_and_reports_changes(conn, tmp_path, sample_zip):
+    first = builds.import_path(conn, sample_zip)
     assert first["status"] == "imported" and first["stages"] == 6
-    assert builds.import_path(conn, SAMPLE_ZIP)["status"] == "unchanged"
+    assert builds.import_path(conn, sample_zip)["status"] == "unchanged"
 
     # Same guide, one stage file edited: re-import updates in place and names the stage.
-    edited = tmp_path / SAMPLE_ZIP.name
-    with zipfile.ZipFile(SAMPLE_ZIP) as src, zipfile.ZipFile(edited, "w") as dst:
+    edited = tmp_path / sample_zip.name
+    with zipfile.ZipFile(sample_zip) as src, zipfile.ZipFile(edited, "w") as dst:
         for name in src.namelist():
             data = src.read(name)
             if name.startswith("lvl 60+"):
@@ -52,8 +53,8 @@ def test_import_is_idempotent_and_reports_changes(conn, tmp_path):
 
 
 @needs_sample
-def test_stage_view_resolves_names(conn):
-    builds.import_path(conn, SAMPLE_ZIP)
+def test_stage_view_resolves_names(conn, sample_zip):
+    builds.import_path(conn, sample_zip)
     view = builds.stage_view(conn, 35)
     assert view["stage"]["levels"] == "31-41"
     assert view["next_stage"]["from_level"] == 42
@@ -66,8 +67,8 @@ def test_stage_view_resolves_names(conn):
 
 
 @needs_sample
-def test_stage_selection_bounds(conn):
-    builds.import_path(conn, SAMPLE_ZIP)
+def test_stage_selection_bounds(conn, sample_zip):
+    builds.import_path(conn, sample_zip)
     assert builds.stage_view(conn, 1)["stage"]["levels"] == "1-14"
     assert builds.stage_view(conn, 14)["stage"]["levels"] == "1-14"
     assert builds.stage_view(conn, 15)["stage"]["levels"] == "15-21"
@@ -75,8 +76,8 @@ def test_stage_selection_bounds(conn):
 
 
 @needs_sample
-def test_stage_changes(conn):
-    builds.import_path(conn, SAMPLE_ZIP)
+def test_stage_changes(conn, sample_zip):
+    builds.import_path(conn, sample_zip)
     d = builds.stage_changes(conn, 41, 42)
     assert d["from_stage"]["levels"] == "31-41" and d["to_stage"]["levels"] == "42-59"
     assert d["skills_added"] or d["skills_removed"] or d["supports_changed"]
@@ -99,3 +100,37 @@ def test_rejects_tree_with_display_names(conn):
 def test_clean_text():
     assert buildfile.clean_text("use <rgb(242, 191, 67)>{Pounce} for movement") == "use Pounce for movement"
     assert buildfile.clean_text("plain") == "plain"
+
+
+def _write_stage(folder, file_name, stage_name):
+    path = folder / file_name
+    path.write_text(json.dumps({
+        "author": "Fubgun", "link": "https://mobalytics.gg/poe-2/builds/x", "name": stage_name,
+        "ascendancy": "Ranger1", "skills": [], "passives": [], "inventory_slots": [],
+    }), encoding="utf-8")
+    return path
+
+
+def test_build_files_picked_together_make_one_guide(conn, tmp_path):
+    # Mobalytics cuts each stage name at a different length, so each file alone has its own title.
+    files = [
+        _write_stage(tmp_path, "a.build", "1-14act 1 - [1.0] Ice Shot Deadeye Leve"),
+        _write_stage(tmp_path, "b.build", "lvl 22-30 - [1.0] Ice Shot Deadeye Level"),
+        _write_stage(tmp_path, "c.build", "lvl 42-59 - [1.0] Ice Shot Deadeye Level"),
+        _write_stage(tmp_path, "d.build", "lvl 60+ - [1.0] Ice Shot Deadeye Levelin"),
+    ]
+    results = builds.import_paths(conn, files)
+    assert [r["status"] for r in results] == ["imported"]
+    assert results[0]["stages"] == 4
+    assert results[0]["title"] == "[1.0] Ice Shot Deadeye Levelin"
+    assert conn.execute("SELECT count(*) FROM builds").fetchone()[0] == 1
+    assert builds.import_paths(conn, list(reversed(files)))[0]["status"] == "unchanged"
+
+
+def test_import_paths_keeps_zips_separate(conn, tmp_path):
+    stage = _write_stage(tmp_path, "a.build", "lvl 1-10 - Guide A")
+    archive = tmp_path / "Guide B.zip"
+    with zipfile.ZipFile(archive, "w") as zf:
+        zf.write(_write_stage(tmp_path, "b.build", "lvl 1-10 - Guide B"), "b.build")
+    results = builds.import_paths(conn, [archive, stage])
+    assert sorted(r["title"] for r in results) == ["Guide A", "Guide B"]

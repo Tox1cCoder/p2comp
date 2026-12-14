@@ -122,7 +122,6 @@ def _title_from_stage_name(name: str, fallback: str) -> str:
 def read(path: Path) -> Guide:
     """Read a downloaded zip, a single `.build` file, or a folder of `.build` files."""
     path = Path(path)
-    files: list[tuple[str, bytes]] = []
     if path.is_dir():
         files = [(p.name, p.read_bytes()) for p in sorted(path.glob("*.build"))]
         title = path.name
@@ -135,7 +134,19 @@ def read(path: Path) -> Guide:
         title = ""
     if not files:
         raise ValueError(f"no .build files found in {path}")
+    return _guide(files, title, path.name, path.stem)
 
+
+def read_files(paths: list[Path]) -> Guide:
+    """Read `.build` files picked together (stages of one guide taken out of its zip) as one guide."""
+    paths = sorted((Path(p) for p in paths), key=lambda p: p.name)
+    if not paths:
+        raise ValueError("no .build files given")
+    files = [(p.name, p.read_bytes()) for p in paths]
+    return _guide(files, "", paths[0].parent.name, paths[0].stem)
+
+
+def _guide(files: list[tuple[str, bytes]], title: str, source_name: str, fallback_title: str) -> Guide:
     digest = hashlib.sha256()
     raw: list[dict[str, Any]] = []
     for fname, blob in files:
@@ -145,13 +156,14 @@ def read(path: Path) -> Guide:
     stages = sorted((parse_stage(d) for d in raw), key=lambda s: (s.level_min, s.level_max, s.name))
     first = raw[0]
     if not title:
-        title = _title_from_stage_name(str(first.get("name") or ""), path.stem)
+        # Each stage name carries the guide title cut at a different length: keep the longest.
+        title = max((_title_from_stage_name(str(d.get("name") or ""), fallback_title) for d in raw), key=len)
     return Guide(
         title=title,
         author=first.get("author"),
         link=first.get("link"),
         ascendancy=first.get("ascendancy"),
-        source_name=path.name,
+        source_name=source_name,
         content_hash=digest.hexdigest(),
         stages=stages,
     )

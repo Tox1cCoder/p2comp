@@ -1,3 +1,4 @@
+import zipfile
 from pathlib import Path
 
 import pytest
@@ -6,8 +7,22 @@ from poe2c import db, gamedata
 
 SAMPLES = Path(__file__).resolve().parent.parent / "samples"
 SAMPLE_ZIP = SAMPLES / "[1.0] Ice Shot Deadeye Leveling Guide by Fubgun.zip"
+SAMPLE_BUILDS = sorted(SAMPLES.glob("*.build"))
 # The guide download is third-party content and is not committed; see samples/README.md.
-needs_sample = pytest.mark.skipif(not SAMPLE_ZIP.is_file(), reason=f"sample build not present: {SAMPLE_ZIP.name}")
+# Either the zip or its extracted .build files will do.
+needs_sample = pytest.mark.skipif(not SAMPLE_ZIP.is_file() and not SAMPLE_BUILDS,
+                                  reason=f"sample build not present: {SAMPLE_ZIP.name}")
+
+
+@pytest.fixture(scope="session")
+def sample_zip(tmp_path_factory) -> Path:
+    if SAMPLE_ZIP.is_file():
+        return SAMPLE_ZIP
+    rebuilt = tmp_path_factory.mktemp("sample") / SAMPLE_ZIP.name
+    with zipfile.ZipFile(rebuilt, "w") as zf:
+        for p in SAMPLE_BUILDS:
+            zf.write(p, p.name)
+    return rebuilt
 
 # A tiny slice of Path of Building data, enough to resolve a few ids from the sample build.
 GEMS_LUA = """return {

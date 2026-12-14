@@ -24,6 +24,8 @@ release data is unusable. `--from <PoB2 folder>` reads a local install instead, 
 ```
 
 Re-importing a newer download of the same guide updates it and lists what changed.
+Import the zip as it is. If it was extracted, give all of its `.build` files in one command (or pick
+them together in the window): they are imported as one guide's stages.
 
 ## Desktop app
 
