@@ -134,3 +134,40 @@ def test_import_paths_keeps_zips_separate(conn, tmp_path):
         zf.write(_write_stage(tmp_path, "b.build", "lvl 1-10 - Guide B"), "b.build")
     results = builds.import_paths(conn, [archive, stage])
     assert sorted(r["title"] for r in results) == ["Guide A", "Guide B"]
+
+
+def test_zip_and_extracted_files_are_one_guide(conn, tmp_path):
+    # From the zip the title is whole; from its extracted files it is cut short. Either order, one build.
+    extracted = tmp_path / "out"
+    extracted.mkdir()
+    files = [
+        _write_stage(extracted, "a.build", "lvl 1-14 - Ice Shot Deadeye Leve"),
+        _write_stage(extracted, "b.build", "lvl 15-30 - Ice Shot Deadeye Levelin"),
+    ]
+    archive = tmp_path / "Ice Shot Deadeye Leveling Guide by Fubgun.zip"
+    with zipfile.ZipFile(archive, "w") as zf:
+        for f in files:
+            zf.write(f, f.name)
+
+    assert builds.import_paths(conn, files)[0]["title"] == "Ice Shot Deadeye Levelin"
+    renamed = builds.import_paths(conn, [archive])[0]
+    assert renamed["status"] == "unchanged" and renamed["title"] == archive.stem
+    again = builds.import_paths(conn, files)[0]
+    assert again["status"] == "unchanged" and again["title"] == archive.stem
+    assert [r["title"] for r in conn.execute("SELECT title FROM builds")] == [archive.stem]
+
+
+def test_extracted_folder_name_is_the_title(conn, tmp_path):
+    folder = tmp_path / "Ice Shot Deadeye Leveling Guide by Fubgun"
+    folder.mkdir()
+    files = [_write_stage(folder, "a.build", "lvl 1-14 - Ice Shot Deadeye Lev")]
+    assert builds.import_paths(conn, files)[0]["title"] == folder.name
+
+
+def test_import_paths_reports_a_bad_file_and_imports_the_rest(conn, tmp_path):
+    bad = tmp_path / "broken.zip"
+    bad.write_bytes(b"not a zip")
+    stage = _write_stage(tmp_path, "a.build", "lvl 1-10 - Guide A")
+    results = builds.import_paths(conn, [bad, stage])
+    assert results[0]["path"] == "broken.zip" and results[0]["error"]
+    assert results[1]["status"] == "imported" and results[1]["title"] == "Guide A"

@@ -114,18 +114,47 @@ def import_path(conn: sqlite3.Connection, path: Path) -> dict[str, Any]:
 
 
 def import_paths(conn: sqlite3.Connection, paths: list[Path]) -> list[dict[str, Any]]:
-    """Import zips and folders one by one; loose `.build` files picked together are one guide's stages."""
+    """Import zips and folders one by one; loose `.build` files picked together are one guide's stages.
+
+    A path that cannot be read gives `{"path", "error"}` in its place; the others are still imported.
+    """
     paths = [Path(p) for p in paths]
     loose = [p for p in paths if p.is_file() and p.suffix.lower() == ".build"]
-    results = [import_path(conn, p) for p in paths if p not in loose]
+    jobs: list[tuple[str, Any]] = [(p.name, lambda p=p: buildfile.read(p)) for p in paths if p not in loose]
     if loose:
-        results.append(_store_guide(conn, buildfile.read_files(loose)))
+        jobs.append((", ".join(p.name for p in loose), lambda: buildfile.read_files(loose)))
+    results = []
+    for name, read in jobs:
+        try:
+            results.append(_store_guide(conn, read()))
+        except (LookupError, ValueError, OSError) as e:
+            results.append({"path": name, "error": f"{name}: {e}"})
     return results
 
 
+def _same_guide(conn: sqlite3.Connection, guide: buildfile.Guide) -> sqlite3.Row | None:
+    """The stored build this guide updates, if any.
+
+    The same guide imported from its zip has the whole title, and from its extracted `.build` files a
+    title cut short. Matched on the guide link plus one title starting with the other.
+    """
+    row = conn.execute("SELECT * FROM builds WHERE title=?", (guide.title,)).fetchone()
+    if row or not guide.link:
+        return row
+    for r in conn.execute("SELECT * FROM builds WHERE link=? ORDER BY length(title) DESC", (guide.link,)):
+        if guide.title.startswith(r["title"]) or (guide.title_cut and r["title"].startswith(guide.title)):
+            return r
+    return None
+
+
 def _store_guide(conn: sqlite3.Connection, guide: buildfile.Guide) -> dict[str, Any]:
-    existing = conn.execute("SELECT * FROM builds WHERE title=?", (guide.title,)).fetchone()
+    existing = _same_guide(conn, guide)
+    if existing and guide.title_cut and len(existing["title"]) > len(guide.title):
+        guide.title = existing["title"]  # keep the longer title already stored
     if existing and existing["content_hash"] == guide.content_hash:
+        if existing["title"] != guide.title:
+            with conn:
+                conn.execute("UPDATE builds SET title=? WHERE id=?", (guide.title, existing["id"]))
         return {"status": "unchanged", "build_id": existing["id"], "title": guide.title}
 
     changes: list[str] = []
@@ -147,8 +176,10 @@ def _store_guide(conn: sqlite3.Connection, guide: buildfile.Guide) -> dict[str, 
         if existing:
             build_id = existing["id"]
             conn.execute(
-                "UPDATE builds SET author=?, link=?, ascendancy=?, source_name=?, content_hash=?, imported_at=? WHERE id=?",
-                (guide.author, guide.link, guide.ascendancy, guide.source_name, guide.content_hash, now, build_id))
+                "UPDATE builds SET title=?, author=?, link=?, ascendancy=?, source_name=?, content_hash=?, imported_at=? "
+                "WHERE id=?",
+                (guide.title, guide.author, guide.link, guide.ascendancy, guide.source_name, guide.content_hash, now,
+                 build_id))
             conn.execute("DELETE FROM build_stages WHERE build_id=?", (build_id,))
         else:
             build_id = conn.execute(

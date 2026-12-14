@@ -92,7 +92,11 @@ def main(argv: list[str] | None = None) -> int:
                     _print({"database": str(db.db_path()), **gamedata.status(conn)})
             elif args.cmd == "import":
                 results = builds.import_paths(conn, args.path)
+                if len(results) == 1 and "error" in results[0]:
+                    raise ValueError(results[0]["error"])
                 _print(results[0] if len(results) == 1 else results)
+                if any("error" in r for r in results):
+                    return 1
             elif args.cmd == "builds":
                 _print(builds.list_builds(conn))
             elif args.cmd == "stage":

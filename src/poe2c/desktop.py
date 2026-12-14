@@ -113,7 +113,7 @@ class Api:
                                                  file_types=BUILD_FILE_TYPES) if self._window else None
         if not picked:
             return None
-        results = _call(builds.import_paths, [Path(p) for p in picked])
+        results = _call(builds.import_paths, [Path(p) for p in picked])  # an error per path that fails
         return {"results": [results] if isinstance(results, dict) else results}
 
     def import_character(self, text: str) -> dict[str, Any]:

@@ -43,6 +43,8 @@ class Guide:
     source_name: str
     content_hash: str
     stages: list[Stage]
+    # True when the title comes from stage names, where Mobalytics cuts it short (no zip or folder name to use).
+    title_cut: bool = False
 
 
 _MARKUP = re.compile(r"<[^<>]*>\{([^{}]*)\}")
@@ -143,7 +145,12 @@ def read_files(paths: list[Path]) -> Guide:
     if not paths:
         raise ValueError("no .build files given")
     files = [(p.name, p.read_bytes()) for p in paths]
-    return _guide(files, "", paths[0].parent.name, paths[0].stem)
+    folder = paths[0].parent.name
+    guide = _guide(files, "", folder, paths[0].stem)
+    # Extracted to a folder named after the zip: that name is the whole title.
+    if guide.title_cut and len(folder) > len(guide.title) and folder.startswith(guide.title):
+        guide.title, guide.title_cut = folder, False
+    return guide
 
 
 def _guide(files: list[tuple[str, bytes]], title: str, source_name: str, fallback_title: str) -> Guide:
@@ -155,7 +162,8 @@ def _guide(files: list[tuple[str, bytes]], title: str, source_name: str, fallbac
 
     stages = sorted((parse_stage(d) for d in raw), key=lambda s: (s.level_min, s.level_max, s.name))
     first = raw[0]
-    if not title:
+    title_cut = not title
+    if title_cut:
         # Each stage name carries the guide title cut at a different length: keep the longest.
         title = max((_title_from_stage_name(str(d.get("name") or ""), fallback_title) for d in raw), key=len)
     return Guide(
@@ -166,4 +174,5 @@ def _guide(files: list[tuple[str, bytes]], title: str, source_name: str, fallbac
         source_name=source_name,
         content_hash=digest.hexdigest(),
         stages=stages,
+        title_cut=title_cut,
     )
