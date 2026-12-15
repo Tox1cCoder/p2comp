@@ -17,7 +17,8 @@ from importlib import resources
 from pathlib import Path
 from typing import Any, Callable
 
-from . import builds, character, cleanup, db, gamedata, passivemap, pobapp, pobfile
+from . import (builds, character, cleanup, clipboard_win, compare, db, evaluator, gamedata, itemtext, optimizer,
+               passivemap, pobapp, pobfile, stash)
 
 APP_TITLE = "PoE2 Companion"
 BUILD_FILE_TYPES = ("Build guide (*.zip;*.build)", "All files (*.*)")
@@ -27,8 +28,24 @@ def _call(fn: Callable[..., Any], *args: Any, **kwargs: Any) -> Any:
     try:
         with closing(db.connect()) as conn:
             return fn(conn, *args, **kwargs)
-    except (LookupError, ValueError, OSError, pobfile.PobError) as e:
-        return {"error": str(e)}
+    except (LookupError, ValueError, OSError, RuntimeError, pobfile.PobError, itemtext.ItemTextError,
+            stash.StashError, evaluator.EngineError) as e:
+        return {"error": str(e), "kind": type(e).__name__}
+
+
+def _int(v: Any) -> int | None:
+    return None if v in (None, "") else int(v)
+
+
+def _worn_view(e: dict[str, Any]) -> dict[str, Any]:
+    """A worn item for the tooltip shown next to a stash item (the page's itemTooltip format)."""
+    it = itemtext.summary(e["item"])
+    props = {k: v for k, v in (e["item"].get("properties") or {}).items() if isinstance(v, (str, int, float))}
+    if (it.get("requirements") or {}).get("level"):
+        props["LevelReq"] = it["requirements"]["level"]
+    if it.get("item_level"):
+        props["Item Level"] = it["item_level"]
+    return {**it, "slot": e["slot"], "properties": props}
 
 
 class Api:
@@ -131,6 +148,127 @@ class Api:
         except (OSError, ValueError) as e:
             return {"error": str(e)}
 
+    # ------------------------------------------------------------ stash (Kho đồ)
+
+    def stash_overview(self, scope_id: int | None = None) -> dict[str, Any]:
+        """The stash of the current league (or the chosen one), the other leagues, scanning and engine state."""
+        def run(conn):
+            try:
+                scope = stash.resolve_scope(conn, _int(scope_id))
+            except LookupError as e:
+                return {"scope": None, "need_league": str(e), "scopes": stash.list_scopes(conn),
+                        "scan": clipboard_win.status(), "engine": evaluator.engine_status(conn)}
+            return {"scope": stash.scope_view(conn, scope), "scopes": stash.list_scopes(conn),
+                    "events": stash.recent_events(conn, scope["id"], 8), "scan": clipboard_win.status(),
+                    "engine": evaluator.engine_status(conn), "scan_platform": clipboard_win.platform_problem()}
+        return _call(run)
+
+    def stash_list(self, scope_id: int, filters: dict[str, Any] | None = None, cursor: int | None = None,
+                   limit: int = 60) -> dict[str, Any]:
+        return _call(stash.list_items, int(scope_id), filters or {}, _int(cursor), int(limit or 60), False, True)
+
+    def stash_item(self, item_id: int, include_raw: bool = False) -> dict[str, Any]:
+        """One item with what the character wears in the slots it fits (for the side-by-side view)."""
+        def run(conn):
+            item = stash.get_item(conn, int(item_id), bool(include_raw))
+            worn, _ = stash.equipped_items(conn)
+            item["equipped"] = [_worn_view(e) for e in worn if e["slot"] in (item.get("slots") or [])]
+            return item
+        return _call(run)
+
+    def stash_preview(self, text: str) -> dict[str, Any]:
+        return _call(stash.preview_text, text or "")
+
+    def stash_add(self, text: str, scope_id: int, tab: str | None = None) -> dict[str, Any]:
+        return _call(lambda conn: stash.add_text(conn, text or "", scope_id=int(scope_id), source="paste", tab=tab))
+
+    def stash_import_preview(self, scope_id: int, snapshot_id: int | None = None) -> dict[str, Any]:
+        return _call(stash.import_preview, _int(snapshot_id), int(scope_id))
+
+    def stash_import_confirm(self, scope_id: int, snapshot_id: int, xml_ids: list[str], tab: str | None = None) -> dict[str, Any]:
+        return _call(stash.confirm_import, int(snapshot_id), list(xml_ids or []), tab, int(scope_id))
+
+    def stash_set_tab(self, item_id: int, tab: str | None, version: int | None = None) -> dict[str, Any]:
+        return _call(stash.set_tab, int(item_id), tab, _int(version))
+
+    def stash_set_status(self, item_id: int, status: str, reason: str | None = None, version: int | None = None) -> dict[str, Any]:
+        return _call(stash.set_status, int(item_id), status, reason, _int(version))
+
+    def stash_resolve(self, item_id: int, action: str, version: int | None = None) -> dict[str, Any]:
+        return _call(stash.resolve_review, int(item_id), action, _int(version))
+
+    def stash_undo(self, scope_id: int, event_id: int | None = None) -> dict[str, Any]:
+        return _call(stash.undo, int(scope_id), _int(event_id))
+
+    def stash_set_league(self, league: str) -> dict[str, Any]:
+        return _call(stash.set_league, league)
+
+    def stash_confirm(self, scope_id: int) -> dict[str, Any]:
+        return _call(stash.confirm_scope, int(scope_id))
+
+    # ------------------------------------------------------------ clipboard scanning
+
+    def scan_start(self, scope_id: int, tab: str | None = None, sound: bool = True) -> dict[str, Any]:
+        problem = clipboard_win.platform_problem()
+        if problem:
+            return {"error": problem}
+        try:
+            return clipboard_win.start(int(scope_id), tab, bool(sound))
+        except (OSError, RuntimeError, LookupError) as e:
+            return {"error": str(e)}
+
+    def scan_stop(self) -> dict[str, Any]:
+        return clipboard_win.stop("stopped")
+
+    def scan_status(self) -> dict[str, Any]:
+        return clipboard_win.status()
+
+    # ------------------------------------------------------------ comparison, optimisation
+
+    def engine_status(self) -> dict[str, Any]:
+        return _call(evaluator.engine_status)
+
+    def calc_setup(self, calc: dict[str, Any] | None = None) -> dict[str, Any]:
+        """Main skill choices and configuration of the latest PoB save, as PoB's engine sees them."""
+        def run(conn):
+            ctx = compare.Context(conn, None, calc)
+            if not ctx.engine.get("available"):
+                return {"available": False, "reason": ctx.engine.get("reason"), "snapshot": ctx.snapshot_info()}
+            with evaluator.acquire(ctx.pob_dir()) as worker:
+                session = evaluator.Session(worker, ctx.xml, ctx.cfg, conn)
+                base = session.evaluate([[]])[0]
+                return {"available": True, "snapshot": ctx.snapshot_info(), "setup": evaluator.describe_setup(session.info, ctx.cfg),
+                        "metrics": base.get("metrics"), "engine_version": ctx.engine.get("engine_version"),
+                        "verified": ctx.engine.get("verified")}
+        return _call(run)
+
+    def compare_item(self, item_id: int | None = None, text: str | None = None, slot: str | None = None,
+                     calc: dict[str, Any] | None = None, weapon_set: int = 1) -> dict[str, Any]:
+        return _call(lambda conn: compare.compare_item(conn, _int(item_id), text, slot or None, None, calc, int(weapon_set or 1)))
+
+    def run_start(self, kind: str, request: dict[str, Any]) -> dict[str, Any]:
+        try:
+            return optimizer.start_run(kind, request or {})
+        except (LookupError, ValueError, OSError) as e:
+            return {"error": str(e)}
+
+    def run_get(self, run_id: int, include_result: bool = True) -> dict[str, Any]:
+        return _call(optimizer.get_run, int(run_id), bool(include_result))
+
+    def run_cancel(self, run_id: int) -> dict[str, Any]:
+        return _call(optimizer.cancel_run, int(run_id))
+
+    def runs_recent(self) -> Any:
+        return _call(optimizer.list_runs, None, 8)
+
+    def snapshots(self) -> Any:
+        """Every PoB save kept (any character, imported codes included), newest first: for build comparison."""
+        def run(conn):
+            rows = conn.execute("SELECT id, character, level, saved_at, source FROM character_snapshots "
+                                "ORDER BY id DESC LIMIT 40").fetchall()
+            return [dict(r) for r in rows]
+        return _call(run)
+
     # ------------------------------------------------------------ small helpers
 
     def get_prefs(self) -> dict[str, Any]:
@@ -190,10 +328,62 @@ def _open_window(**kwargs: Any):
     return webview, window
 
 
+def _startup_cleanup() -> None:
+    """Scan sessions and runs left open by an app that was closed abruptly are marked as such."""
+    try:
+        with closing(db.connect()) as conn:
+            stash.close_stale_sessions(conn)
+            optimizer.mark_interrupted(conn)
+    except Exception:  # never block the window on housekeeping
+        pass
+
+
+def _shutdown() -> None:
+    clipboard_win.stop("app_closed")
+    evaluator.POOL.close_all()
+
+
 def main(debug: bool = False) -> None:
+    _startup_cleanup()
     webview, _ = _open_window()
     # private_mode: WebView2's profile folder is deleted on exit; UI preferences live in the database.
-    webview.start(debug=debug, private_mode=True, icon=_icon())
+    try:
+        webview.start(debug=debug, private_mode=True, icon=_icon())
+    finally:
+        _shutdown()
+
+
+def _engine_check() -> dict[str, Any]:
+    """Start PoB's engine the way this build does (in the packaged app: poe2c.exe --pob-worker) and,
+    when a character save exists, calculate it. No PoB folder is not a failure: the stash works without."""
+    conn = db.connect()
+    try:
+        eng = evaluator.engine_status(conn)
+        out: dict[str, Any] = {"available": bool(eng.get("available")), "reason": eng.get("reason"), "ok": True}
+        if not eng.get("available"):
+            return out
+        evaluator.POOL.close_all()  # time a fresh start, not the worker the Tối ưu screen left idle
+        started = time.monotonic()
+        try:
+            with evaluator.acquire(Path(eng["pob_dir"])) as worker:
+                out["lua"] = worker.ready.get("lua")
+            out["start_s"] = round(time.monotonic() - started, 2)
+        except evaluator.EngineError as e:
+            return {**out, "ok": False, "error": str(e)}
+        try:
+            character.get_snapshot_row(conn, None)
+        except LookupError:
+            out["calculated"] = "no character save to calculate"
+            return out
+        setup = Api().calc_setup()
+        out["calculated"] = bool(setup.get("available")) and setup.get("metrics") is not None
+        out["ok"] = out["calculated"]
+        if "error" in setup:
+            out["error"] = setup["error"]
+        return out
+    finally:
+        evaluator.POOL.close_all()
+        conn.close()
 
 
 def self_test(report: Path, timeout: float = 30.0) -> int:
@@ -217,6 +407,22 @@ def self_test(report: Path, timeout: float = 30.0) -> int:
                                   view=window.evaluate_js("document.getElementById('view').innerText.slice(0, 200)"))
                     break
                 time.sleep(0.1)
+            # Every other screen opens without a script error and leaves its loading text.
+            views: dict[str, Any] = {}
+            for name in ("character", "stash", "optimize", "tree", "guide", "settings"):
+                window.evaluate_js(f"document.querySelector('.nav nav button[data-view=\"{name}\"]').click()")
+                shown = ""
+                end = time.monotonic() + 15
+                while time.monotonic() < end:
+                    shown = window.evaluate_js("document.getElementById('view').innerText") or ""
+                    if shown and "Đang tải" not in shown and "Đang mở Path of Building" not in shown:
+                        break
+                    time.sleep(0.1)
+                views[name] = {"ok": bool(shown) and "Đang tải" not in shown and "Đang mở Path of Building" not in shown,
+                               "text": shown[:120]}
+            result["views"] = views
+            result["engine"] = _engine_check()
+            result["ok"] = result["ok"] and all(v["ok"] for v in views.values()) and result["engine"]["ok"]
             errors = window.evaluate_js("window.__errors") or []
             result["js_errors"] = errors
             result["ok"] = result["ok"] and not errors

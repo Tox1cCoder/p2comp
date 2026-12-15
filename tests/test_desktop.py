@@ -58,3 +58,158 @@ def test_open_url_only_allows_web_links(monkeypatch):
     assert "error" in api.open_url("javascript:alert(1)")
     assert api.open_url("https://mobalytics.gg/poe-2") == {"ok": True}
     assert opened == ["https://mobalytics.gg/poe-2"]
+
+
+# ---------------------------------------------------------------- stash and optimiser (fake PoB engine)
+
+import time
+from pathlib import Path
+
+import pytest
+
+import fakepob
+from poe2c import evaluator, optimizer, stash
+from test_stash_mcp import call, ring
+
+FIX = Path(__file__).resolve().parent / "fixtures" / "stash"
+
+
+@pytest.fixture
+def shop(conn, monkeypatch, tmp_path):
+    session_cls = fakepob.install(monkeypatch, tmp_path)
+    character.import_source(conn, str(FIX / "minimal_pob.xml"))
+    scope = stash.get_scope(conn)
+    api = desktop.Api()
+    for text in (ring("Ring A", 40), ring("Ring B", 25), ring("Late Ring", 90, level=60)):
+        assert api.stash_add(text, scope["id"])["status"] == "added"
+    return api, scope["id"], session_cls
+
+
+def desktop_request(**extra):
+    """What the Tối ưu đồ screen sends (see optForm in app.js)."""
+    req = {"objective": "survival", "calc": {"config": {}}, "locked_slots": [], "excluded_items": [],
+           "constraints": {"min_life": None, "min_resists": {"fire": 20}}, "budget": 1500, "top": 5}
+    return {**req, **extra}
+
+
+def finish(api, run_id, seconds=30):
+    optimizer.wait(run_id, seconds)
+    return api.run_get(run_id)
+
+
+def test_stash_through_the_desktop_api(shop):
+    api, scope_id, _ = shop
+    over = api.stash_overview()
+    assert "scope" in over, over
+    assert over["scope"]["scope_id"] == scope_id and over["scope"]["counts"]["available"] == 3
+    assert over["scan"]["running"] is False and over["engine"]["available"]
+    rings = api.stash_list(scope_id, {"max_level": 30})
+    assert sorted(i["name"] for i in rings["items"]) == ["Ring A", "Ring B"] and "raw" not in rings["items"][0]
+    ring_a = next(i for i in rings["items"] if i["name"] == "Ring A")
+    detail = api.stash_item(ring_a["id"])
+    assert [e["name"] for e in detail["equipped"]] == ["Test Band"]  # what is worn in the ring slots
+    archived = api.stash_set_status(ring_a["id"], "archived", "sold")
+    assert archived["status"] == "archived"
+    assert api.stash_list(scope_id)["total"] == 2
+    assert api.stash_undo(scope_id)["undone"] == "archive"
+    assert api.stash_list(scope_id)["total"] == 3
+    # Problems come back as data for the page, not exceptions.
+    assert "error" in api.stash_item(999999)
+    assert "error" in api.stash_set_status(ring_a["id"], "archived", "lost in a fire")
+    assert "error" in api.stash_add("just some chat text", scope_id)
+
+
+def test_same_data_and_ranking_through_both_interfaces(shop):
+    api, scope_id, _ = shop
+    page = api.stash_list(scope_id)
+    via_mcp = call("list_stash", limit=100)
+    assert [i["id"] for i in page["items"]] == [i["id"] for i in via_mcp["items"]]
+    assert page["revision"] == via_mcp["freshness"]["revision"]
+
+    started = api.run_start("optimize", desktop_request())
+    done = finish(api, started["run_id"])
+    assert done["state"] == "done"
+    # The same search asked by an AI assistant is the same run: same ranking, not computed twice.
+    mcp = call("optimize_gear", objective="survival", min_resists={"fire": 20.0}, wait_seconds=30)
+    assert mcp["run_id"] == started["run_id"] and mcp["reused"]
+    assert [p["changes"] for p in mcp["result"]["proposals"]] == [p["changes"] for p in done["result"]["proposals"]]
+
+    up_desktop = finish(api, api.run_start("upgrades", {"objective": "survival", "calc": {"config": {}}, "top": 15})["run_id"])
+    up_mcp = call("find_upgrades", objective="survival", wait_seconds=30)
+    assert up_mcp["run_id"] == up_desktop["run_id"]
+    assert [u["name"] for u in up_mcp["result"]["upgrades"]] == [u["name"] for u in up_desktop["result"]["upgrades"]]
+
+
+def test_stash_change_during_a_run_marks_it_stale(shop):
+    api, scope_id, session_cls = shop
+    session_cls.delay = 0.05
+    started = api.run_start("optimize", desktop_request(objective="balanced"))
+    time.sleep(0.2)
+    assert api.stash_add(ring("Bought Ring", 60), scope_id)["status"] == "added"
+    view = finish(api, started["run_id"])
+    assert view["state"] == "done" and view["stale"] == ["the stash changed since this run"]
+    assert call("get_run", run_id=started["run_id"])["stale"] == ["the stash changed since this run"]
+    # Asking again starts a fresh run that sees the new ring.
+    again = api.run_start("optimize", desktop_request(objective="balanced"))
+    assert again["run_id"] != started["run_id"] and not again.get("reused")
+    optimizer.wait(again["run_id"], 30)
+
+
+def test_cancel_from_the_other_interface_keeps_finished_results(shop):
+    api, scope_id, session_cls = shop
+    first = finish(api, api.run_start("optimize", desktop_request())["run_id"])
+    assert first["state"] == "done"
+    for i in range(8):  # enough combinations to still be running when the cancel arrives
+        api.stash_add(ring(f"Spare Ring {i}", 10 + i), scope_id)
+    session_cls.delay = 0.05
+    slow = api.run_start("optimize", desktop_request(objective="balanced", budget=3000))
+    time.sleep(0.2)
+    assert call("cancel_run", run_id=slow["run_id"])["cancel_sent"]
+    assert finish(api, slow["run_id"])["state"] == "cancelled"
+    kept = call("get_run", run_id=first["run_id"])
+    assert kept["state"] == "done" and kept["result"]["proposals"]
+    # And the other way round: a run started by the assistant, cancelled on the screen.
+    mcp = call("optimize_gear", objective="dps", budget=3000, wait_seconds=0)
+    assert mcp["state"] == "running"
+    assert api.run_cancel(mcp["run_id"])["cancel_sent"]
+    assert finish(api, mcp["run_id"])["state"] == "cancelled"
+
+
+def test_worker_dying_fails_the_run_truthfully(shop):
+    api, _, session_cls = shop
+    session_cls.die_after = fakepob.FakeSession.calls + 2
+    view = finish(api, api.run_start("optimize", desktop_request())["run_id"])
+    assert view["state"] == "failed" and "worker stopped" in view["error"] and "result" not in view
+    session_cls.die_after = None
+    retry = finish(api, api.run_start("optimize", desktop_request())["run_id"])
+    assert retry["state"] == "done" and retry["result"]["proposals"]
+
+
+def test_without_path_of_building(conn, monkeypatch):
+    monkeypatch.setattr(evaluator, "find_pob_dir", lambda conn: None)
+    character.import_source(conn, str(FIX / "minimal_pob.xml"))
+    api = desktop.Api()
+    scope_id = api.stash_overview()["scope"]["scope_id"]
+    added = api.stash_add(ring("Ring A", 40), scope_id)
+    assert added["status"] == "added"
+    assert api.engine_status()["available"] is False
+    assert api.calc_setup()["available"] is False
+    out = api.compare_item(added["item_id"], slot="Ring 2")
+    sim = out["slots"][0]["simulation"]
+    assert sim["status"] == "unavailable" and "changes" not in sim
+    assert out["slots"][0]["raw"]["gained"] == ["+40 to maximum Life"]
+    view = finish(api, api.run_start("optimize", desktop_request())["run_id"])
+    assert view["state"] == "done" and view["result"]["status"] == "engine_unavailable"
+    assert not view["result"].get("proposals")
+    status = call("get_status")
+    assert status["engine"]["available"] is False and status["stash"]["leagues"]
+
+
+def test_engine_check_is_shown_only_for_the_engine_it_checked(conn):
+    report = {"engine_version": "pob-0.25.0-master+adapter-aaa", "timing_ms": {"median": 4.8},
+              "checks": {"reference_main_pass": {"stats": 117, "pass": True}, "cancel": {"pass": True}}}
+    rec = evaluator.record_verification(conn, report)
+    assert rec["stats_matched"] == 117 and rec["checks"] == 2
+    assert evaluator.verification(conn, "pob-0.25.0-master+adapter-aaa") == rec
+    assert evaluator.verification(conn, "pob-0.26.0-master+adapter-aaa") is None  # PoB updated since
+    assert evaluator.verification(conn, None) is None

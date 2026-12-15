@@ -877,9 +877,862 @@ function settingsBody(s) {
   ];
 }
 
+/* ================================================================ stash (Kho đồ) */
+
+const GEAR = ["Weapon 1", "Weapon 2", "Helmet", "Body Armour", "Gloves", "Boots", "Amulet", "Ring 1", "Ring 2", "Belt"];
+const SLOT_VI = {
+  "Weapon 1": "Vũ khí chính", "Weapon 2": "Tay phụ", "Weapon 1 Swap": "Vũ khí chính (bộ II)", "Weapon 2 Swap": "Tay phụ (bộ II)",
+  Helmet: "Mũ", "Body Armour": "Giáp thân", Gloves: "Găng tay", Boots: "Giày", Amulet: "Dây chuyền", "Ring 1": "Nhẫn 1",
+  "Ring 2": "Nhẫn 2", Belt: "Thắt lưng", "Flask 1": "Bình máu", "Flask 2": "Bình mana",
+  "Charm 1": "Charm 1", "Charm 2": "Charm 2", "Charm 3": "Charm 3",
+};
+const SLOT_FILTERS = [["Weapon 1", "Vũ khí chính"], ["Weapon 2", "Tay phụ"], ["Helmet", "Mũ"], ["Body Armour", "Giáp thân"],
+  ["Gloves", "Găng tay"], ["Boots", "Giày"], ["Amulet", "Dây chuyền"], ["Ring 1", "Nhẫn"], ["Belt", "Thắt lưng"],
+  ["Flask 1", "Bình"], ["Charm 1", "Charm"]];
+const CATEGORY_VI = { weapon: "Vũ khí", offhand: "Tay phụ", armour: "Giáp", jewellery: "Trang sức", flask: "Bình / charm", jewel: "Jewel", other: "Khác" };
+const REVIEW_VI = {
+  equipped: "Giống món nhân vật đang mặc", duplicate: "Có thể trùng một món đã lưu", changed: "Có thể là bản đã craft lại của một món cũ",
+  unidentified: "Chưa identify: chưa biết mod", unknown_base: "Không nhận ra loại đồ (base)",
+};
+const ARCHIVE_VI = { sold: "Đã bán", discarded: "Đã vứt", replaced: "Đã thay bằng bản mới", merged: "Trùng, đã gộp", not_owned: "Không phải đồ của tôi" };
+const STATUS_VI = { available: "Có sẵn", pending: "Chờ xem lại", archived: "Đã cất" };
+const ADD_VI = { added: "Đã thêm", review: "Cần xem lại", already: "Đã có trong kho", ignored: "Bỏ qua (không phải trang bị)" };
+const EVENT_VI = { add: "Thêm", update: "Sửa", archive: "Cất", restore: "Khôi phục", resolve: "Xử lý" };
+
+const stashState = {
+  scopeId: null, ov: null, filters: { status: "", q: "", category: "", slot: "", tab: "", rarity: "", max_level: "" },
+  items: [], next: null, total: 0, sel: null, detail: null, raw: false, cmp: null, scanTimer: null, lastAdded: -1,
+  panel: null, // "paste" | "pob" | null
+};
+
+function slotName(s) { return SLOT_VI[s] || s; }
+function slotShort(s) { return s === "Ring 1" || s === "Ring 2" ? "Nhẫn" : slotName(s); }
+
+// Tooltip for a stash item (parsed game text): same frame as worn items, full requirements.
+function stashTooltip(it, kicker) {
+  const req = it.requirements || {};
+  const reqParts = [req.level ? `Level ${req.level}` : null, req.str ? `${req.str} Str` : null, req.dex ? `${req.dex} Dex` : null, req.int ? `${req.int} Int` : null].filter(Boolean);
+  const props = { ...(it.properties || {}) };
+  delete props.pob;
+  const prop = (k, v) => h("div", {}, h("span", { class: "k", text: `${k}: ` }), h("span", { class: "v", text: v }));
+  const groups = [];
+  const top = Object.entries(props).filter(([, v]) => typeof v === "string" || typeof v === "number").map(([k, v]) => prop(k, String(v)));
+  if ((it.sockets || []).length) top.push(prop("Sockets", it.sockets.join(" ")));
+  if (top.length) groups.push(top);
+  const meta = [];
+  if (reqParts.length) meta.push(prop("Requires", reqParts.join(", ")));
+  if (it.item_level) meta.push(prop("Item Level", String(it.item_level)));
+  if (meta.length) groups.push(meta);
+  const mods = it.mods || [];
+  const line = (m) => {
+    const tag = MOD_TAGS.find((t) => t === m.kind || (m.tags || []).includes(t));
+    return h("div", { class: `tt-mod${m.kind === "implicit" ? " implicit" : ""}${tag ? " " + tag : ""}`, title: [m.affix, m.tier ? `tier ${m.tier}` : null].filter(Boolean).join(" · ") || null, text: m.text });
+  };
+  const enchants = mods.filter((m) => m.kind === "enchant" || m.kind === "rune");
+  const implicits = mods.filter((m) => m.kind === "implicit");
+  const explicits = mods.filter((m) => !["enchant", "rune", "implicit"].includes(m.kind));
+  [enchants, implicits, explicits].forEach((g) => g.length && groups.push(g.map(line)));
+  if ((it.unknown_lines || []).length) groups.push(it.unknown_lines.map((l) => h("div", { class: "tt-note", title: "Dòng chưa hiểu, giữ nguyên", text: l })));
+  if ((it.flags || []).length) groups.push(it.flags.map((f) => h("div", { class: "tt-flag", text: f })));
+  const showBase = it.base && it.base !== it.name;
+  return h("div", { class: `tt ${rarityClass(it)}` },
+    h("div", { class: "tt-head" },
+      kicker ? h("div", { class: "tt-kicker", text: kicker }) : null,
+      h("div", { class: "tt-name", text: it.name || it.base || "?" }),
+      showBase ? h("div", { class: "tt-name", text: it.base }) : null),
+    groups.length ? h("div", { class: "tt-body" }, groups.map((g, i) => [i ? h("div", { class: "tt-sep" }) : null, g])) : null);
+}
+
+function renderStash() {
+  const root = h("div", { class: "view-inner wide" }, h("div", { class: "muted", text: "Đang tải kho đồ…" }));
+  loadStash(root);
+  return root;
+}
+
+async function loadStash(root) {
+  try {
+    const ov = await api("stash_overview", stashState.scopeId);
+    stashState.ov = ov;
+    if (!ov.scope) { root.replaceChildren(stashNoLeague(ov)); return; }
+    stashState.scopeId = ov.scope.scope_id;
+    root.replaceChildren(...stashBody(ov));
+    loadStashList(true);
+    if (ov.scan && ov.scan.running) pollScan();
+  } catch (e) {
+    root.replaceChildren(h("div", { class: "card error", text: `Không mở được kho đồ: ${e.message}` }));
+  }
+}
+
+function stashNoLeague(ov) {
+  const input = h("input", { type: "text", placeholder: "vd. Standard, Rise of the Abyssal", value: "" });
+  return h("div", { class: "card" },
+    h("div", { style: "margin-bottom:8px", text: "Chưa biết kho đồ thuộc league nào." }),
+    h("div", { class: "muted small", style: "margin-bottom:10px", text: "League lấy từ bản Save của PoB. Import nhân vật trong PoB rồi Save, hoặc nhập tên league:" }),
+    h("div", { class: "row" }, input, h("button", {
+      class: "btn primary", onclick: async () => {
+        try { await api("stash_set_league", input.value); render(); } catch (e) { toast(e.message, true); }
+      },
+    }, "Dùng league này")));
+}
+
+function stashBody(ov) {
+  const sc = ov.scope;
+  const leagueSel = ov.scopes.length > 1 ? h("select", {
+    onchange: (e) => { stashState.scopeId = Number(e.target.value); stashState.sel = null; render(); },
+  }, ov.scopes.map((s) => { const o = h("option", { value: s.scope_id, text: s.league }); if (s.scope_id === sc.scope_id) o.selected = true; return o; })) : null;
+  const confirmBtn = h("button", {
+    class: "btn small", title: "Bấm khi danh sách đã khớp với kho trong game. Thời điểm này hiện cạnh mọi kết quả tối ưu.",
+    onclick: async () => { try { await api("stash_confirm", sc.scope_id); toast("Đã ghi nhận kho đồ đầy đủ"); render(); } catch (e) { toast(e.message, true); } },
+  }, "Kho đã đủ");
+  const head = h("div", { class: "stage-bar" },
+    h("div", { class: "stage-title" }, "Kho đồ ", h("span", { class: "levels", text: sc.league })),
+    leagueSel,
+    h("span", { class: "chip" }, "Có sẵn ", h("b", { text: String(sc.counts.available) })),
+    sc.counts.pending ? h("span", { class: "chip warnchip" }, "Chờ xem lại ", h("b", { text: String(sc.counts.pending) })) : null,
+    h("span", { class: "chip" }, "Đã cất ", h("b", { text: String(sc.counts.archived) })),
+    h("span", { class: "spacer", style: "flex:1" }),
+    h("span", { class: "faint small", text: sc.confirmed_at ? `xác nhận đủ ${ago(sc.confirmed_at)}` : "chưa xác nhận kho đủ" }),
+    confirmBtn);
+  stashState.scanEl = h("div", { class: "card scan" });
+  drawScan(ov.scan, ov.scan_platform);
+  stashState.listEl = h("div", { class: "stash-list" });
+  stashState.detailEl = h("div", { class: "stash-detail" });
+  drawDetail();
+  stashState.addEl = h("div", {});
+  drawAddPanel();
+  return [head, stashState.scanEl, stashToolbar(sc), h("div", { class: "stash-main" }, stashState.listEl, stashState.detailEl),
+    stashState.addEl, stashEvents(ov.events || [], sc)];
+}
+
+/* ---------------- clipboard scanning */
+
+function drawScan(scan, platformProblem) {
+  const el = stashState.scanEl;
+  if (!el) return;
+  scan = scan || { running: false };
+  if (platformProblem) {
+    el.replaceChildren(h("div", { class: "muted", text: `Quét clipboard: ${platformProblem}` }));
+    return;
+  }
+  if (!scan.running) {
+    const prefs = state.prefs;
+    const tab = h("input", { type: "text", placeholder: "Tên tab (tuỳ chọn)", value: prefs.scanTab || "", style: "width:150px" });
+    const sound = h("input", { type: "checkbox" });
+    sound.checked = prefs.scanSound !== false;
+    const last = scan.session;
+    el.replaceChildren(
+      h("div", { class: "row" },
+        h("button", {
+          class: "btn primary", onclick: async () => {
+            state.prefs.scanTab = tab.value; state.prefs.scanSound = sound.checked;
+            api("set_prefs", state.prefs).catch(() => {});
+            try { const s = await api("scan_start", stashState.scopeId, tab.value || null, sound.checked); drawScan(s); pollScan(); }
+            catch (e) { toast(e.message, true); }
+          },
+        }, "Bắt đầu quét"),
+        tab, h("label", { class: "row muted small" }, sound, "Âm báo khi lưu"),
+        last ? h("span", { class: "faint small", text: `Lần quét trước: +${last.added} món, ${last.review} cần xem, ${last.duplicates} trùng (${scanEndVi(last.end_reason)})` }) : null),
+      h("div", { class: "faint small", style: "margin-top:8px", text: "Bấm Bắt đầu quét → chuyển sang PoE2 → rê chuột lên món đồ → Ctrl+C. Chỉ đọc clipboard khi cửa sổ game đang ở trước; thứ đang có trong clipboard lúc bắt đầu bị bỏ qua. Tự dừng sau 5 phút không có món mới. Ứng dụng không gửi phím vào game và không đọc bộ nhớ game." }));
+    return;
+  }
+  const s = scan.session || {};
+  const sk = scan.skipped || {};
+  el.replaceChildren(
+    h("div", { class: "row" },
+      h("span", { class: "pill ok live", text: "Đang quét" }),
+      scan.tab ? h("span", { class: "chip", text: `Tab: ${scan.tab}` }) : null,
+      h("span", { class: "small", text: `+${s.added || 0} món mới · ${s.review || 0} cần xem · ${s.duplicates || 0} đã có` }),
+      sk.other_app ? h("span", { class: "faint small", text: `${sk.other_app} lần copy ngoài game (không đọc)` }) : null,
+      h("span", { class: "spacer", style: "flex:1" }),
+      h("span", { class: "faint small", text: `tự dừng sau ${Math.ceil((scan.stops_in_seconds || 0) / 60)} phút nếu không có món mới` }),
+      h("button", { class: "btn", onclick: async () => { const r = await api("scan_stop"); drawScan(r); toast(`Đã dừng quét: +${(r.session || {}).added || 0} món`); refreshStashCounts(); } }, "Dừng quét")),
+    (scan.events || []).length ? h("div", { class: "scan-events" }, scan.events.slice(0, 6).map((ev) => h("div", { class: "row small" },
+      h("span", { class: `pill ${ev.status === "added" ? "ok" : ev.status === "review" ? "warn" : "muted"}`, text: ADD_VI[ev.status] || ev.status }),
+      h("span", { class: rarityClass(ev), text: ev.name || "?" }),
+      ev.reason && REVIEW_VI[ev.reason] ? h("span", { class: "faint", text: REVIEW_VI[ev.reason] }) : null,
+      h("span", { class: "faint", text: ago(ev.at) })))) : h("div", { class: "faint small", style: "margin-top:8px", text: "Chưa có món nào. Trong game: rê chuột lên món đồ, nhấn Ctrl+C." }));
+}
+
+function scanEndVi(r) { return { stopped: "đã dừng", timeout: "tự dừng", app_closed: "đóng ứng dụng", interrupted: "bị ngắt" }[r] || r || ""; }
+
+function pollScan() {
+  clearInterval(stashState.scanTimer);
+  stashState.scanTimer = setInterval(async () => {
+    if (state.view !== "stash") { clearInterval(stashState.scanTimer); return; }
+    try {
+      const s = await api("scan_status");
+      drawScan(s);
+      const added = s.session ? s.session.added + s.session.review : 0;
+      if (added !== stashState.lastAdded) { stashState.lastAdded = added; loadStashList(true); }
+      if (!s.running) { clearInterval(stashState.scanTimer); refreshStashCounts(); }
+    } catch (e) { clearInterval(stashState.scanTimer); }
+  }, 1000);
+}
+
+async function refreshStashCounts() {
+  if (state.view === "stash") render();
+}
+
+/* ---------------- list and filters */
+
+function stashToolbar(sc) {
+  const f = stashState.filters;
+  let timer;
+  const search = h("input", { type: "text", placeholder: "Tìm tên, base hoặc mod…", value: f.q, style: "width:220px",
+    oninput: (e) => { clearTimeout(timer); timer = setTimeout(() => { f.q = e.target.value; loadStashList(true); }, 250); } });
+  const sel = (key, options, label) => h("select", { title: label, onchange: (e) => { f[key] = e.target.value; loadStashList(true); } },
+    [["", label], ...options].map(([v, t]) => { const o = h("option", { value: v, text: t }); if (String(f[key]) === String(v)) o.selected = true; return o; }));
+  const lvl = h("input", { type: "number", min: 1, max: 100, value: f.max_level, placeholder: "lv", title: "Chỉ hiện đồ yêu cầu level ≤ số này",
+    onchange: (e) => { f.max_level = e.target.value; loadStashList(true); } });
+  const charLv = state.overview && state.overview.character && state.overview.character.level;
+  return h("div", { class: "toolbar" },
+    search,
+    sel("status", [["pending", "Chờ xem lại"], ["available", "Chỉ có sẵn"], ["archived", "Đã cất"]], "Có sẵn + chờ xem"),
+    sel("category", Object.entries(CATEGORY_VI), "Mọi loại"),
+    sel("slot", SLOT_FILTERS, "Mọi ô"),
+    sc.tabs.length ? sel("tab", sc.tabs.map((t) => [t, t]), "Mọi tab") : null,
+    sel("rarity", [["NORMAL", "Normal"], ["MAGIC", "Magic"], ["RARE", "Rare"], ["UNIQUE", "Unique"]], "Mọi độ hiếm"),
+    h("label", { class: "row muted small" }, "Yêu cầu lv ≤", lvl),
+    charLv ? h("button", { class: "link small", onclick: () => { f.max_level = charLv; render(); }, text: `lv nhân vật (${charLv})` }) : null,
+    h("span", { class: "spacer", style: "flex:1" }),
+    h("button", { class: "btn small", onclick: () => { stashState.panel = stashState.panel === "paste" ? null : "paste"; drawAddPanel(); } }, "Dán item"),
+    h("button", { class: "btn small", onclick: () => { stashState.panel = stashState.panel === "pob" ? null : "pob"; drawAddPanel(); } }, "Nhập từ PoB"));
+}
+
+async function loadStashList(reset) {
+  const el = stashState.listEl;
+  if (!el) return;
+  const f = stashState.filters;
+  const filters = {};
+  if (f.status) filters.status = [f.status]; else filters.status = ["available", "pending"];
+  ["q", "category", "slot", "tab", "rarity", "max_level"].forEach((k) => { if (f[k] !== "" && f[k] !== null) filters[k] = f[k]; });
+  if (reset) { stashState.items = []; stashState.next = null; el.replaceChildren(h("div", { class: "muted small", style: "padding:12px", text: "Đang tải…" })); }
+  try {
+    const page = await api("stash_list", stashState.scopeId, filters, reset ? null : stashState.next, 60);
+    stashState.items = reset ? page.items : [...stashState.items, ...page.items];
+    stashState.next = page.next_cursor;
+    stashState.total = page.total;
+    drawList();
+  } catch (e) {
+    el.replaceChildren(h("div", { class: "error", style: "padding:12px", text: e.message }));
+  }
+}
+
+function drawList() {
+  const el = stashState.listEl;
+  const items = stashState.items;
+  if (!items.length) {
+    const any = stashState.ov && stashState.ov.scope && (stashState.ov.scope.counts.available + stashState.ov.scope.counts.pending);
+    el.replaceChildren(h("div", { class: "empty" }, any ? "Không có món nào khớp bộ lọc." : "Kho đồ trống.",
+      any ? null : [h("br"), "Bấm “Bắt đầu quét” rồi Ctrl+C trong game, hoặc “Dán item” / “Nhập từ PoB”."]));
+    return;
+  }
+  el.replaceChildren(
+    h("div", { class: "faint small list-meta", text: `${items.length} / ${stashState.total} món` }),
+    h("table", { class: "list stash-table" },
+      h("tr", {}, h("th", { text: "Món đồ" }), h("th", { text: "Ô" }), h("th", { text: "Lv" }), h("th", { text: "Tab" })),
+      items.map((it) => h("tr", {
+        class: `clickable${it.id === stashState.sel ? " sel" : ""}`, onclick: () => selectItem(it.id),
+      },
+        h("td", {}, h("div", { class: rarityClass(it) + " iname", text: it.name || it.base }),
+          it.name && it.base && it.name !== it.base ? h("div", { class: "faint small", text: it.base }) : null,
+          it.status === "pending" ? h("span", { class: "pill warn", text: "chờ xem" }) : null,
+          it.status === "archived" ? h("span", { class: "pill muted", text: ARCHIVE_VI[it.archived_reason] || "đã cất" }) : null,
+          it.corrupted ? h("span", { class: "tt-flag small", text: " Corrupted" }) : null),
+        h("td", { class: "small", text: (it.slots || []).filter((s) => !s.endsWith("Swap")).slice(0, 1).map(slotShort).join("") || CATEGORY_VI[it.category] || "" }),
+        h("td", { class: "small", text: it.required_level || "" }),
+        h("td", { class: "small muted", text: it.tab || "" })))),
+    stashState.next ? h("button", { class: "btn small", style: "margin-top:8px", onclick: () => loadStashList(false) }, "Tải thêm") : null);
+}
+
+async function selectItem(id) {
+  stashState.sel = id;
+  stashState.cmp = null;
+  stashState.raw = false;
+  drawList();
+  stashState.detail = { loading: true };
+  drawDetail();
+  try { stashState.detail = await api("stash_item", id, false); }
+  catch (e) { stashState.detail = { error: e.message }; }
+  drawDetail();
+}
+
+/* ---------------- item detail */
+
+function drawDetail() {
+  const el = stashState.detailEl;
+  if (!el) return;
+  const d = stashState.detail;
+  if (!stashState.sel || !d) { el.replaceChildren(h("div", { class: "empty small", text: "Chọn một món để xem chi tiết và so sánh." })); return; }
+  if (d.loading) { el.replaceChildren(h("div", { class: "muted", text: "Đang tải…" })); return; }
+  if (d.error) { el.replaceChildren(h("div", { class: "error", text: d.error })); return; }
+  const act = async (fn, msg) => {
+    try { await fn(); if (msg) toast(msg); await selectItem(d.id); loadStashList(true); refreshCountsQuiet(); }
+    catch (e) { toast(e.message, true); }
+  };
+  const parts = [stashTooltip(d, `${STATUS_VI[d.status] || d.status}${d.tab ? " · " + d.tab : ""}`)];
+  if (d.status === "pending") {
+    const choices = [["distinct", "Là món khác, giữ cả hai"], ["same", "Là cùng một món, bỏ bản này"]];
+    if (d.review_reason === "changed") choices.push(["replace", "Bản mới của món cũ (cất món cũ)"]);
+    choices.push(["not_owned", "Không phải đồ của tôi"]);
+    if (d.review_reason === "unidentified" || d.review_reason === "unknown_base" || d.review_reason === "equipped") choices[0] = ["distinct", "Vẫn lưu vào kho"];
+    parts.push(h("div", { class: "card warnbox" },
+      h("div", { style: "margin-bottom:8px", text: REVIEW_VI[d.review_reason] || "Cần xem lại" }),
+      d.duplicate_of ? h("button", { class: "link small", onclick: () => selectItem(d.duplicate_of), text: `Xem món đã lưu (#${d.duplicate_of})` }) : null,
+      h("div", { class: "row", style: "margin-top:8px" }, choices.map(([a, label]) => h("button", {
+        class: "btn small", onclick: () => act(() => api("stash_resolve", d.id, a, d.version), "Đã xử lý"),
+      }, label)))));
+  }
+  const tabInput = h("input", { type: "text", value: d.tab || "", placeholder: "Tab", style: "width:120px" });
+  const reasonSel = h("select", {}, Object.entries(ARCHIVE_VI).filter(([k]) => k !== "merged").map(([k, v]) => h("option", { value: k, text: v })));
+  parts.push(h("div", { class: "row detail-actions" },
+    tabInput, h("button", { class: "btn small", onclick: () => act(() => api("stash_set_tab", d.id, tabInput.value, d.version), "Đã đổi tab") }, "Đổi tab"),
+    d.status === "archived"
+      ? h("button", { class: "btn small", onclick: () => act(() => api("stash_set_status", d.id, "available", null, d.version), "Đã khôi phục") }, "Khôi phục")
+      : [reasonSel, h("button", { class: "btn small", onclick: () => act(() => api("stash_set_status", d.id, "archived", reasonSel.value, d.version), "Đã cất (có thể hoàn tác)") }, "Cất đi")]));
+  const canCompare = (d.slots || []).some((s) => !s.endsWith("Swap") && !s.startsWith("Flask") && !s.startsWith("Charm"));
+  parts.push(h("div", { class: "row" },
+    canCompare ? h("button", { class: "btn primary small", onclick: () => runCompare({ item_id: d.id }) }, "So sánh với đồ đang mặc") : null,
+    h("button", { class: "link small", onclick: async () => {
+      stashState.raw = !stashState.raw;
+      if (stashState.raw && !d.raw) { try { Object.assign(d, await api("stash_item", d.id, true)); } catch (e) { toast(e.message, true); } }
+      drawDetail();
+    }, text: stashState.raw ? "Ẩn văn bản gốc" : "Xem văn bản gốc" }),
+    h("span", { class: "faint small", text: `thêm ${ago(d.created_at)} · ${d.source === "clipboard" ? "Ctrl+C" : d.source === "pob" ? "từ PoB" : "dán tay"}` })));
+  if (stashState.raw && d.raw) parts.push(h("pre", { class: "rawtext", text: d.raw }));
+  if (stashState.cmp) parts.push(compareView(stashState.cmp));
+  else if ((d.equipped || []).length) {
+    parts.push(h("div", { class: "muted small", text: "Đang mặc ở ô tương ứng:" }),
+      ...d.equipped.map((e) => itemTooltip(e, `Đang mặc · ${slotName(e.slot)}`)));
+  }
+  el.replaceChildren(...parts);
+}
+
+async function refreshCountsQuiet() {
+  try {
+    const ov = await api("stash_overview", stashState.scopeId);
+    stashState.ov = ov;
+  } catch (e) { /* the list stays usable */ }
+}
+
+/* ---------------- comparison (raw text + PoB simulation) */
+
+function compareCall(what) {
+  return api("compare_item", what.item_id ?? null, what.text ?? null, null, calcRequest(), 1);
+}
+
+async function runCompare(what) {
+  stashState.cmp = { loading: true };
+  drawDetail();
+  try { stashState.cmp = await compareCall(what); } catch (e) { stashState.cmp = { error: e.message }; }
+  if (state.view === "stash") drawDetail();
+}
+
+const KEY_METRICS = ["dps", "hit_dps", "life", "energy_shield", "ehp", "armour", "evasion", "fire_res", "cold_res", "lightning_res", "chaos_res", "str", "dex", "int", "spirit", "mana", "movement_speed", "attack_rate", "crit_chance"];
+
+function deltaCell(m, digits) {
+  if (m.change === null || m.change === undefined) return h("td", { class: "faint", text: "–" });
+  const good = m.change === 0 ? "" : (m.change > 0) === m.higher_is_better ? "up" : "down";
+  const pct = m.percent === null || m.percent === undefined ? "" : ` (${m.percent > 0 ? "+" : ""}${fmt(m.percent, 1)}%)`;
+  return h("td", { class: `delta ${good}`, text: `${m.change > 0 ? "+" : ""}${fmt(m.change, digits)}${pct}` });
+}
+
+function metricsTable(metrics, showAll) {
+  const rows = KEY_METRICS.filter((k) => metrics[k] && (showAll || metrics[k].change) && (metrics[k].before !== null || metrics[k].after !== null));
+  if (!rows.length) return h("div", { class: "muted small", text: "Không chỉ số nào thay đổi." });
+  return h("table", { class: "list metrics" },
+    h("tr", {}, h("th", { text: "Chỉ số" }), h("th", { text: "Trước" }), h("th", { text: "Sau" }), h("th", { text: "Thay đổi" })),
+    rows.map((k) => {
+      const m = metrics[k];
+      const digits = ["dps", "hit_dps", "attack_rate", "crit_chance", "movement_speed"].includes(k) ? 1 : 0;
+      return h("tr", {}, h("td", { text: m.label }), h("td", { text: fmt(m.before, digits) }), h("td", { text: fmt(m.after, digits) }), deltaCell(m, digits));
+    }));
+}
+
+const PROBLEM_VI = { level_too_low: "chưa đủ level", not_valid_for_slot: "không lắp được vào ô này với đồ hiện tại", item_not_parsed: "PoB không đọc được món này", unknown_slot: "ô không tồn tại" };
+
+function compareView(c) {
+  if (c.loading) return h("div", { class: "card" }, h("span", { class: "spinner" }), " Đang tính bằng Path of Building…");
+  if (c.error) return h("div", { class: "card error", text: c.error });
+  const setup = c.setup;
+  return h("div", { class: "cmp" },
+    setup ? h("div", { class: "faint small", text: `Skill tính: ${setup.skill || "?"}${setup.skill_part ? " (" + setup.skill_part + ")" : ""} · kháng phạt ${setup.resistance_penalty} · bản lưu PoB ${ago(c.snapshot.saved_at)}` }) : null,
+    c.slots.map((s) => {
+      const sim = s.simulation || {};
+      const head = h("div", { class: "row cmp-head" }, h("b", { text: slotName(s.slot) }),
+        s.equipped ? h("span", { class: "muted small" }, "thay ", h("span", { class: rarityClass(s.equipped), text: s.equipped.name || s.equipped.base })) : h("span", { class: "muted small", text: "ô đang trống" }));
+      let simBlock;
+      if (sim.status === "verified") {
+        const warn = [];
+        (sim.problems || []).forEach((p) => warn.push(PROBLEM_VI[p.reason] || p.reason));
+        (sim.attribute_failures || []).forEach((f) => warn.push(`${f.name || slotName(f.slot)} cần ${f.need} ${f.attribute.toUpperCase()}, sẽ có ${fmt(f.have)}`));
+        simBlock = h("div", {},
+          h("div", { class: "row small" }, h("span", { class: "pill ok", text: "PoB tính" }), sim.wearable ? null : h("span", { class: "pill bad", text: "không mặc được" }),
+            sim.cached ? h("span", { class: "faint", text: "(kết quả đã lưu)" }) : null),
+          warn.length ? h("div", { class: "error small", text: warn.join(" · ") }) : null,
+          (sim.build_requirements_worse || []).length ? h("div", { class: "small warntext", text: `Thiếu thuộc tính cho gem/đồ khác: ${sim.build_requirements_worse.map((u) => `${u.attribute} ${fmt(u.have)}/${u.need}`).join(", ")}` }) : null,
+          (sim.unsupported_mods || []).length ? h("div", { class: "small warntext", title: sim.unsupported_mods.join("\n"), text: `PoB không tính ${sim.unsupported_mods.length} dòng mod (di chuột để xem)` }) : null,
+          metricsTable(sim.metrics));
+      } else {
+        const why = sim.status === "invalid" ? `Không lắp được: ${(sim.problems || []).map((p) => PROBLEM_VI[p.reason] || p.reason).join(", ") || sim.reason}`
+          : sim.status === "unavailable" ? `Chưa tính được bằng PoB: ${sim.reason}` : sim.status === "failed" ? `PoB báo lỗi: ${sim.reason}`
+          : sim.reason && sim.reason.startsWith("unidentified") ? "Item chưa giám định (Unidentified): mod còn ẩn nên không tính. Giám định trong game rồi Ctrl+C lại." : "Chưa tính.";
+        simBlock = h("div", { class: "small muted", text: why });
+      }
+      const raw = s.raw || {};
+      const rawBlock = h("details", { class: "rawdiff" }, h("summary", { text: "So sánh dòng mod (chỉ là văn bản, không phải tính toán)" }),
+        raw.gained && raw.gained.length ? raw.gained.map((l) => h("div", { class: "delta up", text: `+ ${l}` })) : null,
+        raw.lost && raw.lost.length ? raw.lost.map((l) => h("div", { class: "delta down", text: `− ${l}` })) : null,
+        (raw.changed || []).map((ch) => h("div", { class: `delta ${ch.better ? "up" : "down"}`, text: `${ch.old}  →  ${ch.new}` })),
+        !(raw.gained || []).length && !(raw.lost || []).length && !(raw.changed || []).length ? h("div", { class: "faint", text: "Giống nhau." }) : null);
+      return h("div", { class: "card cmp-slot" }, head, simBlock, rawBlock);
+    }));
+}
+
+/* ---------------- adding items */
+
+function drawAddPanel() {
+  const el = stashState.addEl;
+  if (!el) return;
+  if (stashState.panel === "paste") el.replaceChildren(pastePanel());
+  else if (stashState.panel === "pob") el.replaceChildren(pobImportPanel());
+  else el.replaceChildren();
+}
+
+function pastePanel() {
+  const ta = h("textarea", { placeholder: "Dán văn bản item (Ctrl+C trong game, hoặc item từ PoB)…", style: "min-height:140px" });
+  const tab = h("input", { type: "text", placeholder: "Tab (tuỳ chọn)", style: "width:150px" });
+  const out = h("div", {});
+  const preview = async () => {
+    out.replaceChildren(h("div", { class: "muted small", text: "Đang đọc…" }));
+    try {
+      const p = await api("stash_preview", ta.value);
+      const would = p.would || {};
+      out.replaceChildren(h("div", { class: "paste-preview" }, stashTooltip({ ...p.item, mods: [...(p.item.implicits || []).map((t) => ({ text: t, kind: "implicit" })), ...(p.item.runes || []).map((t) => ({ text: t, kind: "rune" })), ...(p.item.explicits || []).map((t) => ({ text: t, kind: "explicit" }))] }, "Xem trước"),
+        h("div", {},
+          h("div", { class: "small", text: would.action === "add" ? "Sẽ thêm vào kho." : would.action === "review" ? `Sẽ lưu và chờ xem lại: ${REVIEW_VI[would.reason] || would.reason}` : would.action === "already" ? "Món này đã có trong kho." : "Không phải trang bị: sẽ không lưu." }),
+          (p.item.slots || []).length ? h("div", { class: "faint small", text: `Ô: ${p.item.slots.filter((s) => !s.endsWith("Swap")).map(slotName).join(", ")}` }) : null,
+          (p.item.warnings || []).length ? h("div", { class: "faint small", text: `Lưu ý: ${p.item.warnings.join(", ")}` }) : null,
+          h("div", { class: "row", style: "margin-top:8px" },
+            would.action === "add" || would.action === "review" ? h("button", { class: "btn primary small", onclick: save }, "Lưu vào kho") : null,
+            (p.item.slots || []).some((s) => GEAR.includes(s)) ? h("button", { class: "btn small", onclick: async () => {
+              const box = h("div", { style: "margin-top:10px" }, compareView({ loading: true }));
+              out.append(box);
+              try { box.replaceChildren(compareView(await compareCall({ text: ta.value }))); }
+              catch (e) { box.replaceChildren(compareView({ error: e.message })); }
+            } }, "So sánh với đồ đang mặc") : null))));
+    } catch (e) { out.replaceChildren(h("div", { class: "error small", text: e.message })); }
+  };
+  const save = async () => {
+    try {
+      const r = await api("stash_add", ta.value, stashState.scopeId, tab.value || null);
+      toast(ADD_VI[r.status] || r.status, r.status === "ignored");
+      if (r.status === "added" || r.status === "review") { ta.value = ""; out.replaceChildren(); loadStashList(true); refreshCountsQuiet(); if (r.item_id) selectItem(r.item_id); }
+    } catch (e) { toast(e.message, true); }
+  };
+  return section("Dán item", "văn bản Ctrl+C trong game hoặc item của PoB", h("div", { class: "card" },
+    ta, h("div", { class: "row", style: "margin-top:8px" }, h("button", { class: "btn", onclick: preview }, "Xem trước"), tab,
+      h("button", { class: "link small", onclick: () => { stashState.panel = null; drawAddPanel(); }, text: "Đóng" })), out));
+}
+
+function pobImportPanel() {
+  const body = h("div", {}, h("div", { class: "muted small", text: "Đang đọc bản Save PoB mới nhất…" }));
+  const ROLE_VI = { unused: "Không dùng trong build", other_set: "Ở bộ đồ khác (item set)", socketed: "Gắn trên cây passive", equipped: "Đang mặc", weapon_swap: "Bộ vũ khí II" };
+  api("stash_import_preview", stashState.scopeId, null).then((p) => {
+    const choices = p.items.filter((e) => e.importable);
+    const boxes = new Map();
+    const tab = h("input", { type: "text", placeholder: "Tab (tuỳ chọn)", style: "width:150px" });
+    body.replaceChildren(
+      h("div", { class: "faint small", style: "margin-bottom:8px", text: `Bản Save ${ago(p.saved_at)}. Đồ đang mặc được đọc trực tiếp từ bản Save nên không cần nhập. Chỉ chọn món bạn thật sự còn giữ: PoB có thể chứa đồ thử nghiệm.` }),
+      choices.length ? h("table", { class: "list" },
+        h("tr", {}, h("th", {}), h("th", { text: "Món đồ" }), h("th", { text: "Trong PoB" }), h("th", { text: "Ghi chú" })),
+        choices.map((e) => {
+          const cb = h("input", { type: "checkbox" });
+          boxes.set(e.xml_id, cb);
+          return h("tr", {}, h("td", {}, cb), h("td", {}, h("span", { class: rarityClass(e.item), text: e.item.name || e.item.base })),
+            h("td", { class: "small", text: ROLE_VI[e.role] || e.role }),
+            h("td", { class: "small faint", text: e.would && e.would.action === "review" ? REVIEW_VI[e.would.reason] || e.would.reason : "" }));
+        })) : h("div", { class: "muted", text: "Bản Save không có món nào ngoài đồ đang mặc (hoặc tất cả đã có trong kho)." }),
+      h("div", { class: "row", style: "margin-top:8px" },
+        choices.length ? h("button", { class: "btn primary small", onclick: async () => {
+          const ids = [...boxes].filter(([, cb]) => cb.checked).map(([id]) => id);
+          if (!ids.length) { toast("Chưa chọn món nào", true); return; }
+          try {
+            const r = await api("stash_import_confirm", stashState.scopeId, p.snapshot_id, ids, tab.value || null);
+            toast(`Đã nhập ${r.added} món${r.review ? `, ${r.review} món cần xem lại` : ""}`);
+            stashState.panel = null; render();
+          } catch (e) { toast(e.message, true); }
+        } }, "Nhập các món đã chọn") : null, choices.length ? tab : null,
+        h("button", { class: "link small", onclick: () => { stashState.panel = null; drawAddPanel(); }, text: "Đóng" })));
+  }).catch((e) => body.replaceChildren(h("div", { class: "error small", text: e.message })));
+  return section("Nhập từ Path of Building", "xem trước, chưa lưu gì", h("div", { class: "card" }, body));
+}
+
+function stashEvents(events, sc) {
+  if (!events.length) return null;
+  return section("Thay đổi gần đây", null, h("div", { class: "card" },
+    h("table", { class: "list" }, events.map((e) => h("tr", {},
+      h("td", { class: "small", text: EVENT_VI[e.kind] || e.kind }),
+      h("td", { class: "small", text: e.name || e.base || `#${e.item_id}` }),
+      h("td", { class: "small faint", text: ago(e.created_at) }),
+      h("td", {}, e.undone_at ? h("span", { class: "faint small", text: "đã hoàn tác" }) : h("button", {
+        class: "link small", onclick: async () => {
+          try { await api("stash_undo", sc.scope_id, e.id); toast("Đã hoàn tác"); stashState.sel = null; render(); }
+          catch (err) { toast(err.message, true); }
+        }, text: "Hoàn tác",
+      })))))));
+}
+
+/* ================================================================ optimiser (Tối ưu đồ) */
+
+const OBJECTIVE_VI = { dps: "Tối đa DPS", balanced: "Cân bằng", survival: "Sống sót" };
+const PHASE_VI = { starting: "Đang khởi động PoB…", baseline: "Tính bộ đồ hiện tại", singles: "Thử từng món", exhaustive: "Thử mọi tổ hợp", pairs: "Thử cặp đồ bổ trợ", beam: "Mở rộng các bộ tốt nhất", done: "Xong", cancelled: "Đã huỷ", failed: "Lỗi" };
+const optState = { setup: null, run: null, timer: null, snapshots: null, buildSel: new Set(), guideSel: new Set() };
+
+function optPrefs() {
+  state.prefs.opt = Object.assign({ objective: "balanced", min_life: "", res: { fire: "", cold: "", lightning: "", chaos: "" }, locked: [], excluded: [], budget: 1500, max_changes: "" }, state.prefs.opt || {});
+  return state.prefs.opt;
+}
+
+function calcRequest() {
+  const c = state.prefs.calc || {};
+  const out = { config: {} };
+  if (c.socket_group) out.socket_group = Number(c.socket_group);
+  if (c.penalty !== undefined && c.penalty !== null && c.penalty !== "") out.config.resistancePenalty = Number(c.penalty);
+  return out;
+}
+
+function savePrefs() { api("set_prefs", state.prefs).catch(() => {}); }
+
+function renderOptimize() {
+  const root = h("div", { class: "view-inner" });
+  const setupEl = h("div", {}, h("div", { class: "card muted" }, h("span", { class: "spinner" }), " Đang mở Path of Building để đọc skill và cấu hình…"));
+  const runEl = h("div", {});
+  optState.runEl = runEl;
+  root.append(setupEl, optForm(), runEl, buildCompareSection());
+  api("calc_setup", calcRequest()).then((s) => { optState.setup = s; setupEl.replaceChildren(setupCard(s)); })
+    .catch((e) => {
+      const bad = /socket group|active skill/.test(e.message);
+      setupEl.replaceChildren(h("div", { class: "card error" }, `Không tính được: ${e.message}`,
+        bad ? h("button", { class: "btn small", style: "margin-left:10px", onclick: () => { state.prefs.calc = {}; savePrefs(); render(); } }, "Dùng skill của bản Save") : null));
+    });
+  if (optState.run) drawRun(optState.run);
+  else api("runs_recent").then((runs) => { const r = (runs || []).find((x) => x.kind !== "compare_builds" && x.state === "running"); if (r) watchRun(r.run_id); }).catch(() => {});
+  return root;
+}
+
+function setupCard(s) {
+  if (!s.available) {
+    return h("div", { class: "card warnbox" },
+      h("div", { text: "Chưa dùng được bộ tính của Path of Building: " + (s.reason || "") }),
+      h("div", { class: "faint small", style: "margin-top:6px", text: "Vào Cài đặt → Chương trình PoB → chọn file Path of Building-PoE2.exe. Khi chưa có, chỉ so sánh được dòng mod (không có DPS/EHP)." }));
+  }
+  const st = s.setup;
+  const calc = state.prefs.calc || {};
+  const groupSel = h("select", {
+    onchange: (e) => { state.prefs.calc = { ...calc, socket_group: Number(e.target.value) || null }; savePrefs(); render(); },
+  }, st.socket_groups.filter((g) => g.skills.length).map((g) => {
+    const o = h("option", { value: g.index, text: `${g.skills.join(" / ")}${g.source ? " (" + g.source + ")" : ""}${g.enabled === false ? " [tắt]" : ""}` });
+    if (g.index === st.socket_group) o.selected = true;
+    return o;
+  }));
+  const pen = h("select", {
+    onchange: (e) => { state.prefs.calc = { ...calc, penalty: e.target.value === "" ? null : Number(e.target.value) }; savePrefs(); render(); },
+  }, [["", `Theo bản Save (${st.resistance_penalty})`], ...PENALTIES].map(([v, label]) => {
+    const o = h("option", { value: v, text: label });
+    if (String(calc.penalty ?? "") === String(v)) o.selected = true;
+    return o;
+  }));
+  const m = s.metrics || {};
+  return section("Thiết lập tính toán", `bản Save PoB ${ago(s.snapshot.saved_at)} · lv ${s.snapshot.level}`, h("div", { class: "card" },
+    h("div", { class: "row" }, h("span", { class: "muted", text: "Skill chính:" }), groupSel, h("span", { class: "muted", text: "Kháng bị phạt:" }), pen),
+    h("div", { class: "row small", style: "margin-top:10px" },
+      ["dps", "life", "energy_shield", "ehp", "fire_res", "cold_res", "lightning_res", "chaos_res"].map((k) => h("span", { class: "chip" }, (KEY_LABEL[k] || k) + " ", h("b", { text: fmt(m[k], k === "dps" ? 1 : 0) })))),
+    h("div", { class: "faint small", style: "margin-top:6px", text: "Số liệu do Path of Building tính lại từ bản Save (không phải ước lượng). Đổi skill/cấu hình ở đây không sửa file PoB của bạn." }),
+    s.verified ? h("div", { class: "faint small", text: `Engine phiên bản này đã được đối chiếu với PoB ${ago(s.verified.at)}: ${s.verified.stats_matched ?? "?"} chỉ số khớp.` }) : null));
+}
+
+const KEY_LABEL = { dps: "DPS", life: "Life", energy_shield: "ES", ehp: "EHP", fire_res: "Fire", cold_res: "Cold", lightning_res: "Light.", chaos_res: "Chaos" };
+
+function optForm() {
+  const p = optPrefs();
+  const num = (val, onchange, attrs = {}) => h("input", { type: "number", value: val, onchange: (e) => { onchange(e.target.value); savePrefs(); }, ...attrs });
+  const seg = h("div", { class: "seg" }, Object.entries(OBJECTIVE_VI).map(([k, label]) => h("button", {
+    class: p.objective === k ? "active" : "", onclick: () => { p.objective = k; savePrefs(); render(); }, text: label,
+  })));
+  const locks = h("div", { class: "row" }, GEAR.map((s) => h("button", {
+    class: `chip toggle${p.locked.includes(s) ? " on" : ""}`, title: "Khoá: giữ nguyên món đang mặc ở ô này",
+    onclick: (e) => {
+      p.locked = p.locked.includes(s) ? p.locked.filter((x) => x !== s) : [...p.locked, s];
+      e.currentTarget.classList.toggle("on"); savePrefs();
+    },
+  }, slotName(s))));
+  const start = (kind) => async () => {
+    const req = {
+      objective: p.objective, calc: calcRequest(), locked_slots: p.locked, excluded_items: p.excluded,
+      constraints: { min_life: p.min_life === "" ? null : Number(p.min_life), min_resists: Object.fromEntries(Object.entries(p.res).filter(([, v]) => v !== "").map(([k, v]) => [k, Number(v)])) },
+      budget: Number(p.budget) || 1500, top: kind === "upgrades" ? 15 : 5,
+    };
+    if (p.max_changes) req.max_changes = Number(p.max_changes);
+    try {
+      const r = await api("run_start", kind, req);
+      if (r.reused) toast("Dùng lại kết quả đã tính (kho và bản Save chưa đổi)");
+      watchRun(r.run_id, r);
+    } catch (e) { toast(e.message, true); }
+  };
+  return section("Tối ưu trang bị", "dùng đồ trong kho đồ + đồ đang mặc", h("div", { class: "card opt-form" },
+    h("div", { class: "row" }, h("span", { class: "muted", text: "Mục tiêu:" }), seg),
+    h("div", { class: "row" },
+      h("label", { class: "row muted small" }, "Life tối thiểu", num(p.min_life, (v) => (p.min_life = v), { style: "width:80px" })),
+      ["fire", "cold", "lightning", "chaos"].map((k) => h("label", { class: "row muted small" }, `${{ fire: "Fire", cold: "Cold", lightning: "Lightning", chaos: "Chaos" }[k]} ≥`,
+        num(p.res[k], (v) => (p.res[k] = v), { style: "width:60px", placeholder: "%" })))),
+    h("div", {}, h("div", { class: "muted small", style: "margin-bottom:4px", text: "Khoá ô (không đổi):" }), locks),
+    h("div", { class: "row" },
+      h("label", { class: "row muted small", title: "Số lần PoB tính tối đa. Ít tổ hợp thì thử hết; nhiều thì tìm có giới hạn." }, "Ngân sách tính", num(p.budget, (v) => (p.budget = v), { style: "width:90px", min: 10, max: 20000 })),
+      h("label", { class: "row muted small" }, "Đổi tối đa", num(p.max_changes, (v) => (p.max_changes = v), { style: "width:60px", min: 1, max: 10, placeholder: "∞" }), "món"),
+      p.excluded.length ? h("span", { class: "chip" }, `Loại ${p.excluded.length} món`, h("button", { class: "link small", onclick: () => { p.excluded = []; savePrefs(); render(); }, text: "bỏ loại" })) : null),
+    h("div", { class: "row" },
+      h("button", { class: "btn", onclick: start("upgrades") }, "Tìm nâng cấp từng món"),
+      h("button", { class: "btn primary", onclick: start("optimize") }, "Tối ưu cả bộ"))));
+}
+
+function watchRun(runId, first) {
+  clearInterval(optState.timer);
+  optState.run = first || { run_id: runId, state: "running", progress: { phase: "starting" } };
+  drawRun(optState.run);
+  const tick = async () => {
+    try {
+      const r = await api("run_get", runId, false);
+      if (r.state === "running") { optState.run = r; drawRun(r); return; }
+      clearInterval(optState.timer);
+      optState.run = await api("run_get", runId, true);
+      drawRun(optState.run);
+    } catch (e) { clearInterval(optState.timer); toast(e.message, true); }
+  };
+  if (!first || first.state === "running") optState.timer = setInterval(tick, 700);
+  else drawRun(first);
+}
+
+function drawRun(r) {
+  const el = r.kind === "compare_builds" ? optState.buildRunEl : optState.runEl;
+  if (!el || state.view !== "optimize") return;
+  if (r.state === "running") {
+    const p = r.progress || {};
+    const pct = p.budget ? Math.min(100, (100 * (p.evaluated || 0)) / p.budget) : p.total ? (100 * p.done) / p.total : 5;
+    el.replaceChildren(h("div", { class: "card" },
+      h("div", { class: "row" }, h("span", { class: "spinner" }), h("span", { text: PHASE_VI[p.phase] || p.phase || "Đang tính…" }),
+        p.build ? h("span", { class: "muted small", text: `build ${p.build}/${p.builds}` }) : null,
+        h("span", { class: "muted small", text: p.evaluated !== undefined ? `${p.evaluated} lần tính${p.budget ? " / " + p.budget : ""}` : p.total ? `${p.done}/${p.total}` : "" }),
+        h("span", { class: "spacer", style: "flex:1" }),
+        h("button", { class: "btn small", onclick: async () => { try { await api("run_cancel", r.run_id); toast("Đang huỷ…"); } catch (e) { toast(e.message, true); } } }, "Huỷ")),
+      h("div", { class: "progress", style: "margin-top:10px;max-width:none" }, h("div", { style: `width:${pct}%` }))));
+    return;
+  }
+  if (r.state !== "done") {
+    el.replaceChildren(h("div", { class: `card ${r.state === "failed" ? "error" : "muted"}`, text: r.state === "cancelled" ? "Đã huỷ." : r.state === "interrupted" ? "Bị ngắt (ứng dụng đã đóng khi đang tính)." : `Lỗi: ${r.error || "?"}` }));
+    return;
+  }
+  const res = r.result || {};
+  el.replaceChildren(...(r.kind === "upgrades" ? upgradesView(res, r) : r.kind === "optimize" ? optimizeView(res, r) : buildsView(res, r)));
+}
+
+function resultMeta(res, r) {
+  const bits = [];
+  if (res.setup) bits.push(`Skill: ${res.setup.skill || "?"}`);
+  if (res.stash) bits.push(`kho rev ${res.stash.revision}${res.stash.confirmed_at ? ", xác nhận đủ " + ago(res.stash.confirmed_at) : ", chưa xác nhận đủ"}`);
+  if (res.snapshot) bits.push(`bản Save ${ago(res.snapshot.saved_at)}`);
+  return h("div", {},
+    h("div", { class: "faint small", text: bits.join(" · ") }),
+    (r.stale || []).length ? h("div", { class: "warntext small", text: `Có thể đã cũ: ${r.stale.map((s) => STALE_VI[s] || s).join("; ")}. Bấm tính lại.` }) : null);
+}
+const STALE_VI = { "the stash changed since this run": "kho đồ đã thay đổi", "a newer PoB save is used now": "có bản Save PoB mới hơn", "Path of Building or the calculation adapter changed": "PoB đã cập nhật" };
+
+function notReady(res) {
+  if (res.status === "engine_unavailable") return h("div", { class: "card warnbox", text: `Chưa tính được bằng PoB: ${res.reason}` });
+  if (res.status === "objective_unavailable") return h("div", { class: "card warnbox", text: "Skill chính không có DPS/EHP trong PoB: chọn skill khác ở trên hoặc mục tiêu khác." });
+  return null;
+}
+
+function leftOutView(list) {
+  if (!list || !list.length) return null;
+  const later = list.filter((x) => x.later);
+  const other = list.filter((x) => !x.later);
+  return h("details", { class: "small" }, h("summary", { class: "muted", text: `${list.length} món không đưa vào tính${later.length ? ` (${later.length} món để dành cho level sau)` : ""}` }),
+    later.map((x) => h("div", { class: "faint", text: `${x.name}: ${x.reason.replace("requires level", "cần level")} — để dành` })),
+    other.map((x) => h("div", { class: "faint", text: `${x.name}: ${LEFT_OUT_VI(x.reason)}` })));
+}
+function LEFT_OUT_VI(reason) {
+  if (reason === "excluded") return "đã loại";
+  if (reason.startsWith("waiting for review")) return "đang chờ xem lại trong Kho đồ";
+  if (reason.startsWith("looks like the item worn")) return "giống món đang mặc";
+  return reason;
+}
+
+function diffChips(diff, keys) {
+  return keys.filter((k) => diff[k]).map((k) => {
+    const m = diff[k];
+    const good = (m.change > 0) === m.higher_is_better;
+    const digits = k === "dps" ? 1 : 0;
+    return h("span", { class: `chip delta ${good ? "up" : "down"}`, title: `${fmt(m.before, digits)} → ${fmt(m.after, digits)}` },
+      `${KEY_LABEL[k] || m.label} ${m.change > 0 ? "+" : ""}${fmt(m.change, digits)}${m.percent !== null && m.percent !== undefined ? ` (${m.percent > 0 ? "+" : ""}${fmt(m.percent, 1)}%)` : ""}`);
+  });
+}
+
+function upgradesView(res, r) {
+  const nr = notReady(res);
+  if (nr) return [nr];
+  const ups = res.upgrades || [];
+  const shortfall = (res.baseline && res.baseline.shortfalls || []).map((x) => `${x.what} ${fmt(x.have)} < ${x.need}`);
+  const empty = res.not_better ? `Không món nào tốt hơn đồ đang mặc (${res.not_better} món đã thử).`
+    : (res.below_thresholds || []).length ? "Không món nào đạt các ngưỡng đã đặt." : "Không có món nào để thử.";
+  return [section("Nâng cấp từng món", `${res.tried} lần thử · mục tiêu: ${OBJECTIVE_VI[res.objective]}`,
+    resultMeta(res, r),
+    shortfall.length ? h("div", { class: "warntext small", text: `Bộ đồ hiện tại chưa đạt ngưỡng: ${shortfall.join(", ")}` }) : null,
+    ups.length ? h("table", { class: "list" },
+      h("tr", {}, h("th", { text: "Món" }), h("th", { text: "Ô" }), h("th", { text: "Thay" }), h("th", { text: "Thay đổi (PoB tính)" })),
+      ups.map((u) => h("tr", {},
+        h("td", {}, h("button", { class: `link ${rarityClass(u)}`, onclick: () => openInStash(u.item_id), text: u.name }), u.tab ? h("div", { class: "faint small", text: u.tab }) : null,
+          u.meets_thresholds_current_misses ? h("span", { class: "pill ok", title: u.note ? "Mục tiêu thấp hơn đồ đang mặc, nhưng đồ đang mặc không đạt ngưỡng" : "", text: "đạt ngưỡng" }) : null),
+        h("td", { class: "small", text: slotName(u.slot) }),
+        h("td", { class: "small muted", text: u.replaces ? u.replaces.name || u.replaces.base : "ô trống" }),
+        h("td", {}, diffChips(u.metrics || {}, ["dps", "life", "energy_shield", "ehp", "fire_res", "cold_res", "lightning_res", "chaos_res"]))))) :
+      h("div", { class: "muted", text: empty }),
+    (res.invalid || []).length ? h("details", { class: "small" }, h("summary", { class: "muted", text: `${res.invalid.length} món không mặc được` }),
+      res.invalid.map((x) => h("div", { class: "faint", text: `${x.name} (${slotName(x.slot)}): ${invalidWhy(x)}` }))) : null,
+    leftOutView(res.left_out))];
+}
+
+function invalidWhy(x) {
+  const parts = [];
+  (Array.isArray(x.problems) ? x.problems : []).forEach((p) => parts.push(PROBLEM_VI[p.reason] || p.reason));
+  if (typeof x.problems === "string") parts.push(x.problems);
+  (x.attribute_failures || []).forEach((f) => parts.push(`cần ${f.need} ${f.attribute.toUpperCase()} (có ${fmt(f.have)})`));
+  return parts.join(", ") || x.status;
+}
+
+function optimizeView(res, r) {
+  const nr = notReady(res);
+  if (nr) return [nr];
+  const s = res.searched || {};
+  const claim = res.claim === "optimal_in_space"
+    ? h("span", { class: "pill ok", title: "Đã tính mọi tổ hợp của các món dùng được", text: "Tốt nhất với đồ trong kho" })
+    : h("span", { class: "pill warn", title: `Dừng vì: ${s.stop_reason}`, text: "Tốt nhất trong các bộ đã thử" });
+  const p = optPrefs();
+  const props = (res.proposals || []).map((pr) => h("div", { class: "card proposal" },
+    h("div", { class: "row" }, h("b", { text: `#${pr.rank}` }), h("span", { class: "muted small", title: "Mức thay đổi của mục tiêu so với bộ đồ hiện tại", text: `${OBJECTIVE_VI[res.objective]} ${pr.score >= 1 ? "+" : ""}${fmt((pr.score - 1) * 100, 2)}%` }),
+      pr.meets_thresholds_current_misses ? h("span", { class: "pill ok", title: pr.note ? "Mục tiêu thấp hơn đồ đang mặc, nhưng đồ đang mặc không đạt ngưỡng" : "", text: "đạt ngưỡng" }) : null,
+      pr.equip_order.status !== "ok" ? h("span", { class: "pill warn", title: pr.equip_order.note, text: "cần kiểm tra thuộc tính" }) : null),
+    h("table", { class: "list compact" }, pr.changes.map((c) => h("tr", {},
+      h("td", { class: "small muted", text: slotName(c.slot) }),
+      h("td", {}, h("button", { class: `link ${rarityClass(c)}`, onclick: () => openInStash(c.item_id), text: c.name }), c.tab ? h("span", { class: "faint small", text: `  ${c.tab}` }) : null,
+        (c.unsupported_mods || []).length ? h("span", { class: "warntext small", title: c.unsupported_mods.join("\n"), text: "  (có mod PoB không tính)" }) : null),
+      h("td", { class: "small faint", text: c.replaces ? `thay ${c.replaces}` : "ô trống" }),
+      h("td", {}, h("button", { class: "link small", title: "Loại món này khỏi lần tối ưu sau", onclick: () => { if (!p.excluded.includes(c.item_id)) p.excluded.push(c.item_id); savePrefs(); toast("Đã loại. Bấm Tối ưu lại."); render(); }, text: "loại" }))))),
+    h("div", { style: "margin-top:6px" }, diffChips(pr.diff || {}, ["dps", "life", "energy_shield", "ehp", "fire_res", "cold_res", "lightning_res", "chaos_res", "str", "dex", "int", "spirit"])),
+    pr.equip_order.status === "ok" && pr.equip_order.order.length > 1 ? h("div", { class: "faint small", text: `Thứ tự mặc: ${pr.equip_order.order.map((o) => o.name).join(" → ")}` }) : null,
+    pr.equip_order.status !== "ok" ? h("div", { class: "warntext small", text: `${pr.equip_order.stuck.join(", ")}: chỉ đủ thuộc tính nhờ chính món đó/món khác trong bộ — thử mặc trong game trước.` }) : null));
+  const shortfall = (res.baseline && res.baseline.shortfalls || []).map((x) => `${x.what} ${fmt(x.have)} < ${x.need}`);
+  return [section("Kết quả tối ưu", `mục tiêu: ${OBJECTIVE_VI[res.objective]}`,
+    h("div", { class: "row", style: "margin-bottom:6px" }, claim,
+      h("span", { class: "faint small", text: `${s.evaluated} lần tính · ${s.mode === "exhaustive" ? "thử mọi tổ hợp" : "tìm có giới hạn"} · ${s.candidates} món trong kho được xét` })),
+    resultMeta(res, r),
+    shortfall.length ? h("div", { class: "warntext small", text: `Bộ đồ hiện tại chưa đạt ngưỡng: ${shortfall.join(", ")}` }) : null,
+    props.length ? props : h("div", { class: "card muted" }, res.message === "nothing tried beats the current gear while meeting the thresholds"
+      ? "Không bộ nào tốt hơn đồ đang mặc mà vẫn đạt các ngưỡng đã đặt." : "Bộ đồ hiện tại chưa đạt ngưỡng, và không bộ nào đã thử đạt được.",
+      (res.closest_below_thresholds || []).length ? h("div", { class: "small", style: "margin-top:6px" }, "Gần nhất: ",
+        res.closest_below_thresholds[0].changes.map((c) => `${slotName(c.slot)}: ${c.name}`).join(", "), " — thiếu ",
+        res.closest_below_thresholds[0].shortfalls.map((x) => `${x.what} ${fmt(x.have)}/${x.need}`).join(", ")) : null),
+    leftOutView(res.left_out))];
+}
+
+async function openInStash(itemId) {
+  state.view = "stash";
+  render();
+  setTimeout(() => selectItem(itemId), 50);
+}
+
+/* ---------------- build comparison */
+
+function buildCompareSection() {
+  const body = h("div", {}, h("div", { class: "muted small", text: "Đang tải danh sách bản Save…" }));
+  optState.buildRunEl = h("div", {});
+  const ov = state.overview || {};
+  Promise.all([api("snapshots")]).then(([snaps]) => {
+    optState.snapshots = snaps;
+    if (snaps.length < 2 && !(ov.builds || []).length) {
+      body.replaceChildren(h("div", { class: "muted small", text: "Cần ít nhất 2 bản Save PoB (vd. import thêm PoB code của build khác trong Cài đặt)." }));
+      return;
+    }
+    const rows = snaps.map((s) => {
+      const cb = h("input", { type: "checkbox", onchange: (e) => (e.target.checked ? optState.buildSel.add(s.id) : optState.buildSel.delete(s.id)) });
+      cb.checked = optState.buildSel.has(s.id);
+      return h("tr", {}, h("td", {}, cb), h("td", { text: s.character || "(PoB code)" }), h("td", { text: `lv ${s.level}` }), h("td", { class: "small faint", text: ago(s.saved_at) }));
+    });
+    const guides = (ov.builds || []).map((b) => {
+      const cb = h("input", { type: "checkbox", onchange: (e) => (e.target.checked ? optState.guideSel.add(b.id) : optState.guideSel.delete(b.id)) });
+      return h("label", { class: "row small" }, cb, b.title);
+    });
+    body.replaceChildren(
+      h("div", { class: "faint small", style: "margin-bottom:6px", text: "Mỗi build dùng cùng đồ đang mặc + kho đồ, cùng mục tiêu, ngưỡng và cấu hình kháng. Bản Save mới nhất của nhân vật là đồ bạn đang có." }),
+      h("table", { class: "list" }, rows),
+      guides.length ? h("details", { class: "small", style: "margin-top:6px" }, h("summary", { class: "muted", text: "Thêm guide (chỉ so skill/passive, không tính vì guide không có bản PoB)" }), guides) : null,
+      h("div", { class: "row", style: "margin-top:8px" }, h("button", {
+        class: "btn", onclick: async () => {
+          const ids = [...optState.buildSel];
+          if (ids.length < 1 || (ids.length < 2 && !optState.guideSel.size)) { toast("Chọn ít nhất 2 bản Save (hoặc 1 bản + guide)", true); return; }
+          const p = optPrefs();
+          const req = { snapshot_ids: ids, objective: p.objective, calc: { config: calcRequest().config }, guide_builds: [...optState.guideSel],
+            constraints: { min_life: p.min_life === "" ? null : Number(p.min_life), min_resists: Object.fromEntries(Object.entries(p.res).filter(([, v]) => v !== "").map(([k, v]) => [k, Number(v)])) },
+            budget: Math.min(Number(p.budget) || 1500, 3000) };
+          try { const r = await api("run_start", "compare_builds", req); watchBuildRun(r); } catch (e) { toast(e.message, true); }
+        },
+      }, "So sánh build")));
+  }).catch((e) => body.replaceChildren(h("div", { class: "error small", text: e.message })));
+  if (optState.buildRun) setTimeout(() => drawRun(optState.buildRun), 0);
+  return section("So sánh build bằng đồ bạn có", null, h("div", { class: "card" }, body), optState.buildRunEl);
+}
+
+function watchBuildRun(first) {
+  clearInterval(optState.buildTimer);
+  const id = first.run_id;
+  optState.buildRun = { ...first, kind: "compare_builds" };
+  drawRun(optState.buildRun);
+  if (first.state !== "running") return;
+  optState.buildTimer = setInterval(async () => {
+    try {
+      const r = await api("run_get", id, false);
+      if (r.state !== "running") { clearInterval(optState.buildTimer); optState.buildRun = await api("run_get", id, true); }
+      else optState.buildRun = r;
+      drawRun(optState.buildRun);
+    } catch (e) { clearInterval(optState.buildTimer); }
+  }, 900);
+}
+
+function buildsView(res, r) {
+  const rows = res.builds || [];
+  return [h("div", { class: "card" },
+    res.comparable ? null : h("div", { class: "warntext small", style: "margin-bottom:6px", text: `Không xếp hạng được: ${(res.not_comparable_because || []).join("; ")}` }),
+    h("table", { class: "list" },
+      h("tr", {}, h("th", { text: "Build" }), h("th", { text: "Skill" }), h("th", { text: "DPS" }), h("th", { text: "Life" }), h("th", { text: "EHP" }), h("th", { text: "Thiếu" })),
+      rows.map((b) => {
+        const o = b.optimisation || {};
+        const m = b.best_metrics || {};
+        return h("tr", {},
+          h("td", {}, h("div", { text: `${b.character || "PoB code"} · lv ${b.level}` }), h("div", { class: "faint small", text: b.gear_used === "its own PoB save" ? "đồ của chính bản Save" : "đồ bạn đang mặc + kho" })),
+          h("td", { class: "small", text: (o.setup || {}).skill || (o.status !== "done" ? `không tính được: ${o.reason || o.status}` : "?") }),
+          h("td", { text: fmt(m.dps, 1) }), h("td", { text: fmt(m.life) }), h("td", { text: fmt(m.ehp) }),
+          h("td", { class: "small" },
+            b.missing_gems.length ? h("div", { title: b.missing_gems.join(", "), text: `${b.missing_gems.length} gem` }) : null,
+            b.passives.to_allocate ? h("div", { title: b.passives.notables_to_allocate.join(", "), text: `${b.passives.to_allocate} passive cần cộng, ${b.passives.to_refund} cần trả` }) : null,
+            b.build_items_not_owned.length ? h("div", { title: b.build_items_not_owned.map((i) => `${slotName(i.slot)}: ${i.name}`).join("\n"), text: `${b.build_items_not_owned.length} món chưa có` }) : null));
+      })),
+    (res.guides || []).length ? h("div", { class: "small", style: "margin-top:8px" }, res.guides.map((g) => h("div", { class: "faint", text: g.error ? `${g.build}: ${g.error}` : `${g.build}: guide không có bản PoB nên không tính DPS; xem tab So sánh guide.` }))) : null,
+    h("div", { class: "faint small", style: "margin-top:6px", text: "Mỗi build tính với skill chính của chính nó. Đồ ghi trong guide là gợi ý, không được coi là đồ bạn có." }))];
+}
+
 /* ================================================================ routing */
 
-const VIEWS = { compare: renderCompare, character: renderCharacter, tree: renderTree, guide: renderGuide, settings: renderSettings };
+const VIEWS = { compare: renderCompare, character: renderCharacter, stash: renderStash, optimize: renderOptimize, tree: renderTree, guide: renderGuide, settings: renderSettings };
 
 function render() {
   const view = $("#view");
