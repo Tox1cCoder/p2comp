@@ -34,7 +34,7 @@ def version_info(internal_name: str, description: str) -> VSVersionInfo:
 COMMON = dict(
     hookspath=[str(ROOT / "packaging" / "hooks")],  # see the comments in those hooks
     pathex=[str(SRC)],
-    datas=[(str(SRC / "poe2c" / "ui"), "poe2c/ui")],
+    datas=[(str(SRC / "poe2c" / "ui"), "poe2c/ui"), (str(SRC / "poe2c" / "lua"), "poe2c/lua")],
     excludes=["tkinter", "_tkinter", "test", "idlelib", "turtledemo", "pydoc_data", "lib2to3", "pytest"],
     optimize=1,  # keeps docstrings: the MCP tool descriptions are docstrings
 )

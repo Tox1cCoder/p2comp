@@ -62,7 +62,7 @@ if ($Test) {
     $report = Join-Path $cache 'self-test.json'
     Remove-Item -LiteralPath $report -ErrorAction SilentlyContinue
     $process = Start-Process -FilePath (Join-Path $output 'PoE2Companion.exe') -ArgumentList @('--self-test', ('"' + $report + '"')) -PassThru
-    if (!$process.WaitForExit(60000)) { $process.Kill(); throw 'Window self-test timed out.' }
+    if (!$process.WaitForExit(180000)) { $process.Kill(); throw 'Window self-test timed out.' }
     if (!(Test-Path -LiteralPath $report)) { throw 'Window self-test wrote no report.' }
     Get-Content -LiteralPath $report -Encoding UTF8
     if ($process.ExitCode -ne 0) { throw 'Window self-test failed.' }

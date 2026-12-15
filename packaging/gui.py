@@ -11,6 +11,9 @@ from poe2c import desktop
 
 def main() -> int:
     args = sys.argv[1:]
+    if args[:1] == ["--pob-worker"]:  # normally poe2c.exe runs the worker; this is the fallback
+        from poe2c import pobworker
+        return pobworker.main(args[1:])
     if args[:1] == ["--self-test"] and len(args) == 2:
         return desktop.self_test(Path(args[1]))
     desktop.main(debug="--debug" in args)

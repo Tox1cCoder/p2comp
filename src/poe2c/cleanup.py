@@ -3,7 +3,9 @@
 Only touches things this project creates:
 - Python caches and build output inside the project folder (never `.venv/`, `POB/`, or `dist/`,
   which holds the built app);
-- pytest's temporary folders under the system temp directory;
+- pytest's temporary folders under the system temp directory, and Path of Building worker / probe
+  folders left there by a process that was killed (only those older than an hour: a running
+  calculation may be using a newer one);
 - the packaging cache that `build.ps1` keeps outside the project (rebuilt on the next build);
 - the SQLite database: merges the write-ahead log and reclaims free space;
 - optionally, old character snapshots beyond the newest N per character.
@@ -17,6 +19,7 @@ import re
 import shutil
 import sqlite3
 import tempfile
+import time
 from pathlib import Path
 from typing import Any
 
@@ -75,6 +78,22 @@ def _pytest_temp() -> list[Path]:
     return [base] if base.is_dir() else []
 
 
+ENGINE_TEMP_PREFIXES = ("poe2c-pob-", "poe2c-probe-")  # evaluator.TEMP_PREFIX, tools/pob_probe.py
+ENGINE_TEMP_MIN_AGE = 3600.0
+
+
+def _engine_temp(now: float | None = None) -> list[Path]:
+    now = time.time() if now is None else now
+    found = []
+    for p in Path(tempfile.gettempdir()).iterdir() if Path(tempfile.gettempdir()).is_dir() else []:
+        try:
+            if p.is_dir() and p.name.startswith(ENGINE_TEMP_PREFIXES) and now - p.stat().st_mtime > ENGINE_TEMP_MIN_AGE:
+                found.append(p)
+        except OSError:
+            pass
+    return found
+
+
 def build_cache() -> Path:
     return Path(os.environ.get("LOCALAPPDATA") or tempfile.gettempdir()) / BUILD_CACHE_NAME
 
@@ -106,6 +125,7 @@ def clean(dry_run: bool = False, keep_snapshots: int | None = None) -> dict[str,
     if root:
         targets += _project_leftovers(root)
     targets += _pytest_temp()
+    targets += _engine_temp()
     if build_cache().is_dir():
         targets.append(build_cache())
 

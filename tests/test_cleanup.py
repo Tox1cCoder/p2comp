@@ -1,3 +1,5 @@
+import os
+import time
 from pathlib import Path
 
 from poe2c import character, cleanup
@@ -30,3 +32,13 @@ def test_clean_dry_run_changes_nothing(conn):
     result = cleanup.clean(dry_run=True)
     assert result["dry_run"] is True
     assert all(Path(p).exists() for p in result["would_remove"])
+
+
+def test_engine_temp_folders_only_old_ones(tmp_path, monkeypatch):
+    monkeypatch.setattr(cleanup.tempfile, "gettempdir", lambda: str(tmp_path))
+    old = time.time() - 2 * 3600
+    for name in ("poe2c-pob-old", "poe2c-probe-old", "poe2c-pob-running", "someone-elses-old"):
+        (tmp_path / name).mkdir()
+    for name in ("poe2c-pob-old", "poe2c-probe-old", "someone-elses-old"):
+        os.utime(tmp_path / name, (old, old))
+    assert sorted(p.name for p in cleanup._engine_temp()) == ["poe2c-pob-old", "poe2c-probe-old"]

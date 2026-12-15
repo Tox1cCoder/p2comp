@@ -81,7 +81,123 @@ CREATE TABLE IF NOT EXISTS character_snapshots(
     data         BLOB NOT NULL            -- zlib-compressed JSON of the normalized snapshot
 );
 CREATE INDEX IF NOT EXISTS character_snapshots_by_char ON character_snapshots(character, saved_at);
+
+-- Base item types from Path of Building (PoE2) game data: item type and slot lookups for stash items.
+CREATE TABLE IF NOT EXISTS item_bases(
+    name      TEXT PRIMARY KEY,           -- e.g. Broadhead Quiver
+    type      TEXT NOT NULL,              -- PoB item type: Bow, Quiver, Ring, Body Armour...
+    sub_type  TEXT,
+    req_level INTEGER,
+    req_str   INTEGER,
+    req_dex   INTEGER,
+    req_int   INTEGER
+) WITHOUT ROWID;
+
+-- Stash: items the player owns, collected by copying them in game (Ctrl+C), pasting, or from PoB saves.
+-- One scope per profile and league; every change to its items bumps `revision` in the same transaction.
+CREATE TABLE IF NOT EXISTS stash_scopes(
+    id           INTEGER PRIMARY KEY,
+    profile      TEXT NOT NULL,
+    league       TEXT NOT NULL,
+    revision     INTEGER NOT NULL DEFAULT 0,
+    confirmed_at TEXT,                    -- last time the player confirmed the stash is up to date
+    created_at   TEXT NOT NULL,
+    UNIQUE(profile, league)
+);
+
+CREATE TABLE IF NOT EXISTS stash_sessions(
+    id           INTEGER PRIMARY KEY,
+    scope_id     INTEGER NOT NULL REFERENCES stash_scopes(id) ON DELETE CASCADE,
+    source       TEXT NOT NULL,           -- clipboard | paste | pob
+    tab          TEXT,
+    started_at   TEXT NOT NULL,
+    heartbeat_at TEXT,
+    ended_at     TEXT,
+    end_reason   TEXT,                    -- stopped | timeout | app_closed | interrupted
+    added        INTEGER NOT NULL DEFAULT 0,
+    review       INTEGER NOT NULL DEFAULT 0,
+    duplicates   INTEGER NOT NULL DEFAULT 0,
+    ignored      INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE TABLE IF NOT EXISTS stash_items(
+    id              INTEGER PRIMARY KEY,
+    scope_id        INTEGER NOT NULL REFERENCES stash_scopes(id) ON DELETE CASCADE,
+    tab             TEXT,
+    external_id     TEXT,                 -- the game's unique item id when known (PoB imports)
+    fingerprint     TEXT NOT NULL,
+    name            TEXT,
+    base            TEXT,
+    item_type       TEXT,
+    slot            TEXT,                 -- first equipment slot it fits (PoB slot name), NULL if none
+    category        TEXT,
+    rarity          TEXT,
+    required_level  INTEGER,
+    status          TEXT NOT NULL CHECK (status IN ('pending', 'available', 'archived')),
+    review_reason   TEXT,                 -- why a pending item needs the player: duplicate | equipped | unknown_base...
+    archived_reason TEXT,                 -- sold | discarded | replaced | merged
+    duplicate_of    INTEGER,
+    source          TEXT NOT NULL,        -- clipboard | paste | pob
+    session_id      INTEGER,
+    raw             TEXT NOT NULL,        -- original text, kept so newer parsers can read it again
+    parsed          BLOB NOT NULL,        -- db.pack of itemtext.parse() without the raw text
+    parser_version  INTEGER NOT NULL,
+    created_at      TEXT NOT NULL,
+    last_seen       TEXT NOT NULL,
+    updated_at      TEXT NOT NULL,
+    version         INTEGER NOT NULL DEFAULT 1
+);
+CREATE INDEX IF NOT EXISTS stash_items_scope_status_slot ON stash_items(scope_id, status, slot);
+CREATE INDEX IF NOT EXISTS stash_items_scope_fingerprint ON stash_items(scope_id, fingerprint);
+CREATE UNIQUE INDEX IF NOT EXISTS stash_items_scope_external ON stash_items(scope_id, external_id)
+    WHERE external_id IS NOT NULL AND status != 'archived';
+
+CREATE TABLE IF NOT EXISTS stash_events(
+    id            INTEGER PRIMARY KEY,
+    scope_id      INTEGER NOT NULL REFERENCES stash_scopes(id) ON DELETE CASCADE,
+    session_id    INTEGER,
+    item_id       INTEGER,
+    kind          TEXT NOT NULL,          -- add | update | archive | restore | resolve
+    before_data   BLOB,                   -- db.pack of the item row before the change, NULL for add
+    after_version INTEGER,                -- item version right after the change (undo only if still equal)
+    created_at    TEXT NOT NULL,
+    undone_at     TEXT
+);
+CREATE INDEX IF NOT EXISTS stash_events_scope ON stash_events(scope_id, id);
+
+-- Gear optimisation and build comparison runs. The process that starts a run owns its worker and
+-- writes progress here; any process can ask for cancellation through `cancel_requested`.
+CREATE TABLE IF NOT EXISTS optimization_runs(
+    id               INTEGER PRIMARY KEY,
+    kind             TEXT NOT NULL,       -- upgrades | optimize | compare_builds
+    scope_id         INTEGER,
+    revision         INTEGER,
+    snapshot_id      INTEGER,
+    snapshot_hash    TEXT,
+    config_hash      TEXT NOT NULL,
+    engine_version   TEXT,
+    state            TEXT NOT NULL,       -- queued | running | done | cancelled | failed | interrupted
+    progress         BLOB,
+    request          BLOB,
+    result           BLOB,
+    owner_pid        INTEGER,
+    heartbeat_at     TEXT,
+    cancel_requested INTEGER NOT NULL DEFAULT 0,
+    created_at       TEXT NOT NULL,
+    finished_at      TEXT
+);
+CREATE INDEX IF NOT EXISTS optimization_runs_lookup ON optimization_runs(kind, config_hash, id);
+
+-- Results of single PoB calculations, keyed by everything that affects them (see evaluator.py).
+CREATE TABLE IF NOT EXISTS calc_cache(
+    key        TEXT PRIMARY KEY,
+    result     BLOB NOT NULL,
+    created_at TEXT NOT NULL
+) WITHOUT ROWID;
 """
+
+# PRAGMA user_version: 0 = before the stash tables, 1 = stash, optimizer and calculation cache.
+SCHEMA_VERSION = 1
 
 
 def data_dir() -> Path:
@@ -103,9 +219,31 @@ def connect(path: Path | None = None) -> sqlite3.Connection:
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA journal_mode=WAL")
     conn.execute("PRAGMA foreign_keys=ON")
+    version = conn.execute("PRAGMA user_version").fetchone()[0]
+    if version < SCHEMA_VERSION:
+        _backup_before_migration(conn, path, version)
     conn.executescript(SCHEMA)
     _migrate(conn)
+    if version < SCHEMA_VERSION:
+        conn.execute(f"PRAGMA user_version={SCHEMA_VERSION}")
     return conn
+
+
+def _backup_before_migration(conn: sqlite3.Connection, path: Path, version: int) -> None:
+    """Copy a database that already holds data before new tables are added (SQLite online backup)."""
+    has_data = conn.execute(
+        "SELECT count(*) FROM sqlite_master WHERE type='table' AND name IN ('builds', 'character_snapshots')").fetchone()[0]
+    if not has_data:
+        return
+    target = path.parent / "backups" / f"{path.stem}-schema{version}.db"
+    if target.exists():
+        return
+    target.parent.mkdir(parents=True, exist_ok=True)
+    dst = sqlite3.connect(target)
+    try:
+        conn.backup(dst)
+    finally:
+        dst.close()
 
 
 def _migrate(conn: sqlite3.Connection) -> None:
