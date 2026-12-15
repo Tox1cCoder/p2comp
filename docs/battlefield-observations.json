@@ -1,0 +1,45 @@
+{
+  "source": "Manual transcription of four player screenshots. Independent observations, capture times unknown.",
+  "order": "Cards in rows from top to bottom, left to right. Enemy labels from top to bottom.",
+  "battlefields": [
+    {
+      "id": "A",
+      "size_px": [1489, 1073],
+      "tray": [[18, 20, 16, 2], [17, 3, 3, 12]],
+      "tray_power": 578,
+      "deployed_power": 0,
+      "enemy_power": 719,
+      "enemy_labels": [2, 15, 7, 19, 14, 26, 6],
+      "partial_enemy_portrait_indices_zero_based": [0]
+    },
+    {
+      "id": "B",
+      "size_px": [1642, 1079],
+      "tray": [[18, 22, 16, 2], [33, 12, 10, 12]],
+      "tray_power": 789,
+      "deployed_power": 0,
+      "enemy_power": 532,
+      "enemy_labels": [9, 15, 10, 15, 9, 7, 9],
+      "partial_enemy_portrait_indices_zero_based": []
+    }
+  ],
+  "roster": {
+    "id": "C",
+    "army_power": 1262,
+    "army": [[19, 26, 21, 7], [14, 30, 17, 11]],
+    "reserve": [[17, 16, 8, 3], [2, 12, 3, 20], [16, 23, 34, 36], [9, 13, 23, null]],
+    "null_means": "no visible card",
+    "reserve_complete": null
+  },
+  "tooltip": {
+    "id": "D",
+    "name": "Azak Shaman",
+    "quantity": 19,
+    "unit_power": 7,
+    "stack_power": 133,
+    "cost_displayed": 100,
+    "effect": "Empowers adjacent melee allies with fire magic.",
+    "suggested_match": "C.army[0][0]",
+    "match_evidence": "portrait and quantity"
+  }
+}

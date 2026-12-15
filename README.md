@@ -1,5 +1,9 @@
 # poe2c: personal Path of Exile 2 companion
 
+[Hai prompt để chạy trên máy mới](docs/campaign-battlefield-prompt.md) · [Campaign Tracker](docs/campaign-agent-prompt.md) · [Battlefield Optimizer](docs/battlefield-agent-prompt.md)
+
+[Thiết kế chiến dịch và xếp quân](docs/campaign-battlefield-design.md) · [Kế hoạch triển khai](docs/campaign-battlefield-plan.md) · [Dữ liệu mẫu Battlefield](docs/battlefield-observations.json) (đề xuất)
+
 [Thiết kế Kho đồ và Tối ưu trang bị](docs/stash-design.md) · [Kế hoạch triển khai](docs/stash-plan.md) · [Tiến độ và kết quả kiểm thử](docs/stash-progress.md)
 
 Local tool that imports build guides (Mobalytics "Download build" zips) and answers
@@ -184,7 +188,8 @@ The stash, scan sessions, optimisation runs and cached PoB calculations live in 
 ```
 
 Removes Python caches and build leftovers in the project (never `.venv\`, `POB\` or the built
-app in `dist\`), pytest's temp folders and the packaging cache, and compacts the SQLite file.
+app in `dist\`), pytest's temp folders, the packaging cache and PoB worker folders left in the temp
+folder by a killed process (older than an hour), and compacts the SQLite file.
 Snapshots are only deleted with `--keep-snapshots`.
 
 ## Tests
