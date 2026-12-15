@@ -1,8 +1,13 @@
 # poe2c: personal Path of Exile 2 companion
 
+[Thiết kế Kho đồ và Tối ưu trang bị](docs/stash-design.md) · [Kế hoạch triển khai](docs/stash-plan.md) · [Tiến độ và kết quả kiểm thử](docs/stash-progress.md)
+
 Local tool that imports build guides (Mobalytics "Download build" zips) and answers
 "what should I have at level N" through a desktop window, a CLI and an MCP server for Claude Code.
-Nothing runs in the background: every command starts, does its job and exits.
+It also keeps a list of the gear you own (copied from the game with Ctrl+C) and uses Path of
+Building's own calculation to compare items, find upgrades and optimise whole gear sets.
+Nothing runs in the background: every command starts, does its job and exits; the window's helpers
+(clipboard scanning, PoB calculations) stop with it.
 
 ## Setup
 
@@ -33,9 +38,10 @@ them together in the window): they are imported as one guide's stages.
 .venv\Scripts\poe2c-app          # or: .venv\Scripts\poe2c app [--debug]
 ```
 
-One window with five screens: the comparison with the guide, the character (equipment laid out like
-the game's inventory, with in-game style item tooltips), the passive tree map, the guide's stages,
-and settings (character, PoB folder and program, build imports, game data, cleanup). It checks for
+One window with seven screens: the comparison with the guide, the character (equipment laid out like
+the game's inventory, with in-game style item tooltips), Kho đồ (your stash list), Tối ưu đồ (gear
+optimisation and build comparison), the passive tree map, the guide's stages, and settings
+(character, PoB folder and program, build imports, game data, cleanup). It checks for
 new PoB saves when the window gets focus; closing the window ends the process.
 
 The passive tree map draws the whole tree from PoB's data: your allocated nodes, the guide stage's
@@ -52,6 +58,49 @@ game or use PoB's login itself.
 - GPU acceleration is off to save memory (about 175 MB in total). Set `POE2C_GPU=1` to turn it on.
 - `poe2c-app.exe` is created by `uv sync`. If `uv sync` fails because `poe2c.exe` is in use,
   close Claude Code (it runs the MCP server) and run it again.
+
+## Stash and gear optimisation
+
+**Kho đồ** keeps the equipment you own, per league. Three ways to add items:
+
+- **Bắt đầu quét**, then in PoE2 hover an item and press Ctrl+C. Only text copied while the game
+  window is in front is read, and only item text is stored; anything else copied is ignored and never
+  logged. A sound confirms each item (optional). Scanning stops when you press stop, after 5 minutes
+  without a new item, or when the window closes. Nothing is sent to the game: no key presses, no
+  reading of its memory.
+- **Dán item**: paste an item's text, preview it, save it.
+- **Nhập từ PoB**: items kept in your PoB save but not worn; pick the ones you still own.
+
+Copies of the same item are put aside for review instead of being merged. Items can be moved to a tab,
+archived (sold, discarded…) and restored, and the last changes undone.
+
+**Comparisons use Path of Building's own calculation** when a PoB (PoE2) install is found (the folder
+with `Launch.lua` and `lua51.dll`; set it in Settings). PoB's Lua code runs headless in a separate
+process: PoB's window does not open, its settings and login are never read, and its folder and your
+saves are only read, never written. With the item swapped in, PoB recalculates the build with the main
+skill and resistance penalty you choose. Without PoB, the stash still works and items are compared line
+by line (shown as text comparison, never as calculated numbers).
+
+- **So sánh** on an item: before / after for the main skill's DPS, Life, ES, EHP, armour, evasion,
+  resistances, attributes, Spirit, and whether the character can wear it.
+- **Tìm nâng cấp từng món**: every stash item alone in every slot it fits, ranked; items for a higher
+  level are listed for later.
+- **Tối ưu cả bộ**: several items at once, with a goal (DPS, balanced or survival), Life and resistance
+  thresholds, locked slots and excluded items. Both rings, attribute requirements met by the whole set,
+  one-of-a-kind uniques and bow/quiver pairs are handled. Small searches try every combination ("Tốt nhất
+  với đồ trong kho"); larger ones are bounded by a budget and say so ("Tốt nhất trong các bộ đã thử").
+  Runs go on in the background, can be cancelled, are reused while nothing changed, and are marked as
+  outdated when the stash, the PoB save or PoB changes.
+- **So build bằng đồ đang có**: other PoB saves (or imported PoB codes) calculated with the gear you own,
+  with missing gems, passives and items.
+
+The PoB worker takes about 540 MB while calculating and closes after 2 minutes unused. To check the
+engine against the PoB app after a PoB update (results are copied to a temporary folder; the save is
+only read):
+
+```
+.venv\Scripts\python tools\pob_probe.py "POB\Builds\<save>.xml" --record
+```
 
 ## Portable build
 
@@ -105,14 +154,26 @@ Codex (written to `~/.codex/config.toml`, available in every folder):
 codex mcp add poe2 -- <repo>\.venv\Scripts\poe2c.exe mcp
 ```
 
-Both start the server only while a session uses it. Tools: `list_builds`, `get_build_stage`,
-`compare_build_stages`, `import_build`, `get_character`, `compare_to_build`, `get_passive_path`,
-`get_character_history`, `import_character`, `get_status`.
+Both start the server only while a session uses it. Tools:
+
+- Guides and character: `list_builds`, `get_build_stage`, `compare_build_stages`, `import_build`,
+  `get_character`, `compare_to_build`, `get_passive_path`, `get_character_history`, `import_character`,
+  `get_status` (also stash, PoB engine and optimisation state).
+- Stash: `list_stash` (filters, pages), `get_stash_item`, `evaluate_loot` (an item pasted in the chat,
+  not stored), `compare_item`.
+- Calculations (background runs, shared with the window): `find_upgrades`, `optimize_gear`,
+  `compare_builds`, `get_run`, `cancel_run`.
+
+Ask for example "check my stash for upgrades", "which bow should I equip?", "best gear keeping 75%
+resistances", "optimise Ice Shot for damage", "compare these two builds with my gear" or "which items
+should I keep for later levels?". The assistant cannot start clipboard scanning.
 
 ## Data
 
 One SQLite file at `%LOCALAPPDATA%\poe2-companion\poe2c.db` (override with `POE2C_HOME`).
 Delete it to reset. Build stages are stored compressed; game data is a compact lookup only.
+Before the database gets new tables for the first time, a copy is saved in `backups\` next to it.
+The stash, scan sessions, optimisation runs and cached PoB calculations live in the same file.
 
 ## Clean up
 
@@ -133,3 +194,5 @@ uv run pytest
 ```
 
 Tests that need the sample guide download are skipped when it is missing (see `samples/README.md`).
+Tests of PoB's calculation run on a temporary copy of `POB\` (a local PoB PoE2 install, not committed)
+and are skipped without it; the others use a stand-in calculation (`tests/fakepob.py`).
