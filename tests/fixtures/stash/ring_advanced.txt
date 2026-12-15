@@ -1,0 +1,18 @@
+Item Class: Rings
+Rarity: Rare
+Gloom Knuckle
+Ruby Ring
+--------
+Requires: Level 8
+--------
+Item Level: 33
+--------
+{ Implicit Modifier — Elemental, Fire, Resistance }
++24(20-30)% to Fire Resistance (implicit)
+--------
+{ Prefix Modifier "Hale" (Tier: 6) — Life }
++22(20-29) to maximum Life
+{ Suffix Modifier "of the Wind" (Tier: 7) — Attribute }
++9(9-12) to Dexterity
+{ Suffix Modifier "of the Squall" (Tier: 8) — Elemental, Cold, Resistance }
++12(11-15)% to Cold Resistance

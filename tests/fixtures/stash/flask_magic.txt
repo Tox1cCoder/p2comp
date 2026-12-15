@@ -1,0 +1,15 @@
+Item Class: Life Flasks
+Rarity: Magic
+Compact Colossal Life Flask of the Apprentice
+--------
+Recovers 554 Life over 3.00 Seconds
+Consumes 10 of 60 Charges on use
+Currently has 60 Charges
+--------
+Requires: Level 30
+--------
+Item Level: 31
+--------
+25% increased Charge Recovery
+--------
+Right click to drink. Can only hold charges while in belt. Refill at Wells or by killing monsters.

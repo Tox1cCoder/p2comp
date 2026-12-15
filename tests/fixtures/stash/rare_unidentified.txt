@@ -1,0 +1,12 @@
+Item Class: Boots
+Rarity: Rare
+Studded Boots
+--------
+Armour: 19
+Evasion Rating: 19
+--------
+Requires: Level 11, 9 Str, 9 Dex
+--------
+Item Level: 31
+--------
+Unidentified

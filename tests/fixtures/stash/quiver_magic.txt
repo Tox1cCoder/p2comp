@@ -1,0 +1,10 @@
+Item Class: Quivers
+Rarity: Magic
+Glinting Broadhead Quiver of the Mongoose
+--------
+Item Level: 5
+--------
+Adds 1 to 3 Physical Damage to Attacks (implicit)
+--------
+Adds 2 to 3 Physical Damage to Attacks
++8 to Dexterity

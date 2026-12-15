@@ -1,0 +1,108 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<PathOfBuilding2>
+	<Build level="30" targetVersion="0_1" className="Ranger" ascendClassName="Deadeye" mainSocketGroup="1" characterLevelAutoMode="false" viewMode="ITEMS">
+		<PlayerStat stat="Life" value="600"/>
+	</Build>
+	<Import lastLeague="Standard" lastRealm="PoE2" lastCharacterHash="0000000000000000000000000000000000000000"/>
+	<Items activeItemSet="1" weaponSet="1">
+		<Item id="1">
+Rarity: RARE
+Test Arc
+Recurve Bow
+Unique ID: aaaa000000000000000000000000000000000000000000000000000000000001
+Item Level: 18
+Quality: 11
+Sockets: S
+Rune: Lesser Glacial Rune
+LevelReq: 16
+Implicits: 1
+{enchant}{rune}Adds 3 to 5 Cold Damage
+58% increased Physical Damage
+Adds 6 to 13 Physical Damage
+			<ModRange id="2" range="0.5"/>
+		</Item>
+		<Item id="2">
+Rarity: RARE
+Test Flight
+Broadhead Quiver
+Unique ID: aaaa000000000000000000000000000000000000000000000000000000000002
+Item Level: 12
+LevelReq: 0
+Implicits: 1
+Adds 1 to 3 Physical Damage to Attacks
+Adds 1 to 3 Cold damage to Attacks
+6% increased Attack Speed
+		</Item>
+		<Item id="3">
+Rarity: MAGIC
+Glinting Broadhead Quiver of the Mongoose
+Unique ID: aaaa000000000000000000000000000000000000000000000000000000000003
+Item Level: 5
+LevelReq: 0
+Implicits: 1
+Adds 1 to 3 Physical Damage to Attacks
+Adds 2 to 3 Physical Damage to Attacks
++8 to Dexterity
+		</Item>
+		<Item id="4">
+Rarity: NORMAL
+Shortbow
+Item Level: 3
+LevelReq: 5
+Implicits: 0
+		</Item>
+		<Item id="5">
+Rarity: MAGIC
+Sapphire Jewel of the Test
+Item Level: 40
+Implicits: 0
++10% to Cold Resistance
+		</Item>
+		<Item id="6">
+Rarity: RARE
+Spare Dome
+Cowled Helm
+Unique ID: aaaa000000000000000000000000000000000000000000000000000000000006
+Item Level: 20
+LevelReq: 15
+Implicits: 0
++20 to maximum Life
+Corrupted
+		</Item>
+		<Item id="7">
+Rarity: UNIQUE
+Test Band
+Ruby Ring
+Item Level: 30
+LevelReq: 8
+Implicits: 1
++25% to Fire Resistance
++30 to maximum Life
+		</Item>
+		<ItemSet id="1" weaponSet="1">
+			<Slot name="Weapon 1" itemId="1"/>
+			<Slot name="Weapon 2" itemId="2"/>
+			<Slot name="Weapon 1 Swap" itemId="4"/>
+			<Slot name="Ring 1" itemId="7"/>
+			<Slot name="Helmet" itemId="0"/>
+		</ItemSet>
+		<ItemSet id="2" title="Spare" weaponSet="1">
+			<Slot name="Helmet" itemId="6"/>
+			<Slot name="Weapon 1" itemId="1"/>
+		</ItemSet>
+	</Items>
+	<Skills activeSkillSet="1">
+		<SkillSet id="1">
+			<Skill enabled="true" slot="Weapon 1" mainActiveSkill="1">
+				<Gem gemId="Metadata/Items/Gem/SkillGemIceShot" nameSpec="Ice Shot" level="10" quality="0" enabled="true"/>
+			</Skill>
+		</SkillSet>
+	</Skills>
+	<Tree activeSpec="1">
+		<Spec treeVersion="1_0" classId="2" ascendClassId="1" nodes="1,2,3">
+			<Sockets>
+				<Socket nodeId="26725" itemId="5"/>
+			</Sockets>
+		</Spec>
+	</Tree>
+</PathOfBuilding2>

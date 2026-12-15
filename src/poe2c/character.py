@@ -98,11 +98,32 @@ def _store(conn: sqlite3.Connection, snap: dict[str, Any], xml: str, character: 
     return {"status": "imported", "snapshot_id": sid, "character": character, "level": snap.get("level")}
 
 
+def snapshot_text(row: sqlite3.Row) -> str:
+    return zlib.decompress(row["data"]).decode("utf-8")
+
+
+def snapshot_xml(row: sqlite3.Row) -> str | None:
+    """The PoB XML a snapshot was imported from; None for early snapshots that kept only parsed JSON."""
+    text = snapshot_text(row)
+    return None if text.startswith("{") else text
+
+
 def load_snapshot(row: sqlite3.Row) -> dict[str, Any]:
-    text = zlib.decompress(row["data"]).decode("utf-8")
+    text = snapshot_text(row)
     if text.startswith("{"):  # early snapshots stored the parsed JSON
         return json.loads(text)
     return pobfile.parse_xml(text)
+
+
+def get_snapshot_row(conn: sqlite3.Connection, snapshot_id: int | None = None,
+                     character: str | None = None) -> sqlite3.Row:
+    """A snapshot by id, or the latest one of the character (configured one by default)."""
+    if snapshot_id is not None:
+        row = conn.execute("SELECT * FROM character_snapshots WHERE id=?", (int(snapshot_id),)).fetchone()
+        if row is None:
+            raise LookupError(f"no snapshot with id {snapshot_id}")
+        return row
+    return _latest(conn, character)
 
 
 def _character_for(conn: sqlite3.Connection, snap: dict[str, Any], explicit: str | None) -> str | None:

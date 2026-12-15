@@ -1,0 +1,20 @@
+Item Class: Gloves
+Rarity: Unique
+Jarngreipr
+Ringmail Gauntlets
+--------
+Armour: 32 (augmented)
+Evasion Rating: 26 (augmented)
+--------
+Requires: Level 6, 6 Str, 6 Dex
+--------
+Item Level: 24
+--------
+50% increased Armour and Evasion
+Adds 2 to 5 Physical Damage to Attacks
++35 to maximum Life
+6% increased Attack Speed
+Strength can satisfy other Attribute Requirements of Melee Weapons and Melee Skills
+--------
+A grip forged in battle
+holds fast to what it claims.

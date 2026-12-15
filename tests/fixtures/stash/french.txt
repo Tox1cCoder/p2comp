@@ -1,0 +1,6 @@
+Classe d'objet: Arcs
+Rareté: Rare
+Chant de Sang
+Arc recourbé
+--------
+Niveau de l'objet: 18

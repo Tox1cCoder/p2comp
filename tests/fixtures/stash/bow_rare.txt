@@ -1,0 +1,27 @@
+Item Class: Bows
+Rarity: Rare
+Blood Song
+Recurve Bow
+--------
+Quality: +11% (augmented)
+Physical Damage: 22-41 (augmented)
+Elemental Damage: 3-5 (cold)
+Critical Hit Chance: 5.65% (augmented)
+Attacks per Second: 1.18 (augmented)
+--------
+Requires: Level 16, 31 (unmet) Dex
+--------
+Sockets: S
+--------
+Item Level: 18
+--------
+Adds 3 to 5 Cold Damage (rune)
+Bonded: 30% increased Freeze Buildup (rune)
+--------
+58% increased Physical Damage
+Adds 6 to 13 Physical Damage
++17 to Accuracy Rating
+7% increased Attack Speed
+13% increased Critical Hit Chance
+--------
+Corrupted

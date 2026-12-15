@@ -1,0 +1,14 @@
+Item Class: Rings
+Rarity: Rare
+Gloom Knuckle
+Ruby Ring
+--------
+Requires: Level 8
+--------
+Item Level: 33
+--------
++24% to Fire Resistance (implicit)
+--------
++22 to maximum Life
++9 to Dexterity
++12% to Cold Resistance

@@ -234,6 +234,78 @@ def parse_xml(text: str) -> dict[str, Any]:
     return snap
 
 
+def _root(text: str) -> ET.Element:
+    if "<!DOCTYPE" in text[:2000] or "<!ENTITY" in text:
+        raise PobError("XML with DOCTYPE/ENTITY declarations is not accepted")
+    try:
+        root = ET.fromstring(text)
+    except ET.ParseError as e:
+        raise PobError(f"invalid XML: {e}") from None
+    if root.tag != ROOT:
+        raise PobError(f"root element is <{root.tag}>, expected <{ROOT}> (Path of Building PoE2)")
+    return root
+
+
+SWAP_SLOTS = {"Weapon 1 Swap", "Weapon 2 Swap"}
+
+
+def list_items(text: str) -> list[dict[str, Any]]:
+    """Every item in a PoB save and where the save uses it.
+
+    `role` is one of: equipped (active item set), weapon_swap (active set, weapon set II), other_set
+    (only in an item set that is not active), socketed (jewel in the passive tree), unused (in the
+    save's item list but not referenced). Item ids only mean something inside this one file.
+    """
+    root = _root(text)
+    items_el = root.find("Items")
+    if items_el is None:
+        return []
+    active_set = items_el.get("activeItemSet")
+    sets = items_el.findall("ItemSet")
+    if active_set is None and sets:
+        active_set = sets[0].get("id")
+    refs: dict[str, list[dict[str, Any]]] = {}
+    for item_set in sets:
+        set_id = item_set.get("id")
+        for sl in item_set.findall("Slot"):
+            item_id = sl.get("itemId")
+            if item_id and item_id != "0":
+                refs.setdefault(item_id, []).append({
+                    "item_set": set_id, "item_set_title": item_set.get("title") or None,
+                    "active_set": set_id == active_set, "slot": sl.get("name")})
+    for sl in items_el.findall("Slot"):  # very old saves: slots directly under <Items>
+        item_id = sl.get("itemId")
+        if item_id and item_id != "0":
+            refs.setdefault(item_id, []).append({"item_set": None, "item_set_title": None, "active_set": True,
+                                                 "slot": sl.get("name")})
+    sockets: dict[str, list[int]] = {}
+    tree = root.find("Tree")
+    active_spec = _active_child(tree, "Spec", "activeSpec")
+    if active_spec is not None:
+        for sock in active_spec.iter("Socket"):
+            if sock.get("itemId") and sock.get("itemId") != "0":
+                sockets.setdefault(sock.get("itemId"), []).append(_int(sock.get("nodeId")) or 0)
+
+    out = []
+    for it in items_el.findall("Item"):
+        item_id = it.get("id")
+        r = refs.get(item_id, [])
+        active = [x for x in r if x["active_set"]]
+        if any(x["slot"] not in SWAP_SLOTS for x in active):
+            role = "equipped"
+        elif active:
+            role = "weapon_swap"
+        elif item_id in sockets:
+            role = "socketed"
+        elif r:
+            role = "other_set"
+        else:
+            role = "unused"
+        out.append({"xml_id": item_id, "text": (it.text or "").strip(), "role": role, "references": r,
+                    "socket_nodes": sockets.get(item_id, [])})
+    return out
+
+
 def parse(source_text: str) -> dict[str, Any]:
     """XML text or a PoB export code."""
     stripped = source_text.lstrip("﻿ \t\r\n")

@@ -1,0 +1,13 @@
+Item Class: Quivers
+Rarity: Rare
+Glyph Flight
+Broadhead Quiver
+--------
+Item Level: 12
+--------
+Adds 1 to 3 Physical Damage to Attacks (implicit)
+--------
+Adds 2 to 3 Physical Damage to Attacks
+Adds 1 to 3 Cold damage to Attacks
++20 to Accuracy Rating
+6% increased Attack Speed

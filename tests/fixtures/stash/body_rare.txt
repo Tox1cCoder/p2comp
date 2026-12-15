@@ -1,0 +1,20 @@
+Item Class: Body Armours
+Rarity: Rare
+Hate Suit
+Vagabond Armour
+--------
+Armour: 61 (augmented)
+Evasion Rating: 54 (augmented)
+--------
+Requires: Level 22, 20 Str, 20 Dex
+--------
+Sockets: S
+--------
+Item Level: 29
+--------
++12 to maximum Life (rune)
+--------
++38 to maximum Life
++14% to Lightning Resistance
++9% to Fire Resistance
+19% increased Armour and Evasion
