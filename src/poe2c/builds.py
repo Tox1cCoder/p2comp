@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import sqlite3
+import threading
 from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
@@ -52,14 +53,37 @@ def slot_label(slot: str | None, x: int = 0) -> str:
     return slot or "?"
 
 
+# Game data tables as read by Resolver, kept per process: loading ~7,400 rows took 6 ms, and one window
+# focus needed them three times. Game data changes only with `gamedata update`, which sets
+# gamedata_updated_at; the row counts also catch rows written without it (tests).
+_GAME_TABLES: dict[tuple[Any, ...], tuple[dict, dict, dict, dict]] = {}
+_game_tables_lock = threading.Lock()
+
+
+def _game_tables(conn: sqlite3.Connection) -> tuple[dict, dict, dict, dict]:
+    key = (conn.execute("PRAGMA database_list").fetchone()["file"], db.get_meta(conn, "gamedata_updated_at"),
+           *conn.execute("SELECT (SELECT count(*) FROM gems), (SELECT count(*) FROM passives), "
+                         "(SELECT count(*) FROM ascendancies)").fetchone())
+    with _game_tables_lock:
+        tables = _GAME_TABLES.get(key)
+    if tables is None:
+        gems = {r["gem_key"]: r for r in conn.execute("SELECT * FROM gems")}
+        passives = {r["string_id"]: r for r in conn.execute("SELECT * FROM passives")}
+        by_skill = {r["skill"]: r["string_id"] for r in passives.values()}
+        ascendancies = {r["code"]: r for r in conn.execute("SELECT * FROM ascendancies")}
+        tables = (gems, passives, by_skill, ascendancies)
+        with _game_tables_lock:
+            _GAME_TABLES.clear()  # one database at a time in practice
+            _GAME_TABLES[key] = tables
+    return tables
+
+
 class Resolver:
-    """Turns game ids into names using the game data table. Unknown ids stay as ids."""
+    """Turns game ids into names using the game data table. Unknown ids stay as ids.
+    The tables are shared between instances: read them, never change them."""
 
     def __init__(self, conn: sqlite3.Connection):
-        self.gems = {r["gem_key"]: r for r in conn.execute("SELECT * FROM gems")}
-        self.passives = {r["string_id"]: r for r in conn.execute("SELECT * FROM passives")}
-        self.by_skill = {r["skill"]: r["string_id"] for r in self.passives.values()}
-        self.ascendancies = {r["code"]: r for r in conn.execute("SELECT * FROM ascendancies")}
+        self.gems, self.passives, self.by_skill, self.ascendancies = _game_tables(conn)
         self.unresolved: set[str] = set()
 
     @property
