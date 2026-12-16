@@ -1,203 +1,238 @@
-# poe2c: personal Path of Exile 2 companion
+# PoE2 Companion
 
-[Hai prompt để chạy trên máy mới](docs/campaign-battlefield-prompt.md) · [Campaign Tracker](docs/campaign-agent-prompt.md) · [Battlefield Optimizer](docs/battlefield-agent-prompt.md)
+A local companion app for **Path of Exile 2** that runs on Windows. It follows a leveling guide stage by stage,
+compares your character with it, keeps a list of the gear you own, optimises gear with Path of
+Building's own calculation, and tracks campaign progress: quests, bosses, permanent rewards and
+Conquerors of Wraeclast battles.
 
-[Thiết kế chiến dịch và xếp quân](docs/campaign-battlefield-design.md) · [Kế hoạch triển khai](docs/campaign-battlefield-plan.md) · [Dữ liệu mẫu Battlefield](docs/battlefield-observations.json) (đề xuất)
+It ships as a desktop window, a command line (`poe2c`) and an MCP server for Claude Code and Codex.
+Everything runs on your PC, and nothing runs in the background: commands start, do their job and exit,
+and the window's helpers stop when you close it.
 
-[Thiết kế Kho đồ và Tối ưu trang bị](docs/stash-design.md) · [Kế hoạch triển khai](docs/stash-plan.md) · [Tiến độ và kết quả kiểm thử](docs/stash-progress.md)
+> Personal project, not affiliated with or endorsed by Grinding Gear Games. Path of Exile is a
+> trademark of Grinding Gear Games.
 
-Local tool that imports build guides (Mobalytics "Download build" zips) and answers
-"what should I have at level N" through a desktop window, a CLI and an MCP server for Claude Code.
-It also keeps a list of the gear you own (copied from the game with Ctrl+C) and uses Path of
-Building's own calculation to compare items, find upgrades and optimise whole gear sets.
-Nothing runs in the background: every command starts, does its job and exits; the window's helpers
-(clipboard scanning, PoB calculations) stop with it.
+## Contents
 
-## Setup
+- [Features](#features)
+- [Requirements](#requirements)
+- [Installation](#installation)
+- [Desktop app](#desktop-app)
+- [Command line](#command-line)
+- [Claude Code and Codex (MCP)](#claude-code-and-codex-mcp)
+- [Data and privacy](#data-and-privacy)
+- [Architecture](#architecture)
+- [Development](#development)
+- [Documentation](#documentation)
 
-```
+## Features
+
+| Area | What it does |
+|---|---|
+| **Build guides** | Imports Mobalytics "Download build" files (`.zip` or several `.build` files picked together, imported as one guide) and shows skills, supports, passives and gear for any level. Re-importing a newer download lists what changed. |
+| **Character** | Reads your Path of Building (PoE2) saves and compares the character with the guide stage for its level: missing gems, support tiers, passives and gear. |
+| **Passive tree** | Draws the full tree from PoB data, with your allocated nodes, the nodes the guide still wants, and the order to take them in. |
+| **Stash (Kho đồ)** | Keeps a list of the gear you own, per league. Items come from in-game Ctrl+C while scanning is on, from pasted text, or from a PoB save. Copies wait for your review, and every change can be undone. |
+| **Gear optimisation (Tối ưu đồ)** | Compares items, finds upgrades slot by slot, and optimises a whole set for DPS, balance or survival with Life/resistance thresholds. It uses Path of Building's own calculation running headless. Small searches are exhaustive; large ones are bounded and say so. |
+| **Campaign progress (Tiến độ)** | Tracks quests, bosses, permanent rewards, trials, waypoints, Conquerors battles and troop unlocks per character and league, from Client.txt, screenshots and your own entries. It lists confirmed gaps apart from items to check, and suggests where to go next. |
+
+## Requirements
+
+- Windows 10 or 11 with the WebView2 runtime (included in Windows 11).
+- [uv](https://docs.astral.sh/uv/) to run from source. Python 3.10 or later; development uses 3.13.
+- Optional: a [Path of Building (PoE2)](https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2)
+  install, used for character saves and for calculations.
+- Optional: an English Windows OCR language, used to read screenshots in Tiến độ. Manual entry works without it.
+
+## Installation
+
+### From source
+
+```powershell
 uv sync
-.venv\Scripts\poe2c gamedata update      # gem / passive names from Path of Building (PoE2)
+.venv\Scripts\poe2c gamedata update      # gem and passive names from Path of Building (PoE2)
+.venv\Scripts\poe2c-app                  # open the window
 ```
 
-`gamedata update` uses the latest PoB2 release and falls back to the `dev` branch when the
-release data is unusable. `--from <PoB2 folder>` reads a local install instead, `--ref <tag>` pins a version.
+`gamedata update` uses the latest PoB2 release and falls back to the `dev` branch when the release
+data is unusable. `--from <PoB2 folder>` reads a local install, and `--ref <tag>` pins a version.
 
-## Use
+### Portable build
 
+```powershell
+.\build.ps1                              # builds dist\ (about 54 MB; no Python needed to run it)
+.\build.ps1 -Test                        # also runs the command line and a window self-test
+.\build.ps1 -OutputDirectory D:\apps\poe2c
 ```
-.venv\Scripts\poe2c import "samples\[1.0] Ice Shot Deadeye Leveling Guide by Fubgun.zip"
-.venv\Scripts\poe2c builds
-.venv\Scripts\poe2c stage 35            # skills, supports, passives, gear at level 35
-.venv\Scripts\poe2c diff 41 42          # what changes between two stages
-```
 
-Re-importing a newer download of the same guide updates it and lists what changed.
-Import the zip as it is. If it was extracted, give all of its `.build` files in one command (or pick
-them together in the window): they are imported as one guide's stages.
+`dist\` contains `PoE2Companion.exe` (the window), `poe2c.exe` (the command line and MCP server) and
+`_internal\` (the runtime). The folder can be copied anywhere. Both executables use the same data
+folder. The build stops if one of the built executables is running. PyInstaller's work files go to
+`%LOCALAPPDATA%\poe2c-BuildCache`.
 
 ## Desktop app
 
-```
-.venv\Scripts\poe2c-app          # or: .venv\Scripts\poe2c app [--debug]
-```
+The window has eight screens:
 
-One window with seven screens: the comparison with the guide, the character (equipment laid out like
-the game's inventory, with in-game style item tooltips), Kho đồ (your stash list), Tối ưu đồ (gear
-optimisation and build comparison), the passive tree map, the guide's stages, and settings
-(character, PoB folder and program, build imports, game data, cleanup). It checks for
-new PoB saves when the window gets focus; closing the window ends the process.
+| Screen | Purpose |
+|---|---|
+| So sánh guide | The character against the guide stage for its level |
+| Nhân vật | Equipment laid out like the in-game inventory, with in-game style tooltips |
+| Kho đồ | Your gear list: scan, paste, import from PoB, review, archive, undo |
+| Tối ưu đồ | Item comparison, upgrade search, whole-set optimisation, build comparison with your gear |
+| Tiến độ | Campaign progress, missed rewards, next actions, Client.txt and screenshot intake |
+| Cây passive | Passive tree map and allocation order |
+| Guide | The guide's stages |
+| Cài đặt | Character, PoB folder and program, imports, game data, cleanup |
 
-The passive tree map draws the whole tree from PoB's data: your allocated nodes, the guide stage's
-nodes still to take, and the order to take them in (nearest notable first, every step reachable from
-what you have). Pick any guide stage to plan ahead.
+The window looks for new PoB saves each time it gets focus. **Mở PoB** opens Path of Building; after
+*Import* and *Save* there, the window picks up the new save.
 
-"Mở PoB" opens Path of Building (or brings it to the front); PoB reopens the build it had open. Press
-Import and Save there, come back, and the window picks the save up. The app does not log in to the
-game or use PoB's login itself.
+### Stash scanning
 
-- No web server and no open port: the page is built from `src/poe2c/ui/` and handed to WebView2
-  (part of Windows 11), and talks to Python through pywebview's bridge.
-- The WebView2 profile is temporary and deleted on exit; UI preferences live in the database.
-- GPU acceleration is off to save memory (about 175 MB in total). Set `POE2C_GPU=1` to turn it on.
-- `poe2c-app.exe` is created by `uv sync`. If `uv sync` fails because `poe2c.exe` is in use,
-  close Claude Code (it runs the MCP server) and run it again.
+Press **Bắt đầu quét**, then in PoE2 hover an item and press Ctrl+C.
 
-## Stash and gear optimisation
+- Clipboard text is read only while the game window is in front, and only item text is stored.
+- Scanning stops when you press stop, after 5 minutes without a new item, or when the window closes.
+- The app sends no input to the game and never reads its memory.
 
-**Kho đồ** keeps the equipment you own, per league. Three ways to add items:
+### Gear optimisation
 
-- **Bắt đầu quét**, then in PoE2 hover an item and press Ctrl+C. Only text copied while the game
-  window is in front is read, and only item text is stored; anything else copied is ignored and never
-  logged. A sound confirms each item (optional). Scanning stops when you press stop, after 5 minutes
-  without a new item, or when the window closes. Nothing is sent to the game: no key presses, no
-  reading of its memory.
-- **Dán item**: paste an item's text, preview it, save it.
-- **Nhập từ PoB**: items kept in your PoB save but not worn; pick the ones you still own.
+When a PoB (PoE2) folder is found (the one with `Launch.lua` and `lua51.dll`), comparisons are calculated by
+PoB's own Lua code in a separate headless process. PoB's window does not open, its login is never used,
+and its folder and saves are only read. Without PoB, the stash still works and items are compared line by
+line. The output is labelled as a text comparison, never as calculated numbers.
 
-Copies of the same item are put aside for review instead of being merged. Items can be moved to a tab,
-archived (sold, discarded…) and restored, and the last changes undone.
+The PoB worker uses about 540 MB while it calculates and exits after 2 minutes unused. To check the
+engine against the PoB app after a PoB update:
 
-**Comparisons use Path of Building's own calculation** when a PoB (PoE2) install is found (the folder
-with `Launch.lua` and `lua51.dll`; set it in Settings). PoB's Lua code runs headless in a separate
-process: PoB's window does not open, its settings and login are never read, and its folder and your
-saves are only read, never written. With the item swapped in, PoB recalculates the build with the main
-skill and resistance penalty you choose. Without PoB, the stash still works and items are compared line
-by line (shown as text comparison, never as calculated numbers).
-
-- **So sánh** on an item: before / after for the main skill's DPS, Life, ES, EHP, armour, evasion,
-  resistances, attributes, Spirit, and whether the character can wear it.
-- **Tìm nâng cấp từng món**: every stash item alone in every slot it fits, ranked; items for a higher
-  level are listed for later.
-- **Tối ưu cả bộ**: several items at once, with a goal (DPS, balanced or survival), Life and resistance
-  thresholds, locked slots and excluded items. Both rings, attribute requirements met by the whole set,
-  one-of-a-kind uniques and bow/quiver pairs are handled. Small searches try every combination ("Tốt nhất
-  với đồ trong kho"); larger ones are bounded by a budget and say so ("Tốt nhất trong các bộ đã thử").
-  Runs go on in the background, can be cancelled, are reused while nothing changed, and are marked as
-  outdated when the stash, the PoB save or PoB changes.
-- **So build bằng đồ đang có**: other PoB saves (or imported PoB codes) calculated with the gear you own,
-  with missing gems, passives and items.
-
-The PoB worker takes about 540 MB while calculating and closes after 2 minutes unused. To check the
-engine against the PoB app after a PoB update (results are copied to a temporary folder; the save is
-only read):
-
-```
+```powershell
 .venv\Scripts\python tools\pob_probe.py "POB\Builds\<save>.xml" --record
 ```
 
-## Portable build
+### Campaign progress
 
+Progress is compared with a versioned catalog in `src/poe2c/campaign_data/`. The catalog describes patch
+1.0, and every entry has sources, a verification date and a confidence level. Coverage is shown per act
+and category; percentages appear only where the catalog is complete.
+
+| Evidence | What it can prove |
+|---|---|
+| **Client.txt**, read only when you press *Đọc log* or while *Theo dõi* is on | That an area loaded (shown as "seen, needs confirmation"), and the character level from level-up lines. It never proves that a boss, quest, battle or reward is done. |
+| **Screenshots**, pasted or picked; read with Windows OCR on your PC | Whatever fields you confirm. Every field can be edited, uncertain ones need a tick, and images are not kept unless you ask. |
+| **Your entries and corrections** | Anything. Each one can be undone. |
+| **PoB save** | Shown next to rewards for comparison only. |
+
+The log is split into play sessions. **You assign each session to a character**; names from level-up lines
+appear as hints. Attempts, completion and reward claims are tracked separately, so a later defeat never
+erases a victory. Contradicting evidence goes to review. **Confirmed gaps** (evidence says the reward was
+not taken) are listed apart from **checks** (status unknown in an act you have already passed). Army
+composition and formations are out of scope for this screen.
+
+## Command line
+
+```powershell
+poe2c import "samples\<guide>.zip"           # import or refresh a guide
+poe2c builds                                 # list guides
+poe2c stage 35                               # skills, supports, passives and gear at level 35
+poe2c diff 41 42                             # what changes between two stages
+poe2c character use xarcstark                # follow a character (PoB saves)
+poe2c character show                         # latest snapshot
+poe2c character import <PoB code or link>    # pobb.in / poe.ninja links work too
+poe2c compare                                # character vs the guide stage for its level
+poe2c app [--debug]                          # open the window
+poe2c mcp                                    # MCP server over stdio
+poe2c clean [--dry-run] [--keep-snapshots N] # caches, temp files, database compaction
 ```
-.\build.ps1          # builds dist\ (about 56 MB, no Python needed to run it)
-.\build.ps1 -Test    # also checks the command line and opens the window once (self-test)
-```
 
-`dist\` holds `PoE2Companion.exe` (the window, no console), `poe2c.exe` (command line and
-`poe2c mcp`) and `_internal\` (Python runtime and libraries). Copy the folder anywhere; both
-exes use the same data in `%LOCALAPPDATA%\poe2-companion`. The window's exe is built without the
-MCP libraries, so it starts and runs lighter than the command line.
+PoB saves are found in `Documents\Path of Building (PoE2)\Builds` by default; change the folder with
+`character use --dir <folder>`. Only saves whose import hash matches the followed character are imported.
 
-PyInstaller's work files go to `%LOCALAPPDATA%\poe2c-BuildCache`. The build stops if a dist exe is
-running (close the window, or Claude Code when it uses `dist\poe2c.exe mcp`).
-`tools\make_icon.py` redraws `src\poe2c\ui\app.ico`.
+## Claude Code and Codex (MCP)
 
-## Character (from Path of Building PoE2)
+`.mcp.json` registers the server for sessions started inside this repository. It contains no machine
+path, because `uv run --no-sync` resolves the project, so any clone works after `uv sync`. To make the
+server available in every folder:
 
-```
-.venv\Scripts\poe2c character use xarcstark   # which character to follow
-.venv\Scripts\poe2c character show            # latest snapshot
-.venv\Scripts\poe2c compare                   # character vs the guide stage for its level
-.venv\Scripts\poe2c character history
-```
-
-To update: in PoB2, Import/Export Build → import the character → Save. There is no watcher:
-`show`, `compare` and the MCP tools check the PoB builds folder for new saves each time they run
-and import saves whose import hash matches the followed character. Other builds in the folder are ignored.
-
-The folder defaults to `Documents\Path of Building (PoE2)\Builds`; change it with
-`character use --dir <folder>`. A PoB code or a pobb.in / poe.ninja PoB link also works:
-`poe2c character import <code-or-link>`.
-
-Stats (Life, resistances, DPS…) are what PoB calculated when the file was saved.
-
-## Claude Code and Codex
-
-`.mcp.json` registers the MCP server for sessions started in this folder or any folder inside it.
-It holds no machine path: `uv run --no-sync` finds the project from the folder Claude Code starts in
-and runs `.venv`'s `poe2c`, so a clone at any path works after `uv sync`. Claude Code asks once to
-approve the server after `.mcp.json` changes. To use it everywhere:
-
-```
+```powershell
 claude mcp add --scope user poe2 -- <repo>\.venv\Scripts\poe2c.exe mcp
-```
-
-Codex (written to `~/.codex/config.toml`, available in every folder):
-
-```
 codex mcp add poe2 -- <repo>\.venv\Scripts\poe2c.exe mcp
 ```
 
-Both start the server only while a session uses it. Tools:
+| Group | Tools |
+|---|---|
+| Guides and character | `list_builds`, `get_build_stage`, `compare_build_stages`, `import_build`, `get_character`, `compare_to_build`, `get_passive_path`, `get_character_history`, `import_character`, `get_status` |
+| Stash | `list_stash`, `get_stash_item`, `evaluate_loot`, `compare_item` |
+| Calculations (background runs) | `find_upgrades`, `optimize_gear`, `compare_builds`, `get_run`, `cancel_run` |
+| Campaign progress (read only) | `get_campaign_progress`, `get_act_progress`, `find_missed_content`, `get_missing_rewards`, `get_boss_progress`, `get_quest_progress`, `get_battle_history`, `get_missing_troop_unlocks`, `get_progress_timeline`, `recommend_next_actions` |
 
-- Guides and character: `list_builds`, `get_build_stage`, `compare_build_stages`, `import_build`,
-  `get_character`, `compare_to_build`, `get_passive_path`, `get_character_history`, `import_character`,
-  `get_status` (also stash, PoB engine and optimisation state).
-- Stash: `list_stash` (filters, pages), `get_stash_item`, `evaluate_loot` (an item pasted in the chat,
-  not stored), `compare_item`.
-- Calculations (background runs, shared with the window): `find_upgrades`, `optimize_gear`,
-  `compare_builds`, `get_run`, `cancel_run`.
+Example prompts:
 
-Ask for example "check my stash for upgrades", "which bow should I equip?", "best gear keeping 75%
-resistances", "optimise Ice Shot for damage", "compare these two builds with my gear" or "which items
-should I keep for later levels?". The assistant cannot start clipboard scanning.
+- "Which permanent rewards did I miss before Act 3?"
+- "Where should I go next?"
+- "Check my stash for upgrades."
+- "Best gear keeping 75% resistances."
+- "Compare these two builds with my gear."
 
-## Data
+The assistant cannot start clipboard scanning, import Client.txt or record campaign evidence; those
+actions stay in the window.
 
-One SQLite file at `%LOCALAPPDATA%\poe2-companion\poe2c.db` (override with `POE2C_HOME`).
-Delete it to reset. Build stages are stored compressed; game data is a compact lookup only.
-Before the database gets new tables for the first time, a copy is saved in `backups\` next to it.
-The stash, scan sessions, optimisation runs and cached PoB calculations live in the same file.
+## Data and privacy
 
-## Clean up
+- **Storage:** everything is in one SQLite database (WAL mode), `%LOCALAPPDATA%\poe2-companion\poe2c.db`.
+  Set `POE2C_HOME` to use another folder. Before new tables are added for the first time, a copy is
+  saved in `backups\`.
+- **Network:** nothing is uploaded. The app has no web server and no open port; the page is served to
+  WebView2 in memory. The only outgoing requests are game data updates from the PoB repository and PoB
+  links you import.
+- **Client.txt:** only parsed fields are stored (area id, area level, area name, level-ups, deaths, times).
+  Chat, seeds and raw lines are never stored.
+- **Screenshots:** read on your PC and deleted after recognition unless you choose to keep them.
+- **Display:** the WebView2 profile is temporary. GPU acceleration is off to save memory; set
+  `POE2C_GPU=1` to turn it on.
 
-```
-.venv\Scripts\poe2c clean --dry-run        # list what would go
-.venv\Scripts\poe2c clean                  # remove it and compact the database
-.venv\Scripts\poe2c clean --keep-snapshots 20   # also drop older character snapshots
-```
-
-Removes Python caches and build leftovers in the project (never `.venv\`, `POB\` or the built
-app in `dist\`), pytest's temp folders, the packaging cache and PoB worker folders left in the temp
-folder by a killed process (older than an hour), and compacts the SQLite file.
-Snapshots are only deleted with `--keep-snapshots`.
-
-## Tests
+## Architecture
 
 ```
-uv run pytest
+src/poe2c/
+  cli.py, desktop.py, mcp_server.py   entry points (command line, window bridge, MCP tools)
+  db.py                               SQLite connection, core schema, migrations
+  builds.py, buildfile.py             guide import and stages
+  character.py, pobfile.py            PoB saves and snapshots
+  gamedata.py, luadata.py, passivemap.py   PoB game data and the passive tree
+  stash.py, itemtext.py, clipboard_win.py  gear list, item text parser, clipboard scanning
+  evaluator.py, pobworker.py, optimizer.py, compare.py, lua/   headless PoB calculation and search
+  campaign.py                         campaign service shared by the window and MCP
+  campaign_db.py, campaign_contracts.py    campaign tables (own schema version) and shared types
+  campaign_data/                      versioned campaign catalog (JSON) with loader and validator
+  campaign_log.py                     Client.txt discovery, incremental import, play sessions
+  campaign_progress.py                evidence -> objective states, rewards, recommendations
+  campaign_ocr.py, campaign_mcp.py    screenshot recognition, campaign MCP tools
+  ui/                                 index.html, app.js, style.css, campaign.js, campaign.css
 ```
 
-Tests that need the sample guide download are skipped when it is missing (see `samples/README.md`).
-Tests of PoB's calculation run on a temporary copy of `POB\` (a local PoB PoE2 install, not committed)
-and are skipped without it; the others use a stand-in calculation (`tests/fakepob.py`).
+The window and the MCP server call the same service functions. Each call opens its own database connection.
+Long work runs outside the UI thread, either in pywebview bridge threads or in the PoB worker process.
+
+## Development
+
+```powershell
+uv sync                     # includes the dev group (pytest, PyInstaller)
+uv run pytest -q -rs        # 347 passed, 17 skipped on a clean checkout
+.\build.ps1 -Test
+```
+
+- **Skipped tests:** tests that need the third-party sample guide (see `samples/README.md`) or a local
+  PoB install in `POB\` are skipped when those are missing. The rest use a stand-in engine
+  (`tests/fakepob.py`) and synthetic campaign data (`tests/campaign_fixtures.py`).
+- **Test isolation:** tests run against a temporary `POE2C_HOME` and never touch your data.
+- **Icon:** `tools\make_icon.py` redraws `src\poe2c\ui\app.ico`.
+
+## Documentation
+
+| Topic | Documents |
+|---|---|
+| Stash and gear optimisation | [Design](docs/stash-design.md) · [Plan](docs/stash-plan.md) · [Progress and test results](docs/stash-progress.md) |
+| Campaign progress | [Implementation status, limits, contracts](docs/campaign-progress.md) · [Agent prompt](docs/campaign-agent-prompt.md) |
+| Campaign and Battlefield design | [Design](docs/campaign-battlefield-design.md) · [Plan](docs/campaign-battlefield-plan.md) · [Prompt](docs/campaign-battlefield-prompt.md) |
+| Battlefield optimiser (planned) | [Agent prompt](docs/battlefield-agent-prompt.md) · [Sample observations](docs/battlefield-observations.json) |
