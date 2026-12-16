@@ -32,21 +32,20 @@ const CAMP_REC_VI = {
   missing_reward: "Thiếu thưởng vĩnh viễn",
   claim_reward: "Đã xong, chưa thấy nhận thưởng",
   verify: "Bằng chứng mâu thuẫn",
-  blocker: "Bắt buộc ở Act hiện tại",
-  troop_unlock: "Chưa mở khóa quân",
+  blocker: "Bắt buộc",
+  troop_unlock: "Kiểm tra mở khóa quân",
   check_reward: "Thưởng vĩnh viễn chưa rõ",
   optional: "Nội dung tùy chọn",
 };
-// Recommendation kinds the service counts as confirmed gaps (campaign.missed_content), and mere checks.
-const CAMP_GAP_KINDS = new Set(["missing_reward", "claim_reward"]);
-const CAMP_CHECK_KINDS = new Set(["check_reward", "verify"]);
+// Only missing_reward is a confirmed gap. A pending claim still needs checking.
+const CAMP_CHECK_KINDS = new Set(["claim_reward", "check_reward", "verify"]);
 const CAMP_REASON_VI = {
   confirmed_missing_permanent_reward: "Bằng chứng cho thấy chưa làm hoặc chưa nhận, và bạn đã qua mốc này: thưởng vĩnh viễn còn thiếu.",
   reward_without_claim_evidence: "Đã xong nhưng chưa có bằng chứng đã nhận thưởng vĩnh viễn: kiểm tra và nhận.",
   contradicting_evidence: "Các bằng chứng mâu thuẫn nhau: hãy xác nhận trạng thái thật.",
   mandatory_current_act: "Mục bắt buộc của Act hiện tại, chưa xong.",
   mandatory_blocks_later: "Mục bắt buộc chưa xong và nội dung sau cần nó.",
-  troop_unlock_not_obtained: "Mở khóa quân mà bạn chưa có.",
+  troop_unlock_not_obtained: "Chưa rõ bạn đã mở khóa quân này chưa.",
   unknown_permanent_reward_past_act: "Có thưởng vĩnh viễn, trạng thái chưa rõ ở Act bạn đã qua: nên kiểm tra, chưa phải thiếu chắc chắn.",
   optional_not_done: "Nội dung tùy chọn chưa làm.",
   correction_applied: "Theo trạng thái bạn đã sửa",
@@ -87,7 +86,17 @@ const CAMP_KINDS = [
   ["troop_unlocked", "Mở khóa quân"], ["choice_made", "Đã chọn"], ["character_level", "Lên cấp"],
 ];
 const CAMP_KIND_VI = Object.fromEntries(CAMP_KINDS);
-const CAMP_MANUAL_KINDS = CAMP_KINDS.filter(([k]) => k !== "area_seen" && k !== "character_level");
+function campManualKinds(obj) {
+  return CAMP_KINDS.filter(([kind]) => {
+    if (kind === "area_seen" || kind === "character_level") return false;
+    if (["attempt", "victory", "defeat"].includes(kind)) return CAMP_COMBAT.has(obj.category);
+    if (kind.startsWith("reward")) return obj.rewards.length > 0;
+    if (kind === "waypoint_unlocked") return obj.category === "waypoint";
+    if (kind === "troop_unlocked") return obj.troops || obj.rewards.some((r) => r.type === "troop_unlock");
+    if (kind === "choice_made") return obj.choice_group || obj.rewards.some((r) => r.choice_group);
+    return true;
+  });
+}
 const CAMP_SOURCE_VI = { log: "Log", screenshot: "Ảnh", manual: "Thủ công", pob: "PoB" };
 const CAMP_CONF_VI = { high: "cao", medium: "vừa", low: "thấp" };
 const CAMP_COVERAGE_VI = { complete: "đầy đủ", partial: "một phần", unknown: "chưa rõ" };
@@ -117,17 +126,17 @@ const CAMP_SCREENS = [
   ["rewards", "Phần thưởng vĩnh viễn"], ["battle_result", "Kết quả trận"],
 ];
 const CAMP_TABS = [
-  ["overview", "Tổng quan"], ["act", "Theo Act"], ["missed", "Còn thiếu"], ["rewards", "Phần thưởng"],
-  ["battles", "Trận Conquerors"], ["troops", "Mở khóa quân"], ["timeline", "Dòng thời gian"], ["log", "Log game"],
-  ["record", "Ghi nhận"],
+  ["overview", "Tổng quan"], ["act", "Theo Act"], ["rewards", "Phần thưởng"],
+  ["battles", "Conquerors"], ["log", "Log game"], ["record", "Ghi nhận"],
 ];
+const CAMP_PARENT = { missed: "overview", troops: "battles", timeline: "record" };
 const CAMP_IMAGE_MAX = 20 * 1024 * 1024;  // campaign_ocr.MAX_IMAGE_BYTES
 
 const campState = {
-  scopeId: null, ov: null, error: null, loading: false, loadedAt: 0, root: null, creating: false,
-  tab: "overview", act: null, sel: null,
+  scopeId: null, ov: null, error: null, loading: null, root: null, creating: false,
+  tab: "overview", act: null,
   actFilters: { categories: [], state: "", mandatory: "", query: "" },
-  actCache: null, actListEl: null, detail: null, detailEl: null,
+  actCache: null, actListEl: null,
   lists: {}, objIdx: null, screenStatus: null,
   filters: {
     missed: { act: "", category: "", checks: true }, rewards: { type: "" },
@@ -244,7 +253,12 @@ async function campDo(btn, fn, okMsg) {
     if (okMsg) toast(okMsg);
     return r === undefined ? null : r;
   } catch (e) {
-    toast(e.message, true);
+    const dialog = btn?.closest("dialog");
+    if (dialog?.open) {
+      dialog.querySelector(".camp-error")?.remove();
+      dialog.prepend(h("div", { class: "error camp-error", role: "alert", text: e.message }));
+      dialog.scrollTop = 0;
+    } else toast(e.message, true);
     return undefined;
   } finally {
     if (btn) btn.disabled = false;
@@ -255,23 +269,34 @@ async function campDo(btn, fn, okMsg) {
 
 function campInvalidate() {
   campState.lists = {};
+  campState.logSel.clear();
   campState.actCache = null;
-  campState.detail = null;
 }
 
 async function campLoad() {
-  campState.loading = true;
+  const pending = campState.loading = api("campaign_overview", campState.scopeId);
   try {
-    const ov = await api("campaign_overview", campState.scopeId);
+    const ov = await pending;
+    if (campState.loading !== pending) return;
     campState.ov = ov;
     campState.error = null;
     campState.scopeId = ov.overview ? ov.overview.scope.id : null;
   } catch (e) {
+    if (campState.loading !== pending) return;
     campState.error = e;
   }
-  campState.loading = false;
-  campState.loadedAt = Date.now();
+  campState.loading = null;
+  // The loading placeholder is much shorter than the list. Keep the old height until
+  // the new rows are painted, otherwise the scroll container clamps back to the top.
+  const height = campState.root?.querySelector(".camp-tab")?.offsetHeight;
   campRedraw();
+  const tab = campState.root?.querySelector(".camp-tab");
+  if (height && tab) {
+    tab.style.minHeight = `${height}px`;
+    const lists = [campState.actCache, ...Object.values(campState.lists)];
+    await Promise.all(lists.map((list) => list?.promise));
+    tab.style.minHeight = "";
+  }
 }
 
 function campRedraw() {
@@ -283,24 +308,21 @@ function campRedraw() {
 
 // After any change every cached list may be stale.
 async function campChanged(msg) {
-  if (msg) toast(msg);
   campInvalidate();
   await campLoad();
+  if (msg) toast(msg);
 }
 
 async function campUndo(actionId, btn) {
   const r = await campDo(btn, () => api("campaign_undo", campState.scopeId, actionId));
-  if (r) await campChanged(`Đã hoàn tác: ${campActionText(r)}`);
+  if (r) await campChanged(`Đã hoàn tác · ${campLabel(CAMP_ACTION_VI, r.kind)}`);
 }
 
 function renderCampaign() {
   const root = h("div", { class: "view-inner wide campaign" });
   campState.root = root;
-  const refresh = !campState.loading && Date.now() - campState.loadedAt > 2000;
-  if (refresh) campInvalidate();
-  if (campState.ov || campState.error) root.append(...campBody().flat(Infinity).filter((k) => k !== null && k !== undefined && k !== false));
-  else root.append(campLoading("Đang tải tiến độ…"));
-  if (refresh) campLoad();
+  root.append(campLoading("Đang tải tiến độ…"));
+  if (!campState.loading) campChanged();
   return root;
 }
 
@@ -346,12 +368,13 @@ function campMore(c, more) {
 function campObjIndex() {
   const sc = campScope();
   const key = `${sc.id}|${sc.patch}`;
-  if (campState.objIdx && campState.objIdx.key === key && !campState.objIdx.error) return campState.objIdx;
+  if (campState.objIdx?.key === key) return campState.objIdx;
   const acts = (campState.ov.overview.acts || []).map((a) => a.act);
   const idx = campState.objIdx = { key, list: null, byId: {}, rewardOwner: {}, error: null };
   idx.promise = Promise.all(acts.map((a) => api("campaign_act", sc.id, a, {}))).then((rs) => {
     idx.list = rs.flatMap((r) => (r.objectives || []).map((o) => ({
       id: o.id, name: o.name, act: o.act, category: o.category, location: o.location, rewards: o.rewards || [],
+      choice_group: o.choice_group, troops: o.category === "troop_unlock" || o.troop_unlocks?.length,
     })));
     idx.list.forEach((o) => {
       idx.byId[o.id] = o;
@@ -370,6 +393,7 @@ function campObjName(id) {
 
 function campBody() {
   const ov = campState.ov;
+  if (!ov && !campState.error) return [campLoading("Đang tải tiến độ…")];
   if (!ov) return [campErr("Không mở được Tiến độ", campState.error, () => campLoad())];
   const out = [];
   if (campState.error) out.push(campErr("Không làm mới được", campState.error, () => campLoad()));
@@ -404,31 +428,44 @@ function campScopeCreate(ov, first) {
       if (!name.value.trim() || !league.value.trim()) { toast("Cần cả tên nhân vật và league", true); return; }
       const r = await campDo(e.currentTarget, () => api("campaign_set_scope", name.value.trim(), league.value.trim(), patch.value || null));
       if (!r) return;
-      campState.scopeId = r.id;
-      campState.creating = false;
-      campState.sel = null;
-      campState.act = null;
-      campChanged(`Đang theo dõi ${r.character} · ${r.league}`);
+      campSwitchScope(r.id);
+      toast(`Đang theo dõi ${r.character} · ${r.league}`);
     },
   }, "Theo dõi tiến độ");
   return h("div", { class: "card camp-create" },
     h("div", { class: "camp-subhead", text: first ? "Chọn nhân vật và league để bắt đầu" : "Nhân vật / league khác" }),
-    h("div", { class: "faint small camp-line", text: "Mỗi nhân vật trong mỗi league có tiến độ riêng. Tên mặc định lấy từ nhân vật đang theo dõi trong Cài đặt và league của bản Save PoB." }),
+    h("div", { class: "faint small camp-line", text: "Mỗi nhân vật có tiến độ riêng trong từng league." }),
     h("div", { class: "row camp-line" }, name, league, patches.length ? patch : null, go,
       first ? null : h("button", { class: "btn", onclick: () => { campState.creating = false; campRedraw(); } }, "Hủy")));
+}
+
+function campSwitchScope(id) {
+  // Do not let drafts or a pending session selection follow a different character.
+  campState.creating = false;
+  campState.shot = null;
+  campState.shotEl = null;
+  campState.manualEl = null;
+  campState.manual = { query: "", objective: null, kind: "completed", reward: "", note: "" };
+  campState.act = null;
+  campState.tab = "overview";
+  campResetFilters();
+  campInvalidate();
+  campState.ov = null;
+  campState.error = null;
+  campState.objIdx = null;
+  campState.scopeId = id;
+  campRedraw();
+  campLoad();
 }
 
 function campScopeBar(ov) {
   const sc = ov.overview.scope;
   const cat = ov.catalog || {};
   const scopeSel = h("select", {
-    title: "Nhân vật · league", onchange: (e) => {
+    class: "camp-character", title: `${sc.character} · ${sc.league}`, "aria-label": "Nhân vật và league",
+    onchange: (e) => {
       if (e.target.value === "new") { campState.creating = true; campRedraw(); return; }
-      campState.scopeId = Number(e.target.value);
-      campState.sel = null;
-      campState.act = null;
-      campState.logSel.clear();
-      campChanged();
+      campSwitchScope(Number(e.target.value));
     },
   }, (ov.scopes || []).map((s) => campOpt(s.id, `${s.character} · ${s.league}`, s.id === sc.id)),
   campOpt("new", "+ Nhân vật / league khác…", false));
@@ -436,30 +473,45 @@ function campScopeBar(ov) {
   if (!patches.some(([p]) => p === sc.patch)) patches.unshift([sc.patch, `Patch ${sc.patch}`]);
   const patchSel = campSelect(patches, sc.patch, async (v) => {
     const r = await campDo(null, () => api("campaign_set_patch", sc.id, v));
-    if (r) campChanged(`Đã chuyển sang danh mục patch ${v}`);
+    if (r) campSwitchScope(sc.id);
+    else patchSel.value = sc.patch;
   }, { title: "Bản game (patch) để so với danh mục; bằng chứng cũ được giữ" });
-  const acts = [["", "Act hiện tại: tự động"], ...(cat.acts || []).map((a) => [a.act, `Act hiện tại: ${a.act}`])];
+  const acts = [["", "Act hiện tại: tự động"], ...(ov.overview.acts || []).map((a) => [a.act, `Act hiện tại: ${a.act}`])];
   const actSel = campSelect(acts, sc.current_act ?? "", async (v) => {
     const r = await campDo(null, () => api("campaign_set_act", sc.id, v === "" ? null : Number(v)));
-    if (r) campChanged(v === "" ? "Act hiện tại: tự động theo log" : `Act hiện tại: ${v}`);
+    if (r) {
+      campState.act = null;
+      campChanged(v === "" ? "Act hiện tại tự cập nhật theo log" : `Đang theo dõi Act ${v}`);
+    } else actSel.value = sc.current_act ?? "";
   }, { title: "Tự động = Act của khu vực mới nhất trong log. Chọn Act khi log chưa đủ." });
   return h("div", { class: "camp-bar" },
-    h("div", { class: "stage-title" }, "Tiến độ ", h("span", { class: "levels", text: sc.character })),
-    scopeSel, patchSel, actSel,
+    h("div", { class: "stage-title", text: "Tiến độ" }), scopeSel,
     h("span", { class: "camp-spacer" }),
-    h("button", { class: "btn small", title: "Hoàn tác thao tác ghi/sửa/gán gần nhất", onclick: (e) => campUndo(null, e.currentTarget) }, "Hoàn tác thao tác gần nhất"),
-    h("button", { class: "btn small", onclick: () => campChanged() }, "Làm mới"));
+    patches.length > 1 ? patchSel : h("span", { class: "small muted", title: sc.catalog_version, text: `Patch ${sc.patch}` }),
+    actSel,
+    h("button", { class: "btn", title: "Hoàn tác lần ghi, sửa hoặc gán gần nhất", onclick: (e) => campUndo(null, e.currentTarget) }, "Hoàn tác"));
+}
+
+function campGo(tab) {
+  if (campState.tab !== tab) campState.logSel.clear();
+  if (!$("#toast").classList.contains("error")) $("#toast").hidden = true;
+  campState.tab = tab;
+  campRedraw();
+  $("#view").scrollTop = 0;
 }
 
 function campTabsBar(ov) {
-  const o = ov.overview;
-  const badge = {
-    overview: (o.review || []).length ? `${o.review.length} cần xác nhận` : null,
-    log: ov.log && ov.log.sessions && ov.log.sessions.unassigned ? `${ov.log.sessions.unassigned} phiên chưa gán` : null,
-  };
+  const count = ov.log?.sessions?.unassigned || 0;
+  const current = CAMP_PARENT[campState.tab] || campState.tab;
   return h("div", { class: "tabs camp-tabs" }, CAMP_TABS.map(([k, label]) => h("button", {
-    class: campState.tab === k ? "active" : "", onclick: () => { campState.tab = k; campRedraw(); },
-  }, label, badge[k] ? h("span", { class: "cur", text: ` · ${badge[k]}` }) : null)));
+    class: current === k ? "active" : "", onclick: () => campGo(k),
+  }, label, k === "log" && count ? h("span", { class: "cur", title: `${count} phiên chưa gán`, text: `(${count})` }) : null)));
+}
+
+function campSubtabs(pairs) {
+  return h("div", { class: "camp-switch" }, pairs.map(([k, label]) => h("button", {
+    class: campState.tab === k ? "on" : "", onclick: () => campGo(k), text: label,
+  })));
 }
 
 function campTabBody(ov) {
@@ -469,7 +521,12 @@ function campTabBody(ov) {
     rewards: () => campTabRewards(), battles: () => campTabBattles(), troops: () => campTabTroops(),
     timeline: () => campTabTimeline(), log: () => campTabLog(ov), record: () => campTabRecord(),
   };
-  return h("div", { class: "camp-tab" }, (tabs[campState.tab] || tabs.overview)());
+  const parent = CAMP_PARENT[campState.tab] || campState.tab;
+  return h("div", { class: "camp-tab" },
+    parent === "battles" ? campSubtabs([["battles", "Lịch sử trận"], ["troops", "Mở khóa quân"]]) : null,
+    parent === "record" ? campSubtabs([["record", "Thêm ghi nhận"], ["timeline", "Dòng thời gian"]]) : null,
+    campState.tab === "missed" ? h("button", { class: "link camp-back", onclick: () => campGo("overview") }, "‹ Tổng quan") : null,
+    (tabs[campState.tab] || tabs.overview)());
 }
 
 /* ================================================================ dashboard */
@@ -482,52 +539,52 @@ function campDenom(d, withBar) {
       withBar ? h("div", { class: "progress" }, h("div", { style: `width:${Math.max(0, Math.min(100, Number(d.percent) || 0))}%` })) : null,
       h("span", { text: `${d.done}/${d.total} mục bắt buộc · ${fmt(d.percent, 1)}%` }));
   }
-  return h("div", { class: "camp-denom small" },
-    h("span", { text: `đã xác nhận ${d.confirmed_done ?? 0} · chưa rõ ${d.unknown ?? 0} · ` }),
-    h("span", { class: "warntext", title: "Danh mục chưa liệt kê đủ nội dung nên không tính phần trăm", text: "danh mục chưa đầy đủ" }));
-}
-
-function campStat(label, value, ...sub) {
-  return h("div", { class: "card stat" }, h("div", { class: "l", text: label }), h("div", { class: "v", text: value }),
-    sub.length ? h("div", { class: "faint small" }, sub) : null);
+  return h("span", { class: "muted camp-count", text: `${d.confirmed_done ?? 0} đã xong · ${d.unknown ?? 0} chưa rõ` });
 }
 
 function campWho(o) {
-  const sc = o.scope;
-  const cat = o.catalog || {};
   const cur = o.current || {};
-  const hasAct = cur.act !== null && cur.act !== undefined;
-  const actSource = cur.source === "player" ? "bạn chọn" : hasAct ? "theo khu vực mới nhất" : "chưa có khu vực nào";
-  return h("div", { class: "camp-stats" },
-    campStat("Nhân vật", sc.character, `${sc.league}${o.character_level ? ` · lv ${o.character_level} theo log` : ""}`),
-    h("div", { class: "card stat", title: cat.patch_label || "" },
-      h("div", { class: "l", text: "Patch / danh mục" }), h("div", { class: "v", text: `Patch ${cat.patch || sc.patch}` }),
-      h("div", { class: "faint small", text: `danh mục ${cat.catalog_version || sc.catalog_version || "?"}` })),
-    campStat("Act hiện tại", hasAct ? `Act ${cur.act}` : "Chưa rõ", actSource,
-      cur.furthest_act ? ` · xa nhất Act ${cur.furthest_act}` : ""),
-    campStat("Khu vực gần nhất", cur.area_name || cur.area_id || "Chưa thấy",
-      cur.at ? campTimeNode(cur.at, false, false) : "chưa có bằng chứng khu vực"),
-    h("div", { class: "card stat" }, h("div", { class: "l", text: "Cả chiến dịch" }),
-      campDenom((o.coverage || {}).denominator, true)));
+  const fresh = o.freshness?.evidence || {};
+  const area = cur.area_name || cur.area_id;
+  const unassigned = campState.ov.log?.sessions?.unassigned || 0;
+  const meta = [
+    cur.source === "player" ? "Act do bạn chọn" : null,
+    area ? `Gần nhất · ${area}` : "Chưa có dữ liệu khu vực",
+    cur.at ? campTime(cur.at) : null,
+    cur.furthest_act && cur.furthest_act !== cur.act ? `Xa nhất Act ${cur.furthest_act}` : null,
+  ];
+  return h("div", { class: "card camp-current" },
+    h("div", {},
+      h("div", { class: "camp-title", text: cur.act ? `Act ${cur.act}` : "Chưa xác định Act" }),
+      h("div", { class: "muted", text: meta.filter(Boolean).join(" · ") })),
+    h("div", { class: "camp-spacer" }),
+    !fresh.log_events || unassigned
+      ? h("button", { class: "btn primary", onclick: () => { campState.filters.sessions.status = "unassigned"; campGo("log"); } }, unassigned ? `Gán phiên chơi (${unassigned})` : "Nhập log game")
+      : h("button", { class: "btn", onclick: () => campGo("log") }, "Cập nhật từ log"));
 }
 
 function campActCards(o) {
   const acts = o.acts || [];
   if (!acts.length) return empty("Danh mục chưa có Act nào.");
-  const flag = (a, s, tone) => (a.counts && a.counts[s] ? h("span", { class: `pill ${tone}`, text: `${a.counts[s]} ${CAMP_STATE_VI[s]}` }) : null);
+  const flag = (a, s, tone, label) => a.counts?.[s]
+    ? h("span", { class: tone, title: CAMP_STATE_VI[s], text: `${a.counts[s]} ${label}` }) : null;
   return h("div", { class: "camp-acts" }, acts.map((a) => h("button", {
-    class: "card camp-act-card", onclick: () => { campState.tab = "act"; campState.act = a.act; campState.sel = null; campRedraw(); },
+    class: `card camp-act-card${a.act === o.current?.act ? " current" : ""}`,
+    onclick: () => { campResetFilters(); campState.act = a.act; campGo("act"); },
   },
-  h("div", { class: "camp-act-name", text: a.name || `Act ${a.act}` }),
-  campDenom(a.denominator, true),
-  h("div", { class: "camp-flags" }, flag(a, "confirmed_missing", "bad"), flag(a, "reward_pending", "warn"),
-    flag(a, "needs_verification", "warn"), flag(a, "detected", "info")))));
+  h("div", { class: "camp-act-name" }, a.name || `Act ${a.act}`, h("span", { text: "›" })),
+  a.denominator?.mode === "counts" && a.objectives
+    ? h("span", { class: "muted camp-count", text: `${a.objectives.done} đã xong · ${a.objectives.total} mục` })
+    : campDenom(a.denominator, false),
+  h("div", { class: "camp-flags" }, flag(a, "confirmed_missing", "error", "còn thiếu"),
+    flag(a, "reward_pending", "warntext", "cần kiểm tra thưởng"), flag(a, "needs_verification", "warntext", "cần xác nhận"),
+    flag(a, "detected", "camp-seen", "đã ghé")))));
 }
 
 function campRecGroup(r) {
-  const gap = r.confirmed_gap !== undefined ? r.confirmed_gap : CAMP_GAP_KINDS.has(r.kind);
+  const gap = r.confirmed_gap ?? (r.kind === "missing_reward");
   if (gap) return ["gap", "bad", "Còn thiếu (đã xác nhận)"];
-  if (CAMP_CHECK_KINDS.has(r.kind)) return ["check", "warn", "Nên kiểm tra"];
+  if (CAMP_CHECK_KINDS.has(r.kind)) return ["check", "warn", campLabel(CAMP_REC_VI, r.kind)];
   return ["todo", "info", campLabel(CAMP_REC_VI, r.kind)];
 }
 
@@ -536,17 +593,16 @@ function campRecCard(r) {
   const d = r.destination || {};
   const where = d.area_name || d.location;
   const meta = [r.act ? `Act ${r.act}` : null, r.category ? campLabel(CAMP_CATEGORY_VI, r.category) : null,
-    where ? `Đến: ${where}` : null, r.state ? campLabel(CAMP_STATE_VI, r.state) : null];
-  return h("div", { class: `card camp-rec camp-${group}` },
+    where && where !== r.name ? where : null];
+  return h("button", { class: `card camp-rec camp-${group}`, onclick: () => campOpen(r.objective_id),
+    title: campReason(r.reason_code) || r.reason || "" },
     h("div", { class: "row" },
-      h("button", { class: "link camp-name", onclick: () => campOpen(r.objective_id, r.act), text: r.name || r.objective_id }),
-      h("span", { class: `pill ${tone}`, text: label }),
-      group !== "todo" ? h("span", { class: "faint small", text: campLabel(CAMP_REC_VI, r.kind) }) : null),
-    h("div", { class: "small muted", text: meta.filter(Boolean).join(" · ") }),
-    (r.rewards || []).length ? h("div", { class: "small camp-line" }, "Thưởng: ", r.rewards.map(campRewardChip)) : null,
+      h("span", { class: "camp-name", text: r.name || r.objective_id }),
+      h("span", { class: `pill ${tone}`, text: label })),
+    h("div", { class: "muted", text: meta.filter(Boolean).join(" · ") }),
+    (r.rewards || []).length ? h("div", { class: "small", text: r.rewards.map(campRewardText).join(" · ") }) : null,
     (r.prerequisites_open_names || []).length
-      ? h("div", { class: "small warntext", text: `Cần làm trước: ${r.prerequisites_open_names.join(", ")}` }) : null,
-    h("div", { class: "small faint", title: r.reason || "", text: campReason(r.reason_code) || r.reason || "" }));
+      ? h("div", { class: "small warntext", text: `Cần làm trước · ${r.prerequisites_open_names.join(", ")}` }) : null);
 }
 
 function campRewardTotals(totals) {
@@ -596,69 +652,62 @@ function campTabOverview(o) {
   const review = o.review || [];
   const fresh = (o.freshness || {}).evidence || {};
   const gaps = o.missing_rewards || [];
+  const next = (o.next_actions || []).filter((r) => r.kind !== "missing_reward" && r.kind !== "verify");
+  // Surface actionable steps before ones that still have open prerequisites.
+  next.sort((a, b) => Number(!!a.prerequisites_open?.length) - Number(!!b.prerequisites_open?.length));
+  const count = o.counts?.confirmed_gaps ?? gaps.length;
   return h("div", {},
     campWarnings(o),
     campWho(o),
-    h("div", { class: "faint small camp-line", text: `Bằng chứng: ${fresh.log_events ?? 0} sự kiện log của phiên đã gán, ${fresh.observations ?? 0} ghi nhận (tay, ảnh, sửa). Khu vực đã tải chỉ chứng minh bạn đã vào khu vực, không chứng minh đã xong quest, boss hay đã nhận thưởng.` }),
-    section("Theo Act", "bấm để xem chi tiết", campActCards(o)),
-    review.length ? section("Cần bạn xác nhận", `${review.length} mục có bằng chứng mâu thuẫn`,
-      h("div", { class: "row" }, review.map((r) => h("button", { class: "chip toggle", onclick: () => campOpen(r.id, r.act) }, r.name || r.id)))) : null,
-    h("div", { class: "camp-two" },
-      section("Phần thưởng quan trọng còn thiếu", gaps.length ? `${gaps.length}` : "không có",
-        gaps.length ? gaps.map(campRecCard)
-          : h("div", { class: "muted small", text: "Chưa có phần thưởng nào được xác nhận là còn thiếu. Xem tab Phần thưởng cho các mục nên kiểm tra." })),
-      section("Việc nên làm tiếp", null,
-        (o.next_actions || []).length ? o.next_actions.map(campRecCard) : h("div", { class: "muted small", text: "Chưa có gợi ý." }))),
-    section("Tổng phần thưởng vĩnh viễn theo loại", "mỗi nhóm lựa chọn chỉ tính một lần", campRewardTotals(o.rewards), campPobHint(o.pob)));
-}
-
-function campOpen(oid, act) {
-  campState.tab = "act";
-  if (act !== null && act !== undefined) campState.act = act;
-  else if (campState.objIdx && campState.objIdx.byId[oid]) campState.act = campState.objIdx.byId[oid].act;
-  campState.sel = oid;
-  campRedraw();
+    section("Tiến độ theo Act", o.coverage?.denominator?.mode === "percent" ? null : "Danh mục chưa đầy đủ nên chưa tính phần trăm",
+      campActCards(o),
+      h("div", { class: "muted camp-note", text: "Đã ghé chỉ cho biết bạn đã vào khu vực. Chọn một Act để xác nhận nhiệm vụ hoặc phần thưởng." })),
+    review.length ? section("Cần xác nhận", `${review.length} mục có ghi nhận mâu thuẫn`,
+      h("div", { class: "row" }, review.map((r) => h("button", { class: "chip toggle", onclick: () => campOpen(r.id) }, r.name || r.id)))) : null,
+    gaps.length ? section("Phần thưởng còn thiếu", `${count} đã xác nhận`,
+      h("div", { class: "camp-recs" }, gaps.slice(0, 3).map(campRecCard))) : null,
+    section("Việc nên làm tiếp", "Chọn mục để cập nhật trạng thái",
+      next.length ? h("div", { class: "camp-recs" }, next.slice(0, 3).map(campRecCard))
+        : h("div", { class: "muted", text: "Chưa có gợi ý. Bạn có thể chọn Act hiện tại hoặc gán phiên chơi từ log." }),
+      h("div", { class: "row camp-links" },
+        h("button", { class: "link", onclick: () => campGo("missed") }, "Xem tất cả gợi ý và mục còn thiếu ›"),
+        h("button", { class: "link", onclick: () => campGo("rewards") }, "Kiểm tra phần thưởng ›"))),
+    h("div", { class: "camp-foot muted small" },
+      campDenom(o.coverage?.denominator, true),
+      h("span", { text: `${fresh.log_events ?? 0} sự kiện log · ${fresh.observations ?? 0} ghi nhận` }),
+      o.character_level ? h("span", { text: `Lần lên cấp gần nhất trong log · Lv ${o.character_level}` }) : null));
 }
 
 /* ================================================================ act drilldown */
+
+function campResetFilters() {
+  clearTimeout(campSearchTimer);
+  campState.actFilters = { categories: [], state: "", mandatory: "", query: "" };
+}
 
 function campTabAct(o) {
   const acts = o.acts || [];
   if (!acts.length) return empty("Danh mục chưa có Act nào.");
   if (!acts.some((a) => a.act === campState.act)) {
-    const cur = o.current && o.current.act;
+    const cur = o.current?.act;
     campState.act = acts.some((a) => a.act === cur) ? cur : acts[0].act;
   }
   const row = acts.find((a) => a.act === campState.act);
-  const pickAct = (a) => { campState.act = a; campState.sel = null; campState.actCache = null; campRedraw(); };
-  const listEl = h("div", { class: "camp-list" });
-  const detailEl = h("div", { class: "camp-detail" });
-  campState.actListEl = listEl;
-  campState.detailEl = detailEl;
+  const listEl = campState.actListEl = h("div", { class: "camp-list" });
   const view = h("div", {},
-    h("div", { class: "tabs" }, acts.map((a) => h("button", { class: a.act === campState.act ? "active" : "", onclick: () => pickAct(a.act) },
-      a.name || `Act ${a.act}`,
-      h("span", { class: "cur", text: a.denominator && a.denominator.mode === "percent" ? ` ${fmt(a.denominator.percent, 0)}%` : "" })))),
-    campActSummary(row),
+    h("div", { class: "tabs camp-act-tabs" }, acts.map((a) => h("button", {
+      class: a === row ? "active" : "", text: a.name || `Act ${a.act}`,
+      onclick: () => { campState.act = a.act; campRedraw(); },
+    }))),
     campActFilters(),
-    h("div", { class: "camp-main" }, listEl, detailEl));
+    listEl,
+    h("details", { class: "camp-sub muted small" },
+      h("summary", { text: `Danh mục ${row.name || "Act " + row.act}` }),
+      Object.entries(row.coverage || {}).map(([cat, st]) => h("div", {
+        text: `${campLabel(CAMP_CATEGORY_VI, cat)} · ${campLabel(CAMP_COVERAGE_VI, st)}`,
+      }))));
   campDrawActList();
-  campDrawDetail();
   return view;
-}
-
-function campActSummary(a) {
-  const cov = Object.entries(a.coverage || {});
-  const counts = Object.entries(a.counts || {}).filter(([, n]) => n);
-  return h("div", { class: "card camp-act-summary" },
-    h("div", { class: "row" }, h("b", { text: a.name || `Act ${a.act}` }), campDenom(a.denominator, true)),
-    h("div", { class: "camp-line" }, counts.map(([s, n]) => h("button", {
-      class: `chip toggle${campState.actFilters.state === s ? " on" : ""}`, title: "Lọc theo trạng thái này",
-      onclick: () => { campState.actFilters.state = campState.actFilters.state === s ? "" : s; campState.actCache = null; campRedraw(); },
-    }, `${CAMP_STATE_VI[s] || s} `, h("b", { text: String(n) })))),
-    cov.length ? h("div", { class: "faint small camp-line" }, "Danh mục: ",
-      cov.map(([cat, st]) => h("span", { class: `camp-cov camp-cov-${st}`, text: `${campLabel(CAMP_CATEGORY_VI, cat)} ${campLabel(CAMP_COVERAGE_VI, st)}` })))
-      : h("div", { class: "faint small", text: "Danh mục chưa ghi độ đầy đủ cho Act này." }));
 }
 
 let campSearchTimer = null;
@@ -674,7 +723,10 @@ function campActFilters() {
       reload();
     },
   }, label));
-  const stateSel = campSelect([["", "Mọi trạng thái"], ...Object.entries(CAMP_STATE_VI)], f.state,
+  const counts = campState.ov.overview.acts.find((a) => a.act === campState.act)?.counts || {};
+  const states = Object.entries(CAMP_STATE_VI).filter(([k]) => counts[k] || k === f.state)
+    .map(([k, label]) => [k, `${label} (${counts[k] || 0})`]);
+  const stateSel = campSelect([["", "Mọi trạng thái"], ...states], f.state,
     (v) => { f.state = v; campState.actCache = null; campRedraw(); });
   const mandSel = campSelect([["", "Bắt buộc + tùy chọn"], ["true", "Chỉ bắt buộc"], ["false", "Chỉ tùy chọn"]], f.mandatory,
     (v) => { f.mandatory = v; reload(); });
@@ -682,14 +734,18 @@ function campActFilters() {
     type: "text", placeholder: "Tìm tên hoặc nơi…", value: f.query,
     oninput: (e) => {
       clearTimeout(campSearchTimer);
-      campSearchTimer = setTimeout(() => { f.query = e.target.value.trim(); reload(); }, 250);
+      f.query = e.target.value;
+      campSearchTimer = setTimeout(() => { if (q.isConnected) reload(); }, 200);
     },
   });
   const clear = h("button", {
     class: "btn small",
-    onclick: () => { campState.actFilters = { categories: [], state: "", mandatory: "", query: "" }; campState.actCache = null; campRedraw(); },
+    onclick: () => { campResetFilters(); campRedraw(); },
   }, "Bỏ lọc");
-  return h("div", { class: "camp-filters" }, h("div", { class: "row" }, chips), h("div", { class: "toolbar" }, stateSel, mandSel, q, clear));
+  return h("div", { class: "camp-filters" },
+    h("div", { class: "toolbar" }, q, stateSel, mandSel, clear),
+    h("details", { open: f.categories.length > 0 },
+      h("summary", { class: "muted", text: "Lọc theo loại mục tiêu" }), h("div", { class: "camp-line" }, chips)));
 }
 
 function campDrawActList() {
@@ -721,80 +777,63 @@ function campActTable(items) {
   if (!items.length) return h("div", { class: "card muted small", text: "Không có mục nào khớp bộ lọc." });
   return h("div", {},
     h("div", { class: "faint small list-meta", text: `${items.length} mục` }),
-    h("table", { class: "list camp-table" },
-      h("tr", {}, ["Mục tiêu", "Loại", "Nơi", "Trạng thái", "Thưởng", "Lần đánh", "Thấy gần nhất", "Bằng chứng"].map((t) => h("th", { text: t }))),
+    h("table", { class: "list camp-table camp-objectives" },
+      h("tr", {}, ["Mục tiêu", "Khu vực", "Trạng thái", "Phần thưởng"].map((t) => h("th", { text: t }))),
       items.map(campActRow)));
 }
 
 function campActRow(o) {
-  return h("tr", {
-    class: `camp-row${campState.sel === o.id ? " sel" : ""}`,
-    onclick: (e) => {
-      campState.sel = o.id;
-      e.currentTarget.parentNode.querySelectorAll("tr.sel").forEach((r) => r.classList.remove("sel"));
-      e.currentTarget.classList.add("sel");
-      campDrawDetail();
-    },
-  },
-  h("td", {}, h("div", { class: "camp-name", text: o.name || o.id }), h("div", { class: "faint small", text: campMandatory(o.mandatory) })),
-  h("td", { class: "small", text: campLabel(CAMP_CATEGORY_VI, o.category) }),
-  h("td", { class: "small", text: o.location || (o.areas || []).filter(Boolean).join(", ") || "–" }),
-  h("td", {}, campStatePill(o.state)),
-  h("td", { class: "small" }, h("div", { text: campLabel(CAMP_REWARD_STATE_VI, o.reward_state) }),
-    (o.rewards || []).map((r) => h("div", { class: "faint", text: campRewardText(r) }))),
-  h("td", { class: "small", text: campAttempts(o.attempts) }),
-  h("td", { class: "small" }, o.last_seen ? campTimeNode(o.last_seen, false, true) : "–"),
-  h("td", { class: "small", title: "Số bằng chứng đang tính cho mục này", text: String(o.evidence_count || 0) }));
+  const location = o.location || (o.areas || []).filter(Boolean).join(", ");
+  return h("tr", { class: "camp-row", onclick: () => campOpen(o.id) },
+    h("td", {}, h("button", { class: "link camp-name", text: o.name || o.id }),
+      h("div", { class: "muted small", text: `${campLabel(CAMP_CATEGORY_VI, o.category)} · ${campMandatory(o.mandatory)}` })),
+    h("td", { text: location || "–" }),
+    h("td", {}, campStatePill(o.state)),
+    h("td", { class: "small", text: (o.rewards || []).map(campRewardText).join(" · ") || "–" }));
 }
 
-function campDrawDetail() {
-  const el = campState.detailEl;
-  if (!el) return;
-  const oid = campState.sel;
-  if (!oid) {
-    el.replaceChildren(h("div", { class: "card muted small", text: "Chọn một mục để xem bằng chứng, nguồn và sửa trạng thái." }));
-    return;
+// Keep the originating tab, filters and scroll position when inspecting an objective.
+async function campOpen(oid) {
+  const dialog = h("dialog", { class: "camp-detail", "aria-label": "Chi tiết mục tiêu" });
+  const close = h("button", { class: "btn small", onclick: () => dialog.close() }, "Đóng");
+  const body = h("div", {}, campLoading("Đang tải chi tiết…"));
+  dialog.append(close, body);
+  dialog.addEventListener("close", () => dialog.remove());
+  campState.root.append(dialog);
+  dialog.showModal();
+  try {
+    const data = await api("campaign_objective", campState.scopeId, oid);
+    if (dialog.isConnected) body.replaceChildren(campDetailCard(data));
+  } catch (e) {
+    body.replaceChildren(campErr("Không tải được chi tiết", e, () => { dialog.close(); campOpen(oid); }));
   }
-  let d = campState.detail;
-  if (!d || d.oid !== oid) {
-    d = campState.detail = { oid, data: null, error: null };
-    d.promise = api("campaign_objective", campState.scopeId, oid).then((x) => { d.data = x; }).catch((e) => { d.error = e; });
-  }
-  const paint = () => {
-    if (campState.detail !== d || campState.detailEl !== el) return;
-    if (d.error) el.replaceChildren(campErr("Không tải được chi tiết", d.error, () => { campState.detail = null; campDrawDetail(); }));
-    else if (d.data) el.replaceChildren(campDetailCard(d.data));
-    else el.replaceChildren(campLoading("Đang tải chi tiết…"));
-  };
-  paint();
-  if (!d.data && !d.error) d.promise.then(paint);
 }
 
 function campDetailCard(o) {
-  const areas = (o.areas || []).filter(Boolean);
+  const areas = (o.areas || []).filter((a) => a && a !== o.location);
   const meta = [o.act ? `Act ${o.act}` : "Ngoài Act", campLabel(CAMP_CATEGORY_VI, o.category), campMandatory(o.mandatory), o.location];
   return h("div", { class: "card camp-detail-card" },
-    h("div", { class: "row" }, h("div", { class: "camp-title", text: o.name || o.id }), campStatePill(o.state),
-      h("button", { class: "link small", onclick: () => { campState.sel = null; campDrawDetail(); } }, "Đóng")),
+    h("div", { class: "row" }, h("div", { class: "camp-title", text: o.name || o.id }), campStatePill(o.state)),
     h("div", { class: "small muted", text: meta.filter(Boolean).join(" · ") }),
     areas.length ? h("div", { class: "small faint", text: `Khu vực: ${areas.join(", ")}` }) : null,
     (o.reasons || []).length ? h("div", { class: "small camp-line", text: `Vì sao: ${o.reasons.map(campReason).join("; ")}` }) : null,
     (o.conflicts || []).length ? h("div", { class: "small warntext", text: o.conflicts.map(campReason).join("; ") }) : null,
-    campDetailFacts(o),
     campCorrections(o),
-    campEvidenceList(o.evidence),
-    campSources(o));
+    campDetailFacts(o),
+    h("details", { class: "camp-sub" },
+      h("summary", { text: `Bằng chứng (${o.evidence?.length || 0}) và nguồn` }),
+      campEvidenceList(o.evidence), campSources(o)));
 }
 
 function campDetailFacts(o) {
   const rewards = o.rewards || [];
   return h("div", { class: "camp-sub" },
-    h("div", { class: "small" }, h("span", { class: "muted", text: "Phần thưởng: " }),
+    h("div", { class: "small" },
       rewards.length ? [h("span", { text: campLabel(CAMP_REWARD_STATE_VI, o.reward_state) }), h("div", {}, rewards.map(campRewardChip))]
-        : h("span", { class: "faint", text: "không có" })),
+        : h("span", { class: "faint", text: "Không có phần thưởng" })),
     (o.troop_unlocks || []).length ? h("div", { class: "small", text: `Mở khóa quân: ${o.troop_unlocks.join(", ")}` }) : null,
     (o.prerequisites || []).length ? h("div", { class: "small", text: `Cần trước: ${o.prerequisites.map(campObjName).join(", ")}` }) : null,
-    h("div", { class: "small", text: `Lần đánh: ${campAttempts(o.attempts)}` }),
+    CAMP_COMBAT.has(o.category) ? h("div", { class: "small", text: `Lần đánh: ${campAttempts(o.attempts)}` }) : null,
     o.first_seen || o.last_seen ? h("div", { class: "small faint" }, "Thấy lần đầu ", campTimeNode(o.first_seen, false, true),
       " · gần nhất ", campTimeNode(o.last_seen, false, true)) : null,
     o.notes ? h("div", { class: "small faint pre", text: o.notes }) : null,
@@ -808,20 +847,20 @@ function campCorrections(o) {
   const rewardSel = rewards.length > 1 ? h("select", { title: "Áp dụng cho phần thưởng nào khi sửa trạng thái nhận thưởng" },
     campOpt("", "Mọi phần thưởng của mục", true), rewards.map((r) => campOpt(r.id, campRewardText(r), false))) : null;
   const note = h("input", { type: "text", placeholder: "Ghi chú (tùy chọn)" });
-  const buttons = statuses.map(([k, label]) => h("button", {
+  const button = ([k, label]) => h("button", {
     class: "btn small", onclick: async (e) => {
       const rid = k.startsWith("reward") ? (rewardSel ? rewardSel.value : rewards[0] && rewards[0].id) || null : null;
       const r = await campDo(e.currentTarget, () => api("campaign_correct", campState.scopeId, o.id, k, rid, note.value.trim() || null));
       if (r) campChanged(`Đã ghi: ${o.name} · ${label} (hoàn tác được)`);
     },
-  }, label));
+  }, label);
   const actionIds = (o.evidence || []).filter((e) => e.action_id && !e.revoked_at).map((e) => e.action_id);
   const last = actionIds.length ? Math.max(...actionIds) : null;
   return h("div", { class: "camp-sub" },
-    h("div", { class: "camp-subhead", text: "Sửa trạng thái" }),
-    h("div", { class: "faint small", text: "Điều bạn xác nhận thắng các quan sát cũ hơn. Mỗi lần sửa là một thao tác có thể hoàn tác." }),
-    h("div", { class: "row camp-line" }, buttons),
-    h("div", { class: "row camp-line" }, rewardSel, note),
+    h("div", { class: "camp-subhead", text: "Chọn trạng thái để lưu ngay" }),
+    h("div", { class: "row camp-line" }, statuses.filter(([k]) => !k.startsWith("reward")).map(button)),
+    rewards.length ? h("div", { class: "row camp-line" }, rewardSel, statuses.filter(([k]) => k.startsWith("reward")).map(button)) : null,
+    h("div", { class: "row camp-line" }, note, h("span", { class: "muted small", text: "Có thể hoàn tác sau khi lưu." })),
     last ? h("button", { class: "btn small camp-line", onclick: (e) => campUndo(last, e.currentTarget) }, "Hoàn tác thao tác gần nhất của mục này") : null);
 }
 
@@ -891,26 +930,24 @@ function campTabMissed() {
     h("div", { class: "toolbar" },
       campSelect(campActOptions("Mọi Act"), f.act, set("act")),
       campSelect([["", "Mọi loại"], ...CAMP_CATEGORIES], f.category, set("category")),
-      h("label", { class: "row small" }, checks, "Gồm cả mục nên kiểm tra")),
-    h("div", { class: "faint small camp-line", text: "\"Còn thiếu\" chỉ gồm mục có bằng chứng. Không thấy trong log không có nghĩa là thiếu: các mục đó nằm ở \"Nên kiểm tra\"." }),
+      h("label", { class: "row small" }, checks, "Kiểm tra thêm thưởng ở Act đã qua")),
     campPaged("missed", JSON.stringify([campState.scopeId, filters]),
       (cursor) => api("campaign_missed", campState.scopeId, filters, cursor, 50),
       (c, more) => h("div", {}, campRecSections(c.items, "Không có mục nào được xác nhận là còn thiếu."), campMore(c, more))));
 }
 
 function campRewardRow(r) {
-  return h("tr", { class: "camp-row", onclick: () => campOpen(r.objective_id, r.act) },
-    h("td", {}, h("div", { text: campRewardText(r) }), h("div", { class: "faint small", text: campLabel(CAMP_REWARD_TYPE_VI, r.type) })),
+  return h("tr", { class: "camp-row", onclick: () => campOpen(r.objective_id) },
+    h("td", {}, h("button", { class: "link camp-name", text: campRewardText(r) }), h("div", { class: "faint small", text: campLabel(CAMP_REWARD_TYPE_VI, r.type) })),
     h("td", { class: "small" }, h("div", { text: r.objective_name || r.objective_id }),
       h("div", { class: "faint", text: [r.act ? `Act ${r.act}` : null, r.location].filter(Boolean).join(" · ") })),
-    h("td", { class: "small", text: campLabel(CAMP_REWARD_STATE_VI, r.state) }),
     h("td", { class: "small faint", text: r.choice_group ? "chọn một trong nhóm" : "" }));
 }
 
 function campRewardSection(title, meta, rows) {
   if (!rows.length) return null;
   return section(title, meta, h("table", { class: "list camp-table" },
-    h("tr", {}, ["Phần thưởng", "Từ", "Trạng thái", ""].map((t) => h("th", { text: t }))), rows.map(campRewardRow)));
+    h("tr", {}, ["Phần thưởng", "Nguồn", ""].map((t) => h("th", { text: t }))), rows.map(campRewardRow)));
 }
 
 function campTabRewards() {
@@ -923,10 +960,12 @@ function campTabRewards() {
         const rest = c.items.filter((r) => !r.confirmed_gap);
         const gaps = c.items.filter((r) => r.confirmed_gap);
         return h("div", {},
-          section("Tổng theo loại", null, campRewardTotals(c.res.totals), campPobHint(c.res.pob)),
+          h("details", { class: "camp-totals-panel" },
+            h("summary", { text: "Tổng tất cả phần thưởng và đối chiếu PoB" }),
+            campRewardTotals(c.res.totals), campPobHint(c.res.pob)),
           campRewardSection("Còn thiếu (đã xác nhận)", `${gaps.length}`, gaps),
           campRewardSection("Nên kiểm tra · đã xong, chưa thấy nhận", null, rest.filter((r) => r.state === "pending")),
-          campRewardSection("Nên kiểm tra · chưa rõ trạng thái", "không phải thiếu chắc chắn", rest.filter((r) => r.state !== "pending")),
+          campRewardSection("Chưa rõ đã nhận hay chưa", "Chọn một dòng để xác nhận", rest.filter((r) => r.state !== "pending")),
           c.items.length ? null : h("div", { class: "muted small", text: "Không còn phần thưởng vĩnh viễn nào thiếu hoặc chưa rõ." }),
           campMore(c, more));
       }));
@@ -947,7 +986,7 @@ function campBattleTable(items) {
 
 function campTabBattles() {
   return h("div", {},
-    h("div", { class: "faint small camp-line", text: "Trận Conquerors of Wraeclast. Log chỉ cho biết khu vực trận đã tải, không cho biết thắng hay thua: ghi kết quả ở chi tiết mục (tab Theo Act) hoặc tab Ghi nhận." }),
+    h("div", { class: "faint small camp-line", text: "Chọn một trận để ghi thắng hoặc thua. Log chỉ cho biết bạn đã vào trận." }),
     campPaged("battles", String(campState.scopeId), (cursor) => api("campaign_battles", campState.scopeId, cursor, 50), (c, more) => {
       const names = {};
       c.items.forEach((i) => { if (i.objective_id && i.mission) names[i.objective_id] = i.mission; });
@@ -965,7 +1004,7 @@ function campTroopTable(items) {
     h("tr", {}, ["Mục", "Nơi", "Trạng thái", "Quân mở được", "Lần đánh"].map((t) => h("th", { text: t }))),
     items.map((o) => {
       const troops = [...(o.troop_unlocks || []), ...(o.rewards || []).filter((r) => r.type === "troop_unlock").map(campRewardText)];
-      return h("tr", { class: "camp-row", onclick: () => campOpen(o.id, o.act) },
+      return h("tr", { class: "camp-row", onclick: () => campOpen(o.id) },
         h("td", {}, h("div", { text: o.name || o.id }),
           h("div", { class: "faint small", text: `Act ${o.act ?? "?"} · ${campLabel(CAMP_CATEGORY_VI, o.category)}` })),
         h("td", { class: "small", text: o.location || (o.areas || []).filter(Boolean).join(", ") || "–" }),
@@ -994,7 +1033,7 @@ function campTimelineTable(items) {
     h("tr", {}, ["Thời gian", "Act", "Sự kiện", "Mục / khu vực", "Nguồn", "Tin cậy", ""].map((t) => h("th", { text: t }))),
     items.map((e) => h("tr", {
       class: `${e.revoked_at ? "camp-revoked" : ""}${e.objective_id ? " camp-row" : ""}`,
-      onclick: e.objective_id ? () => campOpen(e.objective_id, e.act) : null,
+      onclick: e.objective_id ? () => campOpen(e.objective_id) : null,
     },
     h("td", { class: "small" }, campEvTime(e)),
     h("td", { class: "small", text: e.act ? String(e.act) : "–" }),
@@ -1025,12 +1064,7 @@ function campTabTimeline() {
 
 function campTabLog(ov) {
   return h("div", {},
-    h("div", { class: "card camp-explain small" },
-      h("div", { text: "Client.txt chỉ được đọc khi bạn bấm \"Đọc log\" hoặc bật theo dõi. Không gửi đi đâu, không lưu dòng chat." }),
-      h("div", { class: "warntext", text: "Phiên chơi không bao giờ được tự gán cho nhân vật: bạn chọn phiên nào là của nhân vật nào." }),
-      h("div", { class: "faint", text: "Sự kiện khu vực chỉ chứng minh khu vực đã tải. Nó không chứng minh đã giết boss, xong quest, mở waypoint hay nhận thưởng." })),
     campLogFile(ov.log || {}),
-    campLogCandidates(),
     campLogSessions(ov));
 }
 
@@ -1043,7 +1077,7 @@ function campFollowLine(follow) {
 
 function campLogFile(log) {
   const follow = log.follow || {};
-  const latest = (log.files || [])[0];
+  const latest = (log.files || []).find((f) => f.path === log.configured_path);
   const toggle = h("input", {
     type: "checkbox", disabled: !log.configured_path,
     onchange: async (e) => {
@@ -1054,7 +1088,7 @@ function campLogFile(log) {
     },
   });
   toggle.checked = Boolean(follow.running);
-  return section("File log", null, h("div", { class: "card" },
+  return h("div", { class: "card camp-file" },
     h("div", { class: "row" }, h("span", { class: "muted", text: "Đang dùng:" }), h("span", { class: "path", text: log.configured_path || "chưa chọn" })),
     latest ? h("div", { class: "faint small camp-line", text: `Lần đọc gần nhất ${ago(latest.last_import_at || latest.first_import_at)} · đã đọc ${campSize(latest.offset)} / ${campSize(latest.size_seen)} · ${fmt(log.events)} sự kiện` }) : null,
     h("div", { class: "row camp-line" },
@@ -1064,7 +1098,7 @@ function campLogFile(log) {
     campFollowLine(follow),
     follow.error ? h("div", { class: "error small", text: `Theo dõi lỗi: ${follow.error}` }) : null,
     campState.logResult ? campLogResult(campState.logResult) : null,
-    log.configured_path ? null : h("div", { class: "faint small camp-line", text: "Chọn Client.txt (thư mục logs của game) trong danh sách bên dưới hoặc bằng \"Chọn file…\"." })));
+    campLogCandidates());
 }
 
 function campLogResult(r) {
@@ -1091,7 +1125,7 @@ async function campLogImport() {
 
 async function campLogChoose(btn) {
   const r = await campDo(btn, () => api("campaign_log_choose"));
-  if (r) campChanged(`Đã chọn ${r.path}`);
+  if (r) { campState.logResult = campState.logCandidates = null; campChanged(`Đã chọn ${r.path}`); }
 }
 
 async function campLogDiscover() {
@@ -1113,7 +1147,10 @@ function campLogCandidates() {
   if (c && c.busy) body = campLoading("Đang tìm Client.txt…");
   else if (c && c.error) body = campErr("Không tìm được", c.error);
   else if (c && c.items) body = campCandidateTable(c.items);
-  return section("Tìm file log", null, h("div", { class: "card" }, h("div", { class: "row" }, find), body));
+  return h("details", { class: "camp-line", open: !campState.ov.log?.configured_path || Boolean(c) },
+    h("summary", { class: "muted small", text: "Tìm Client.txt và cách đọc log" }),
+    h("div", { class: "muted small camp-line", text: "Ứng dụng chỉ đọc Client.txt trên máy khi bạn bấm Đọc log hoặc bật theo dõi. Không lưu chat." }),
+    h("div", { class: "row camp-line" }, find, body));
 }
 
 function campCandidateTable(items) {
@@ -1122,7 +1159,7 @@ function campCandidateTable(items) {
   const use = (c) => h("button", {
     class: "btn small", onclick: async (e) => {
       const r = await campDo(e.currentTarget, () => api("campaign_log_set_path", c.path));
-      if (r) campChanged("Đã chọn file log");
+      if (r) { campState.logResult = campState.logCandidates = null; campChanged("Đã chọn file log"); }
     },
   }, "Dùng file này");
   return h("table", { class: "list compact camp-line" }, items.map((c) => h("tr", {},
@@ -1142,8 +1179,23 @@ function campLogSessions(ov) {
   const sc = ov.overview.scope;
   const f = campState.filters.sessions;
   const filters = f.status === "mine" ? { status: "assigned", scope_id: sc.id } : { status: f.status || null };
-  const statusSel = campSelect([["unassigned", "Chưa gán"], ["mine", `Đã gán cho ${sc.character}`], ["assigned", "Đã gán (mọi nhân vật)"],
-    ["ignored", "Đã bỏ qua"], ["", "Tất cả"]], f.status, (v) => { f.status = v; campState.logSel.clear(); campRedraw(); });
+  const counts = ov.log?.sessions || {};
+  const statuses = [["unassigned", "Chưa gán"], ["mine", `Của ${sc.character}`], ["assigned", "Đã gán"],
+    ["ignored", "Đã bỏ qua"], ["", "Tất cả"]];
+  const tabs = h("div", { class: "camp-switch" }, statuses.map(([key, label]) => h("button", {
+    class: f.status === key ? "on" : "", title: key === "mine" ? `Đã gán cho ${sc.character}` : label,
+    onclick: () => { f.status = key; campState.logSel.clear(); campRedraw(); },
+  }, label, counts[key] != null ? ` (${counts[key]})` : "")));
+  return section("Phiên chơi", "Chọn phiên của bạn rồi bấm Gán. Log chỉ xác nhận khu vực đã ghé.",
+    tabs,
+    campPaged("sessions", JSON.stringify(filters), (cursor) => api("campaign_log_sessions", filters, cursor, 50),
+      (c, more) => h("div", {}, c.items.length ? campSessionTable(c.items, sc, ov.scopes || [])
+        : h("div", { class: "muted camp-note", text: !ov.log?.events ? "Đọc Client.txt để xem phiên chơi."
+          : f.status === "unassigned" ? "Không còn phiên nào cần gán." : "Không có phiên nào khớp bộ lọc." }),
+      campMore(c, more))));
+}
+
+function campSessionTable(items, sc, scopes) {
   const calls = {
     assign: (ids) => api("campaign_log_assign", sc.id, ids),
     unassign: (ids) => api("campaign_log_unassign", sc.id, ids),
@@ -1157,29 +1209,41 @@ function campLogSessions(ov) {
     campState.logSel.clear();
     campChanged(msg(ids.length));
   };
-  return section("Phiên chơi trong log", "mỗi phiên từ lúc game mở log tới lúc đóng", h("div", { class: "card" },
-    h("div", { class: "toolbar" }, statusSel,
-      h("button", { class: "btn small primary", onclick: (e) => run(e.currentTarget, "assign", (n) => `Đã gán ${n} phiên cho ${sc.character} (hoàn tác được)`) }, `Gán cho ${sc.character}`),
-      h("button", { class: "btn small", onclick: (e) => run(e.currentTarget, "unassign", (n) => `Đã bỏ gán ${n} phiên (hoàn tác được)`) }, "Bỏ gán"),
-      h("button", { class: "btn small", onclick: (e) => run(e.currentTarget, "ignore", (n) => `Đã bỏ qua ${n} phiên`) }, "Bỏ qua")),
-    campPaged("sessions", JSON.stringify(filters), (cursor) => api("campaign_log_sessions", filters, cursor, 50),
-      (c, more) => h("div", {}, c.items.length ? campSessionTable(c.items, sc, ov.scopes || [])
-        : h("div", { class: "muted small", text: "Không có phiên nào. Bấm \"Đọc log\" để đọc Client.txt." }), campMore(c, more)))));
-}
-
-function campSessionTable(items, sc, scopes) {
+  const assign = h("button", { class: "btn primary",
+    onclick: (e) => run(e.currentTarget, "assign", (n) => `Đã gán ${n} phiên cho ${sc.character}`) }, `Gán cho ${sc.character}`);
+  const unassign = h("button", { class: "btn",
+    onclick: (e) => run(e.currentTarget, "unassign", (n) => `Đã bỏ gán ${n} phiên`) }, "Bỏ gán");
+  const ignore = h("button", { class: "btn",
+    onclick: (e) => run(e.currentTarget, "ignore", (n) => `Đã bỏ qua ${n} phiên`) }, "Bỏ qua");
+  const hint = h("span", { class: "small muted" });
+  const update = () => {
+    const selected = items.filter((s) => campState.logSel.has(s.session_id));
+    const n = selected.length;
+    assign.disabled = !n || selected.some((s) => s.scope_id === sc.id);
+    unassign.disabled = !n || selected.some((s) => s.scope_id !== sc.id);
+    ignore.disabled = !n || selected.some((s) => s.status !== "unassigned");
+    const transfer = selected.some((s) => s.status === "assigned" && s.scope_id !== sc.id);
+    hint.textContent = !n ? "Chưa chọn phiên" : assign.disabled && unassign.disabled
+      ? "Hãy chọn riêng các phiên đã gán cho bạn." : transfer
+        ? `${n} phiên · Gán sẽ chuyển phiên từ nhân vật khác.` : `Đã chọn ${n} phiên`;
+  };
+  update();
   const owner = (id) => { const s = scopes.find((x) => x.id === id); return s ? `${s.character} · ${s.league}` : `#${id}`; };
-  return h("table", { class: "list camp-table" },
+  const table = h("table", { class: "list camp-table" },
     h("tr", {}, ["", "Thời gian (giờ máy)", "Nhân vật thấy trong log", "Khu vực", "Trạng thái"].map((t) => h("th", { text: t }))),
     items.map((s) => {
       const cb = h("input", {
-        type: "checkbox",
-        onchange: (e) => (e.target.checked ? campState.logSel.add(s.session_id) : campState.logSel.delete(s.session_id)),
+        type: "checkbox", "aria-label": `Chọn phiên ${campTime(s.started_local)}`,
+        onchange: () => {
+          if (cb.checked) campState.logSel.add(s.session_id);
+          else campState.logSel.delete(s.session_id);
+          update();
+        },
       });
       cb.checked = campState.logSel.has(s.session_id);
       const status = s.status !== "assigned" ? campLabel(CAMP_SESSION_VI, s.status)
         : s.scope_id === sc.id ? `Đã gán cho ${sc.character}` : `Đã gán cho ${owner(s.scope_id)}`;
-      return h("tr", {},
+      return h("tr", { class: "camp-row", onclick: (e) => { if (e.target !== cb) cb.click(); } },
         h("td", {}, cb),
         h("td", { class: "small" }, campTime(s.started_local), h("span", { class: "faint", text: s.ended_local ? ` → ${campTime(s.ended_local)}` : "" })),
         h("td", { class: "small" }, (s.character_hints || []).length ? s.character_hints.map((x) => campHint(x, sc.character))
@@ -1187,6 +1251,8 @@ function campSessionTable(items, sc, scopes) {
         h("td", { class: "small", title: `${s.events} sự kiện`, text: `${s.area_events ?? 0} lần tải khu vực` }),
         h("td", { class: `small${s.status === "assigned" && s.scope_id !== sc.id ? " faint" : ""}`, text: status }));
     }));
+  return h("div", { class: "card camp-sessions" },
+    h("div", { class: "toolbar" }, assign, unassign, ignore, hint), table);
 }
 
 /* ================================================================ screenshots and manual entry */
@@ -1251,10 +1317,11 @@ function campShotFile(f) {
   if (!f.type || !f.type.startsWith("image/")) { toast("File không phải ảnh", true); return; }
   if (f.size > CAMP_IMAGE_MAX) { toast("Ảnh quá lớn (tối đa 20 MB)", true); return; }
   const reader = new FileReader();
+  const scope = campScope();
   reader.onload = () => {
+    if (scope.id !== campScope()?.id || scope.patch !== campScope()?.patch) return;
     campState.shot = { dataUrl: String(reader.result), name: f.name || "ảnh dán", preview: null, rows: [], busy: false, error: null };
-    campState.tab = "record";
-    campRedraw();
+    campGo("record");
     campRecognize();
   };
   reader.onerror = () => toast("Không đọc được ảnh", true);
@@ -1263,7 +1330,7 @@ function campShotFile(f) {
 
 // Ctrl+V of an image while the Tiến độ screen is open; text pastes are left alone.
 function campOnPaste(e) {
-  if (state.view !== "campaign" || !campScope()) return;
+  if (state.view !== "campaign" || !campScope() || campState.root.querySelector("dialog[open]")) return;
   const items = (e.clipboardData && e.clipboardData.items) || [];
   for (const it of items) {
     if (it.kind === "file" && it.type && it.type.startsWith("image/")) {
@@ -1410,7 +1477,7 @@ async function campShotSave(btn, sh) {
     kind: r.kind, confidence: r.confidence, note: r.note.trim() || null,
   }));
   const res = await campDo(btn, () => api("campaign_screen_confirm", campState.scopeId, sh.preview, observations));
-  if (!res) return;
+  if (!res || sh !== campState.shot) return;
   campState.shot = null;
   campChanged(`Đã lưu ${observations.length} quan sát từ ảnh (hoàn tác được)`);
 }
@@ -1445,26 +1512,34 @@ function campManualForm(idx) {
     const found = campManualMatches(idx, m.query);
     if (m.query.trim() && !found.length) { results.replaceChildren(h("div", { class: "muted small", text: "Không thấy mục nào." })); return; }
     setChildren(results, found.map((o) => h("button", {
-      class: `camp-pick${m.objective === o.id ? " on" : ""}`,
-      onclick: () => { m.objective = o.id; m.reward = ""; campDrawManual(); },
+      class: "camp-pick",
+      onclick: () => { m.objective = o.id; m.reward = ""; m.kind = "completed"; campDrawManual(); },
     }, h("span", { text: o.name }),
     h("span", { class: "faint small", text: ` · Act ${o.act ?? "?"} · ${campLabel(CAMP_CATEGORY_VI, o.category)}${o.location ? ` · ${o.location}` : ""}` }))));
   };
-  const search = h("input", { type: "text", placeholder: "Tìm quest, boss, waypoint…", value: m.query, oninput: (e) => { m.query = e.target.value; drawResults(); } });
-  drawResults();
-  const obj = m.objective ? idx.byId[m.objective] : null;
-  const note = h("input", { type: "text", placeholder: "Ghi chú (tùy chọn)", value: m.note, oninput: (e) => { m.note = e.target.value; } });
+  const search = h("input", { type: "text", placeholder: "Tìm quest, boss, waypoint…", value: m.query,
+    oninput: () => { m.query = search.value; drawResults(); } });
+  const obj = idx.byId[m.objective];
+  if (!obj) {
+    drawResults();
+    return h("div", { class: "card camp-manual" }, search, results);
+  }
+  const change = h("button", { class: "link", onclick: () => {
+    m.objective = null;
+    m.note = "";
+    campDrawManual();
+    campState.manualEl.querySelector("input").select();
+  } }, "Chọn mục khác");
+  const note = h("input", { type: "text", placeholder: "Ghi chú (tùy chọn)", value: m.note, oninput: () => { m.note = note.value; } });
+  const rewards = m.kind === "troop_unlocked" ? obj.rewards.filter((r) => r.type === "troop_unlock") : obj.rewards;
+  const pickReward = m.kind.startsWith("reward") || m.kind === "troop_unlocked" || m.kind === "choice_made";
   return h("div", { class: "card camp-manual" },
-    h("div", { class: "row" }, search),
-    results,
-    obj ? h("div", { class: "camp-line" }, h("span", { class: "muted", text: "Mục đã chọn: " }), h("b", { text: obj.name }),
-      h("span", { class: "faint small", text: ` · Act ${obj.act ?? "?"} · ${campLabel(CAMP_CATEGORY_VI, obj.category)}` }))
-      : h("div", { class: "faint small camp-line", text: "Tìm và chọn một mục." }),
+    h("div", { class: "row" }, h("b", { text: obj.name }), h("span", { class: "muted", text: `Act ${obj.act} · ${campLabel(CAMP_CATEGORY_VI, obj.category)}` }), change),
     h("div", { class: "toolbar camp-line" },
-      campSelect(CAMP_MANUAL_KINDS, m.kind, (v) => { m.kind = v; }, { title: "Điều bạn thấy trong game" }),
-      obj && obj.rewards.length ? campSelect([["", "(không gắn phần thưởng)"], ...obj.rewards.map((r) => [r.id, campRewardText(r)])], m.reward, (v) => { m.reward = v; }) : null,
+      campSelect(campManualKinds(obj), m.kind, (v) => { m.kind = v; m.reward = ""; campDrawManual(); }, { title: "Sự kiện" }),
+      pickReward && rewards.length ? campSelect([["", "Không chỉ định phần thưởng"], ...rewards.map((r) => [r.id, campRewardText(r)])], m.reward, (v) => { m.reward = v; }) : null,
       note,
-      h("button", { class: "btn primary", disabled: !obj, onclick: (e) => campManualSave(e.currentTarget) }, "Ghi nhận")));
+      h("button", { class: "btn primary", onclick: (e) => campManualSave(e.currentTarget) }, "Ghi nhận")));
 }
 
 async function campManualSave(btn) {
@@ -1473,7 +1548,7 @@ async function campManualSave(btn) {
   const obs = { objective_id: m.objective, kind: m.kind, reward_id: m.reward || null, note: m.note.trim() || null, confidence: "high" };
   if (m.kind === "choice_made") obs.value = m.reward || m.objective;
   const r = await campDo(btn, () => api("campaign_record", campState.scopeId, [obs]));
-  if (!r) return;
+  if (!r || campState.manual !== m) return;
   const name = campObjName(m.objective);
   campState.manual = { query: m.query, objective: m.objective, kind: m.kind, reward: "", note: "" };
   campChanged(`Đã ghi: ${name} · ${campLabel(CAMP_KIND_VI, obs.kind)} (hoàn tác được)`);

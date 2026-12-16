@@ -94,7 +94,8 @@ Phân trang `cursor` (chuỗi số) + `limit`, trả `next_cursor`. Không bao g
 - [x] 01 Baseline, worktree, contracts, schema
 - [x] 02 Wave 1: catalog (patch 1.0, 240 mục, coverage partial), log (43 test), engine (48 test), service
 - [x] 03 Wave 2: OCR (46 test, Windows OCR en-US), MCP 10 tool + test desktop/MCP parity (27 test)
-- [x] 03b UI Tiến độ (`campaign.js/css`, 9 tab), test UI 23
+- [x] 03b UI Tiến độ (`campaign.js/css`, 6 tab chính). Tổng quan có liên kết tới toàn bộ gợi ý và mục còn thiếu.
+  Mở khóa quân nằm trong Conquerors. Dòng thời gian nằm trong Ghi nhận.
 - [x] 04 Tích hợp desktop/MCP/get_status, packaging (`campaign_data` trong datas), README
 - [x] 05 Review độc lập (11 lỗi thật: session lẫn nhân vật, confirmed_gap sai, thứ tự giờ log/UTC, undo gán
   session, bỏ gán chéo scope, reward không thuộc objective, lỗi lọt khỏi bridge, race Follower, hạ phiên bản

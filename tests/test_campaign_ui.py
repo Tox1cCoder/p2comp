@@ -1,4 +1,4 @@
-"""Static checks of the Tiến độ page (ui/campaign.js, ui/campaign.css): there is no browser in tests."""
+"""Contract and JavaScript behavior checks for Tiến độ without a browser dependency."""
 
 import re
 import shutil
@@ -121,4 +121,32 @@ def test_css_is_scoped_to_the_campaign_screen():
 @pytest.mark.skipif(shutil.which("node") is None, reason="node is not installed")
 def test_campaign_js_parses():
     run = subprocess.run(["node", "--check", str(UI / "campaign.js")], capture_output=True, text=True, timeout=60)
+    assert run.returncode == 0, run.stderr
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node is not installed")
+def test_campaign_recommendations_and_manual_options():
+    # Only the two registration statements need a browser at script load.
+    setup = "const VIEWS = {}, document = {addEventListener() {}};\n"
+    checks = """
+    const assert = require("node:assert/strict");
+    // Overview omits confirmed_gap, the complete list supplies it.
+    for (const kind of ["claim_reward", "check_reward", "verify"]) {
+      assert.equal(campRecGroup({kind})[0], "check");
+      assert.equal(campRecGroup({kind, confirmed_gap: false})[0], "check");
+    }
+    assert.equal(campRecGroup({kind: "missing_reward"})[0], "gap");
+    assert.equal(campRecGroup({kind: "blocker"})[0], "todo");
+
+    const kinds = (category, rewards = []) => campManualKinds({category, rewards}).map(([k]) => k);
+    const waypoint = kinds("waypoint");
+    assert(waypoint.includes("waypoint_unlocked"));
+    assert(!waypoint.includes("victory") && !waypoint.includes("reward_claimed"));
+    const boss = kinds("boss", [{type: "spirit"}]);
+    assert(boss.includes("victory") && boss.includes("reward_claimed"));
+    assert(!boss.includes("waypoint_unlocked") && !boss.includes("troop_unlocked"));
+    const battle = kinds("conquerors_mission", [{type: "troop_unlock"}]);
+    assert(battle.includes("troop_unlocked") && battle.includes("defeat"));
+    """
+    run = subprocess.run(["node", "-"], input=setup + JS + checks, capture_output=True, encoding="utf-8", timeout=60)
     assert run.returncode == 0, run.stderr
