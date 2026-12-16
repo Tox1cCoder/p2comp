@@ -620,24 +620,52 @@ const KIND = { small: 0, notable: 1, keystone: 2, jewel: 3, start: 4, attribute:
 const KIND_NAME = ["Node nhỏ", "Notable", "Keystone", "Ô jewel", "Điểm xuất phát", "Attribute"];
 const NODE_R = [20, 34, 46, 30, 40, 20];      // radius in tree units
 const NODE_MIN_PX = [1.2, 2.4, 3.4, 2.2, 3, 1.2];
-const treeState = { layout: null, stage: null, view: null, observer: null };
+// stage belongs to `build`; layoutLoad is shared by concurrent renders and dropped after a game data update.
+const treeState = { layout: null, layoutLoad: null, build: null, stage: null, view: null, observer: null, seq: 0 };
 
 function prepareLayout(raw) {
   const nodes = raw.nodes.map(([id, x, y, k, g, o, a, name, stats]) => ({ id, x, y, k, g, o, a, name, stats }));
   return { nodes, byId: new Map(nodes.map((n) => [n.id, n])), edges: raw.edges, groups: raw.groups, radii: raw.radii };
 }
 
+async function treeLayout() {
+  treeState.layoutLoad = treeState.layoutLoad || api("tree_layout").then(prepareLayout);
+  try {
+    treeState.layout = await treeState.layoutLoad;
+  } catch (e) {
+    treeState.layoutLoad = null;
+    throw e;
+  }
+}
+
+function forgetTreeLayout() { // node ids change with the game data
+  treeState.layout = treeState.layoutLoad = treeState.view = null;
+}
+
 function renderTree() {
   const ov = state.overview;
   if (!ov || !ov.builds || !ov.builds.length) return empty("Chưa có build guide nào.", "Vào Cài đặt → Import build.");
+  if (treeState.build !== state.buildId) { // a stage index of another guide means nothing here
+    treeState.build = state.buildId;
+    treeState.stage = treeState.view = null;
+  }
   const root = h("div", { class: "tree-page" }, h("div", { class: "muted", text: "Đang tải cây passive…" }));
+  const seq = ++treeState.seq;
   (async () => {
     try {
-      if (!treeState.layout) treeState.layout = prepareLayout(await api("tree_layout"));
-      const plan = await api("passive_plan", treeState.stage, state.buildId);
+      await treeLayout();
+      let plan;
+      try {
+        plan = await api("passive_plan", treeState.stage, state.buildId);
+      } catch (e) {
+        if (treeState.stage === null) throw e;
+        treeState.stage = null; // the guide was re-imported with fewer stages
+        plan = await api("passive_plan", null, state.buildId);
+      }
+      if (seq !== treeState.seq || !root.isConnected) return; // a newer render, or the screen was left
       setChildren(root, treeBody(plan));
     } catch (e) {
-      root.replaceChildren(empty(e.message));
+      if (seq === treeState.seq) root.replaceChildren(empty(e.message));
     }
   })();
   return root;
@@ -730,6 +758,8 @@ function treeCanvas(plan) {
       h("button", { class: "btn small", text: "Vừa khung", onclick: () => { fit(); draw(); } })));
   const ctx = canvas.getContext("2d");
   let W = 0, H = 0, dpr = 1, v = treeState.view;
+  let frame = 0;
+  const requestDraw = () => { frame = frame || requestAnimationFrame(() => { frame = 0; draw(); }); };
 
   const sx = (x) => (x - v.cx) * v.scale + W / 2;
   const sy = (y) => (y - v.cy) * v.scale + H / 2;
@@ -780,7 +810,9 @@ function treeCanvas(plan) {
     ctx.clearRect(0, 0, W, H);
     const lw = Math.max(1, Math.min(4, 9 * v.scale));
     ctx.lineCap = "round";
-    ctx.strokeStyle = "#25272b"; ctx.lineWidth = lw; edgePath(L.edges);
+    // ~5,900 links: under 2 device px Skia's general stroker costs 15-18 ms a frame at 150 % scaling,
+    // a 1-device-px hairline about 2 ms. The coloured passes have few links and keep their width.
+    ctx.strokeStyle = "#25272b"; ctx.lineWidth = lw * dpr < 2 ? 1 / dpr : lw; edgePath(L.edges);
     edges.forEach(({ path, taken }, ws) => {
       ctx.strokeStyle = setColor(ws);
       ctx.globalAlpha = opacity(ws) * 0.7;
@@ -833,7 +865,7 @@ function treeCanvas(plan) {
     const wx = (px - W / 2) / v.scale + v.cx, wy = (py - H / 2) / v.scale + v.cy;
     v.scale = Math.max(0.01, Math.min(1.2, v.scale * f));
     v.cx = wx - (px - W / 2) / v.scale; v.cy = wy - (py - H / 2) / v.scale;
-    draw();
+    requestDraw();
   }
   const zoomBy = (f) => zoomAt(f, W / 2, H / 2);
 
@@ -863,7 +895,7 @@ function treeCanvas(plan) {
   }
 
   let drag = null;
-  canvas.addEventListener("pointerdown", (e) => { drag = { x: e.clientX, y: e.clientY, moved: false }; canvas.setPointerCapture(e.pointerId); wrap.classList.add("dragging"); });
+  canvas.addEventListener("pointerdown", (e) => { drag = { x: e.clientX, y: e.clientY }; canvas.setPointerCapture(e.pointerId); wrap.classList.add("dragging"); });
   canvas.addEventListener("pointerup", (e) => { drag = null; canvas.releasePointerCapture(e.pointerId); wrap.classList.remove("dragging"); });
   canvas.addEventListener("pointermove", (e) => {
     const r = canvas.getBoundingClientRect();
@@ -872,7 +904,7 @@ function treeCanvas(plan) {
       v.cx -= (e.clientX - drag.x) / v.scale; v.cy -= (e.clientY - drag.y) / v.scale;
       drag.x = e.clientX; drag.y = e.clientY;
       tip.hidden = true;
-      draw();
+      requestDraw();
     } else {
       showTip(nodeAt(e.clientX - r.left, e.clientY - r.top), e.clientX - r.left, e.clientY - r.top);
     }
@@ -886,7 +918,12 @@ function treeCanvas(plan) {
   canvas.addEventListener("dblclick", (e) => { const r = canvas.getBoundingClientRect(); zoomAt(1.8, e.clientX - r.left, e.clientY - r.top); });
 
   if (treeState.observer) treeState.observer.disconnect();
-  treeState.observer = new ResizeObserver(() => {
+  const observer = treeState.observer = new ResizeObserver(() => {
+    if (!wrap.isConnected) { // the screen was left: let the canvas and the plan go
+      observer.disconnect();
+      if (treeState.observer === observer) treeState.observer = null;
+      return;
+    }
     const w = wrap.clientWidth, hgt = wrap.clientHeight;
     if (!w || !hgt) return;
     dpr = window.devicePixelRatio || 1;
@@ -896,13 +933,13 @@ function treeCanvas(plan) {
     if (!v || v.auto) fit();
     draw();
   });
-  treeState.observer.observe(wrap);
+  observer.observe(wrap);
 
   return {
     el: wrap,
-    select(ws) { selected = ws; draw(); },
-    focus(n) { if (!n || !v) return; v.auto = false; v.cx = n.x; v.cy = n.y; v.scale = Math.max(v.scale, 0.42); draw(); },
-    highlight(from, to) { band = from == null ? null : [from, to]; draw(); },
+    select(ws) { selected = ws; requestDraw(); },
+    focus(n) { if (!n || !v) return; v.auto = false; v.cx = n.x; v.cy = n.y; v.scale = Math.max(v.scale, 0.42); requestDraw(); },
+    highlight(from, to) { band = from == null ? null : [from, to]; requestDraw(); },
   };
 }
 
@@ -1088,6 +1125,7 @@ function settingsBody(s) {
       h("div", { class: "row", style: "margin-top:10px" },
         btn("Cập nhật từ Path of Building", async () => {
           const r = await api("update_gamedata");
+          forgetTreeLayout();
           toast(`Đã cập nhật: ${r.gems} gem, ${r.passives} passive${r.note ? " (dùng nhánh dev)" : ""}`);
           render();
         }),
