@@ -167,6 +167,9 @@ function statusPill(status) {
   return h("span", { class: `pill ${cls}`, text: label });
 }
 
+const ROMAN = ["", "I", "II", "III"];
+const setNames = (sets) => sets.map((n) => ROMAN[n] || n).join(", ");
+
 function skillCard(s) {
   const lines = [];
   const line = (k, v) => lines.push(h("div", {}, h("span", { class: "k", text: k }), h("span", { class: "v", text: v })));
@@ -175,14 +178,15 @@ function skillCard(s) {
   if (s.supports_not_in_guide) line("Ngoài guide:", s.supports_not_in_guide.join(", "));
   if (s.status === "missing") line("Guide link với:", s.guide_supports.length ? s.guide_supports.join(", ") : "không có support");
   return h("div", { class: "card skill" },
-    h("div", {}, h("span", { class: "skill-name", text: s.skill }), s.gem_level ? h("span", { class: "faint small", text: `  gem lv ${s.gem_level}` }) : null),
+    h("div", {}, h("span", { class: "skill-name", text: s.skill }), s.gem_level ? h("span", { class: "faint small", text: `  gem lv ${s.gem_level}` }) : null,
+      s.weapon_sets ? h("span", { class: "tag", title: "Path of Building chỉ cho dùng skill này ở bộ vũ khí đó", text: `chỉ bộ ${setNames(s.weapon_sets)}` }) : null),
     statusPill(s.status),
     lines.length ? h("div", { class: "skill-lines" }, lines) : null);
 }
 
 function notableCard(n, tag) {
   return h("div", { class: "card notable" },
-    h("div", { class: "name" }, n.name, n.weapon_set ? h("span", { class: "tag", text: `bộ vũ khí ${n.weapon_set}` }) : null, tag ? h("span", { class: "tag", text: tag }) : null),
+    h("div", { class: "name" }, n.name, n.weapon_set ? h("span", { class: "tag", text: `bộ vũ khí ${ROMAN[n.weapon_set] || n.weapon_set}` }) : null, tag ? h("span", { class: "tag", text: tag }) : null),
     h("div", { class: "stats" }, (n.stats || []).map((s) => h("div", { text: s }))));
 }
 
@@ -198,9 +202,16 @@ function passiveBlock(p) {
   const parts = [
     h("div", { class: "row", style: "margin-bottom:14px" },
       h("div", { class: "progress" }, h("div", { style: `width:${pct}%` })),
-      h("span", { text: `${p.your_points} / ${p.guide_stage_points} điểm` }),
-      h("span", { class: "faint small", text: "(tính tới cuối giai đoạn, chưa gồm ascendancy)" })),
+      h("span", { text: `${p.your_points} / ${p.guide_stage_points} điểm thường` }),
+      Object.entries(p.weapon_set_points || {}).map(([set, n]) => h("span", { class: "chip" },
+        `Bộ vũ khí ${ROMAN[set] || set} `, h("b", { text: `${n.yours} / ${n.guide}` }))),
+      h("span", { class: "faint small", text: "(tính như PoB, tới cuối giai đoạn, chưa gồm ascendancy)" })),
   ];
+  if ((p.weapon_set_mismatch || []).length) {
+    const where = (n) => (n ? `bộ ${ROMAN[n] || n}` : "chung");
+    parts.push(h("div", { class: "muted small", style: "margin:6px 0", text: "Cộng sai bộ vũ khí so với guide" }),
+      h("div", {}, p.weapon_set_mismatch.map((m) => h("span", { class: "chip" }, m.name, h("b", { text: ` ${where(m.yours)} → ${where(m.guide)}` })))));
+  }
   const missingNotables = [...miss.keystones.map((n) => [n, "keystone"]), ...miss.notables.map((n) => [n, null])];
   if (missingNotables.length) {
     parts.push(h("div", { class: "muted small", style: "margin:6px 0", text: "Notable / keystone còn thiếu" }),

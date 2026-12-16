@@ -47,7 +47,7 @@ Implicits: 0
 	</Items>
 	<Skills activeSkillSet="1">
 		<SkillSet id="1">
-			<Skill enabled="true" slot="Weapon 1" mainActiveSkill="1">
+			<Skill enabled="true" slot="Weapon 1" mainActiveSkill="1" set1="true" set2="false">
 				<Gem gemId="Metadata/Items/Gem/SkillGemIceShot" nameSpec="Ice Shot" level="12" quality="0" enabled="true"/>
 				<Gem gemId="Metadata/Items/Gems/SupportGemMartialTempo" nameSpec="Rapid Attacks I" level="1" quality="0" enabled="true"/>
 			</Skill>
@@ -80,6 +80,10 @@ def test_parse_xml():
     group, default_attack = snap["skills"]
     assert [g["id"] for g in group["gems"]] == ["SkillGemIceShot", "SupportGemMartialTempo"]
     assert default_attack["source"] == "Default Attack"
+    # PoB (SkillsTab:LoadSkill): a missing setN means usable there; set3 follows set1/set2 when absent.
+    assert group["weapon_sets"] == [1]
+    assert default_attack["weapon_sets"] == [1, 2, 3]
+    assert snap["active_weapon_set"] == 1
     bow, gloves = snap["items"]  # the empty Helmet slot is skipped
     assert (bow["label"], bow["rarity"], bow["name"], bow["base"]) == ("Main hand (set I)", "RARE", "Storm Thirst", "Recurve Bow")
     assert bow["properties"]["Item Level"] == "34"
@@ -135,6 +139,32 @@ def test_character_view(conn, tmp_path):
     assert view["key_stats"]["resistance_penalty"]["before_penalty"] == {"Fire": 7.0}
     assert view["skills"][1]["granted_by"] == "Default Attack"
     assert view["sync"]["status"] == "no_pob_folder"
+    assert view["skills"][0]["weapon_sets"] == [1]
+    assert "weapon_sets" not in view["skills"][1]  # usable in every set
+    assert view["active_weapon_set"] == 1
+
+
+def test_passive_points_count_weapon_sets_like_pob(conn):
+    """Normal points = shared nodes + the most used weapon set (PoB Build.lua EstimatePlayerProgress)."""
+    res = builds.Resolver(conn)
+    tree = {"nodes": [1, 2, 3, 10, 11, 20, 21, 22, 30],
+            "weapon_sets": {"1": [10, 11], "2": [20, 21, 22, 30]}}
+    guide = [{"id": f"#{n}"} for n in (1, 2, 3, 4)] + [{"id": "#10", "weapon_set": 1}, {"id": "#11", "weapon_set": 1},
+                                                       {"id": "#12", "weapon_set": 1}, {"id": "#20", "weapon_set": 2},
+                                                       {"id": "#30", "weapon_set": 1}]
+    p = character._compare_passives(res, guide, tree, has_ascendancy=True)
+    assert p["your_points"] == 3 + 4
+    assert p["guide_stage_points"] == 4 + 4
+    assert p["weapon_set_points"] == {"1": {"yours": 2, "guide": 4}, "2": {"yours": 4, "guide": 1}}
+    assert p["weapon_set_mismatch"] == [{"name": "#30", "yours": 2, "guide": 1}]
+
+
+def test_passive_points_without_weapon_sets(conn):
+    res = builds.Resolver(conn)
+    p = character._compare_passives(res, [{"id": "#1"}], {"nodes": [1, 2]}, has_ascendancy=True)
+    assert (p["your_points"], p["guide_stage_points"]) == (2, 1)
+    assert p["weapon_set_points"] == {}
+    assert p["weapon_set_mismatch"] == []
 
 
 @needs_sample
@@ -149,6 +179,8 @@ def test_compare_to_guide(conn, tmp_path, sample_zip):
     assert ice["status"] == "supports_differ"
     assert ice["supports_other_tier"] == [{"guide": "Rapid Attacks II", "have": "Rapid Attacks I"}]
     assert "supports_not_in_guide" not in ice
+    assert ice["weapon_sets"] == [1]  # PoB marked the group unusable in set II
+    assert cmp["active_weapon_set"] == 1
     assert any(s["status"] == "missing" for s in cmp["skills"]["guide_skills"])
     assert cmp["skills"]["your_skills_not_in_guide"] == []  # the default attack is not counted
 

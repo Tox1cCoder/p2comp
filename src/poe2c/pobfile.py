@@ -66,6 +66,31 @@ def _node_list(v: str | None) -> list[int]:
     return [int(x) for x in (v or "").split(",") if x.strip().isdigit()]
 
 
+def _skill_weapon_sets(attrib: dict[str, str]) -> list[int]:
+    """Weapon sets a skill group may be used in, read as SkillsTab:LoadSkill does.
+
+    A missing setN counts as usable; a missing set3 is unusable when set1 or set2 is turned off.
+    Path of Building derives these flags itself (the game's character data does not carry them).
+    """
+    usable = {n: attrib.get(f"set{n}") != "false" for n in (1, 2, 3)}
+    if "set3" not in attrib and not (usable[1] and usable[2]):
+        usable[3] = False
+    return [n for n in (1, 2, 3) if usable[n]]
+
+
+def _active_weapon_set(items_el: ET.Element | None, item_set: ET.Element | None) -> int:
+    """ItemsTab loadWeaponSet: `weaponSet`, else the older `useSecondWeaponSet` flag, else set I."""
+    for el in (item_set, items_el):
+        if el is None:
+            continue
+        n = _int(el.get("weaponSet"))
+        if n:
+            return n
+        if el.get("useSecondWeaponSet") == "true":
+            return 2
+    return 1
+
+
 def _strip_tags(line: str) -> tuple[str, list[str]]:
     tags = []
     while (m := _TAG.match(line)):
@@ -197,7 +222,8 @@ def parse_xml(text: str) -> dict[str, Any]:
             if gems:
                 groups.append({"label": sk.get("label") or None, "slot": sk.get("slot") or None,
                                "source": sk.get("source") or None,
-                               "enabled": _bool(sk.get("enabled")), "gems": gems})
+                               "enabled": _bool(sk.get("enabled")),
+                               "weapon_sets": _skill_weapon_sets(sk.attrib), "gems": gems})
     snap["skills"] = groups
 
     items_el = root.find("Items")
@@ -217,6 +243,9 @@ def parse_xml(text: str) -> dict[str, Any]:
             equipped.append({"slot": name, "label": SLOT_LABELS.get(name, name),
                              **parse_item_text(items_by_id[item_id])})
     snap["items"] = equipped
+    # The weapon set selected in Path of Building. Saved stats use it and only its weapon set passives,
+    # unless the main skill cannot be used in it (CalcSetup picks the skill's first usable set then).
+    snap["active_weapon_set"] = _active_weapon_set(items_el, item_set)
 
     config_set = _active_child(root.find("Config"), "ConfigSet", "activeConfigSet")
     config_parent = config_set if config_set is not None else root.find("Config")

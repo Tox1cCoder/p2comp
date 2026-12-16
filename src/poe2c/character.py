@@ -241,6 +241,18 @@ def _snapshot_passives(res: Resolver, tree: dict[str, Any]) -> list[dict[str, An
     return out
 
 
+def _weapon_set_count(snap: dict[str, Any]) -> int:
+    """ItemsTab:GetWeaponSetCount: a third set exists only when the build uses it."""
+    tree_sets = (snap.get("tree") or {}).get("weapon_sets") or {}
+    return 3 if snap.get("active_weapon_set") == 3 or tree_sets.get("3") else 2
+
+
+def _restricted_sets(group: dict[str, Any], set_count: int) -> dict[str, Any]:
+    """{"weapon_sets": [...]} when the group cannot be used in every weapon set, else {}."""
+    sets = [n for n in group.get("weapon_sets") or range(1, 4) if n <= set_count]
+    return {"weapon_sets": sets} if len(sets) < set_count else {}
+
+
 def key_stats(snap: dict[str, Any]) -> dict[str, Any]:
     stats = snap.get("stats") or {}
     out: dict[str, Any] = {k: stats[k] for k in KEY_STATS if k in stats}
@@ -272,14 +284,17 @@ def character_view(conn: sqlite3.Connection, character: str | None = None, sync:
     row = _latest(conn, character)
     snap = load_snapshot(row)
     res = Resolver(conn)
+    set_count = _weapon_set_count(snap)
     return {
         "character": row["character"],
         "level": snap.get("level"),
         "class": snap.get("class"),
         "ascendancy": snap.get("ascendancy"),
         "league": (snap.get("import") or {}).get("lastLeague"),
+        "active_weapon_set": snap.get("active_weapon_set", 1),
         "skills": [{"label": g.get("label") or g.get("slot"), "enabled": g["enabled"],
                     **({"granted_by": g["source"]} if g.get("source") else {}),
+                    **_restricted_sets(g, set_count),
                     "gems": [_gem_view(res, x) for x in g["gems"]]} for g in snap.get("skills", [])],
         "passives": _passive_summary(res, _snapshot_passives(res, snap.get("tree") or {})),
         "items": snap.get("items", []),
@@ -303,7 +318,7 @@ def history(conn: sqlite3.Connection, character: str | None = None, limit: int =
 
 
 def _compare_skills(res: Resolver, guide_skills: list[dict[str, Any]], snap_groups: list[dict[str, Any]],
-                    level: int) -> dict[str, Any]:
+                    level: int, set_count: int = 2) -> dict[str, Any]:
     def is_support(key: str | None) -> bool:
         return res.gem_type(key) == "Support" if key else False
 
@@ -331,6 +346,7 @@ def _compare_skills(res: Resolver, guide_skills: list[dict[str, Any]], snap_grou
         gem = next(x for x in g["group"]["gems"] if x.get("id") == s["id"])
         entry["status"] = "disabled" if not (g["group"]["enabled"] and gem.get("enabled", True)) else "ok"
         entry["gem_level"] = gem.get("level")
+        entry.update(_restricted_sets(g["group"], set_count))
         have = set(g["supports"])
         missing, tier = [], []
         for sup in s["supports"]:
@@ -359,6 +375,23 @@ def _compare_skills(res: Resolver, guide_skills: list[dict[str, Any]], snap_grou
     return {"guide_skills": results, "your_skills_not_in_guide": not_in_guide, "guide_skills_later": upcoming}
 
 
+def _passive_name(res: Resolver, string_id: str) -> str:
+    row = res.passive(string_id)
+    return (row["name"] if row else None) or string_id
+
+
+def _points(res: Resolver, passives: list[dict[str, Any]]) -> dict[str, Any]:
+    """Points spent, counted as Path of Building shows them (Build.lua EstimatePlayerProgress).
+
+    Each weapon set has its own counter. PoB treats one point as paying for a node in every set, so
+    only the most used set adds to the normal passive points.
+    """
+    by_set = _passive_summary(res, passives)["by_weapon_set"]
+    shared = by_set.pop("shared", 0)
+    sets = {k.removeprefix("weapon_set_"): v for k, v in by_set.items()}
+    return {"normal": shared + max(sets.values(), default=0), "weapon_sets": sets}
+
+
 def _compare_passives(res: Resolver, guide: list[dict[str, Any]], snap_tree: dict[str, Any],
                       has_ascendancy: bool) -> dict[str, Any]:
     have = _snapshot_passives(res, snap_tree)
@@ -371,9 +404,17 @@ def _compare_passives(res: Resolver, guide: list[dict[str, Any]], snap_tree: dic
         row = res.passives.get(p["id"])
         return bool(row and row["ascendancy"])
 
+    yours = _points(res, [p for p in have if not is_asc(p)])
+    planned = _points(res, [p for p in guide if not is_asc(p)])
+    guide_set = {p["id"]: p.get("weapon_set") for p in guide}
     out = {
-        "your_points": _passive_summary(res, [p for p in have if not is_asc(p)])["total_points"],
-        "guide_stage_points": _passive_summary(res, [p for p in guide if not is_asc(p)])["total_points"],
+        "your_points": yours["normal"],
+        "guide_stage_points": planned["normal"],
+        "weapon_set_points": {s: {"yours": yours["weapon_sets"].get(s, 0), "guide": planned["weapon_sets"].get(s, 0)}
+                              for s in sorted(yours["weapon_sets"].keys() | planned["weapon_sets"].keys())},
+        "weapon_set_mismatch": [{"name": _passive_name(res, p["id"]), "yours": p.get("weapon_set"),
+                                 "guide": guide_set[p["id"]]}
+                                for p in have if p["id"] in guide_set and p.get("weapon_set") != guide_set[p["id"]]],
         "missing_from_guide": _passive_summary(res, missing if has_ascendancy else [p for p in missing if not is_asc(p)]),
         "allocated_not_in_guide": _passive_summary(res, extra),
     }
@@ -423,7 +464,8 @@ def compare(conn: sqlite3.Connection, build: str | int | None = None, level: int
         "stage": {"name": stage["name"], "levels": f"{stage['level_min']}-{stage['level_max']}"},
         "note": "the guide stage lists everything planned up to its last level, so some passives and "
                 "gear may be missing simply because the character is early in the stage",
-        "skills": _compare_skills(res, guide["skills"], snap.get("skills", []), lvl),
+        "active_weapon_set": snap.get("active_weapon_set", 1),
+        "skills": _compare_skills(res, guide["skills"], snap.get("skills", []), lvl, _weapon_set_count(snap)),
         "passives": _compare_passives(res, guide["passives"], snap.get("tree") or {}, bool(snap.get("ascendancy"))),
         "gear": _compare_gear(guide["gear"], snap.get("items", []), lvl),
         "key_stats": key_stats(snap),
