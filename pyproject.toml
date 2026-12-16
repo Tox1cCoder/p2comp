@@ -26,3 +26,7 @@ packages = ["src/poe2c"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+# test_evaluator copies the local PoB install (about 80 MB) to a temp folder: keep temp folders
+# only from a run with failures, and only the last one.
+tmp_path_retention_policy = "failed"
+tmp_path_retention_count = 1
