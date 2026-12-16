@@ -497,8 +497,11 @@ def _change(conn: sqlite3.Connection, row: sqlite3.Row, kind: str, expected_vers
     before = {k: row[k] for k in (*_ROW_FIELDS, "version")}
     sets = ", ".join(f"{k}=?" for k in fields)
     now = _now()
-    conn.execute(f"UPDATE stash_items SET {sets}, updated_at=?, version=version+1 WHERE id=?",
-                 (*fields.values(), now, row["id"]))
+    # The row was read before this transaction took the write lock: apply only if nobody (the other
+    # process, another bridge thread) changed it since, or the event would hold a stale `before`.
+    if conn.execute(f"UPDATE stash_items SET {sets}, updated_at=?, version=version+1 WHERE id=? AND version=?",
+                    (*fields.values(), now, row["id"], row["version"])).rowcount != 1:
+        raise Conflict(f"item {row['id']} changed since it was read; reload and try again")
     conn.execute("INSERT INTO stash_events(scope_id, session_id, item_id, kind, before_data, after_version, created_at) "
                  "VALUES(?,?,?,?,?,?,?)", (row["scope_id"], None, row["id"], kind, db.pack(before), row["version"] + 1, now))
     _bump(conn, row["scope_id"])
@@ -584,16 +587,22 @@ def undo(conn: sqlite3.Connection, scope_id: int, event_id: int | None = None) -
         raise Conflict(f"{row['name'] or row['base'] or 'the item'} was changed again after this; undo that first")
     now = _now()
     with conn:
+        # Checked again under the write lock: another undo or change may have come in since the read.
+        if conn.execute("UPDATE stash_events SET undone_at=? WHERE id=? AND undone_at IS NULL",
+                        (now, ev["id"])).rowcount != 1:
+            raise Conflict("this change was already undone")
         if ev["kind"] == "add":
-            conn.execute("DELETE FROM stash_items WHERE id=?", (row["id"],))
+            changed = conn.execute("DELETE FROM stash_items WHERE id=? AND version=?", (row["id"], ev["after_version"]))
         else:
             before = db.unpack(ev["before_data"])
             fields = {k: before.get(k) for k in _ROW_FIELDS}
             # Back to the version it had before the change: the row is exactly as it was then, so the
             # previous event can be undone next, and anyone holding the newer version gets a conflict.
-            conn.execute(f"UPDATE stash_items SET {', '.join(f'{k}=?' for k in fields)}, updated_at=?, version=? "
-                         "WHERE id=?", (*fields.values(), now, before["version"], row["id"]))
-        conn.execute("UPDATE stash_events SET undone_at=? WHERE id=?", (now, ev["id"]))
+            changed = conn.execute(
+                f"UPDATE stash_items SET {', '.join(f'{k}=?' for k in fields)}, updated_at=?, version=? "
+                "WHERE id=? AND version=?", (*fields.values(), now, before["version"], row["id"], ev["after_version"]))
+        if changed.rowcount != 1:
+            raise Conflict(f"{row['name'] or row['base'] or 'the item'} was changed again after this; undo that first")
         _bump(conn, scope_id)
     return {"undone": ev["kind"], "event_id": ev["id"], "item_id": ev["item_id"],
             "name": row["name"] or row["base"]}

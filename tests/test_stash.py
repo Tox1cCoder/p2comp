@@ -158,6 +158,21 @@ def test_undo_does_not_overwrite_a_newer_change(scoped):
     assert stash.get_item(conn, item)["tab"] == "B"
 
 
+def test_change_based_on_a_stale_read_is_refused(scoped):
+    # Two bridge threads (or the window and the MCP server) read the item, then both write.
+    conn, scope = scoped
+    item = stash.add_text(conn, text("ring_normal_copy.txt"), scope_id=scope["id"])["item_id"]
+    stale = stash.get_row(conn, item)
+    stash.set_tab(conn, item, "A", expected_version=stale["version"])
+    events = len(stash.recent_events(conn, scope["id"]))
+    with pytest.raises(stash.Conflict), conn:
+        stash._change(conn, stale, "update", stale["version"], tab="B")
+    assert stash.get_item(conn, item)["tab"] == "A"
+    assert len(stash.recent_events(conn, scope["id"])) == events
+    stash.undo(conn, scope["id"])  # the accepted change can still be undone
+    assert stash.get_item(conn, item)["tab"] is None
+
+
 def test_leagues_are_separate(scoped):
     conn, scope = scoped
     stash.add_text(conn, text("quiver_rare.txt"), scope_id=scope["id"])

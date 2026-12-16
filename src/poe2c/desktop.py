@@ -34,8 +34,8 @@ def _call(fn: Callable[..., Any], *args: Any, **kwargs: Any) -> Any:
     try:
         with closing(db.connect()) as conn:
             return fn(conn, *args, **kwargs)
-    except (LookupError, ValueError, OSError, RuntimeError, pobfile.PobError, itemtext.ItemTextError,
-            stash.StashError, evaluator.EngineError) as e:
+    except (LookupError, ValueError, OSError, RuntimeError, sqlite3.Error, pobfile.PobError, itemtext.ItemTextError,
+            stash.StashError, evaluator.EngineError) as e:  # sqlite3.Error: e.g. locked by the MCP process
         return {"error": str(e), "kind": type(e).__name__}
 
 

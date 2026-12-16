@@ -125,6 +125,32 @@ def test_refresh_picks_up_new_saves_of_the_character_only(conn, tmp_path):
     assert [h["level"] for h in character.history(conn)] == [36, 35]
 
 
+class FirstLookupMisses:
+    """A connection whose first snapshot lookup comes back empty: another process imported the same
+    save between that lookup and the insert."""
+
+    def __init__(self, conn):
+        self.conn, self.missed = conn, False
+
+    def execute(self, sql, *args):
+        if sql.startswith("SELECT id FROM character_snapshots") and not self.missed:
+            self.missed = True
+            return self.conn.execute("SELECT 1 WHERE 0")
+        return self.conn.execute(sql, *args)
+
+    def __enter__(self):
+        return self.conn.__enter__()
+
+    def __exit__(self, *exc):
+        return self.conn.__exit__(*exc)
+
+
+def test_same_save_imported_concurrently_is_unchanged_not_an_error(conn):
+    first = character.import_source(conn, to_code(pob_xml()))
+    again = character.import_source(FirstLookupMisses(conn), to_code(pob_xml()))
+    assert again == {"status": "unchanged", "snapshot_id": first["snapshot_id"]}
+
+
 def test_character_view(conn, tmp_path):
     character.configure(conn, "xarcstark", tmp_path / "missing")
     assert character.import_source(conn, to_code(pob_xml()))["status"] == "imported"

@@ -92,12 +92,15 @@ def _store(conn: sqlite3.Connection, snap: dict[str, Any], xml: str, character: 
     existing = conn.execute("SELECT id FROM character_snapshots WHERE content_hash=?", (digest,)).fetchone()
     if existing:
         return {"status": "unchanged", "snapshot_id": existing["id"]}
-    with conn:
-        sid = conn.execute(
+    with conn:  # the window's focus sync and an MCP tool can import the same new save at once
+        cur = conn.execute(
             "INSERT INTO character_snapshots(character, level, saved_at, imported_at, source, content_hash, data) "
-            "VALUES(?,?,?,?,?,?,?)",
-            (character, snap.get("level"), saved_at, _now(), source, digest, zlib.compress(raw, 9))).lastrowid
-    return {"status": "imported", "snapshot_id": sid, "character": character, "level": snap.get("level")}
+            "VALUES(?,?,?,?,?,?,?) ON CONFLICT(content_hash) DO NOTHING",
+            (character, snap.get("level"), saved_at, _now(), source, digest, zlib.compress(raw, 9)))
+    if cur.rowcount == 0:
+        existing = conn.execute("SELECT id FROM character_snapshots WHERE content_hash=?", (digest,)).fetchone()
+        return {"status": "unchanged", "snapshot_id": existing["id"]}
+    return {"status": "imported", "snapshot_id": cur.lastrowid, "character": character, "level": snap.get("level")}
 
 
 def snapshot_text(row: sqlite3.Row) -> str:
