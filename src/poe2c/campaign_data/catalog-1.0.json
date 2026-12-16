@@ -1,0 +1,8691 @@
+{
+ "catalog_version": "2026.12.16-1",
+ "patch": "1.0",
+ "patch_label": "1.0 Full Release (1.0.0 / 1.0.0b), Conquerors of Wraeclast league, released 2026-12-11",
+ "notes": [
+  "1.0.0 added Acts 5 and 6 and removed the Early Access Interludes; Interlude quests were disabled (Recruit the Ezomytes, Recruit the Maraketh, Recruit the Vaal, Clearing the Way, Howling Winds, Siege of Oriath). Early Access catalogs (0.1-0.5) are not included.",
+  "Area ids, levels, waypoint and town flags come from PoE2DB area pages linked from the Act pages.",
+  "Campaign totals agreed by community 1.0 checklists: 24 Weapon Set Passive Skill Points (2 sources x 2 points per act), +100 Spirit (30/30/40).",
+  "Conquerors of Wraeclast battles are league content (22 battles in Acts 1-5). Recruit points of interest (over 70 per GGG) are not enumerated.",
+  "Endgame content (Expedition Remnant boons, ascendancy points 5-8, Sovereign of Silas) is not tracked."
+ ],
+ "sources": [
+  {
+   "id": "ggg-1.0.0-notes",
+   "title": "Content Update 1.0.0 patch notes (GGG text, mirrored by PoE2DB)",
+   "url": "https://poe2db.tw/us/Version_1.0.0",
+   "kind": "poe2db",
+   "verified": "2026-12-16"
+  },
+  {
+   "id": "ggg-1.0.0b-notes",
+   "title": "1.0.0b patch notes and hotfixes (GGG text, mirrored by PoE2DB)",
+   "url": "https://poe2db.tw/us/Version_1.0.0B",
+   "kind": "poe2db",
+   "verified": "2026-12-16"
+  },
+  {
+   "id": "massivelyop-release-date",
+   "title": "Path of Exile 2 ends early access December 11 (news)",
+   "url": "https://massivelyop.com/2026/11/09/path-of-exile-releases-covens-of-umbra-november-13-path-of-exile-2-ends-early-access-december-11/",
+   "kind": "community",
+   "verified": "2026-12-16"
+  },
+  {
+   "id": "poe2db-quest",
+   "title": "PoE2DB Quest: quest list, quest rewards, quest choice passives",
+   "url": "https://poe2db.tw/us/Quest",
+   "kind": "poe2db",
+   "verified": "2026-12-16"
+  },
+  {
+   "id": "outputlag-permanent-buffs",
+   "title": "Outputlag: PoE2 permanent campaign buffs, 1.0 checklist",
+   "url": "https://outputlag.com/guides/path-of-exile-2-permanent-campaign-buffs-rewards-checklist/",
+   "kind": "community",
+   "verified": "2026-12-16"
+  },
+  {
+   "id": "outputlag-league-quests",
+   "title": "Outputlag: every Conquerors of Wraeclast battle and Varric quest",
+   "url": "https://outputlag.com/guides/path-of-exile-2-league-quests-conquerors-battles-knights-sword/",
+   "kind": "community",
+   "verified": "2026-12-16"
+  },
+  {
+   "id": "opiest-bonuses",
+   "title": "OPiest: PoE2 1.0 Acts 1-6 permanent bonuses checklist",
+   "url": "https://opiest.com/tools/poe-2-campaign-bonuses-checklist/",
+   "kind": "community",
+   "verified": "2026-12-16"
+  },
+  {
+   "id": "pathofexile-gg-army",
+   "title": "pathofexile.gg: Conquerors of Wraeclast army and troop guide (1.0)",
+   "url": "https://pathofexile.gg/conquerors-of-wraeclast-army-troops-guide/",
+   "kind": "community",
+   "verified": "2026-12-16"
+  },
+  {
+   "id": "poe2db-conquerors",
+   "title": "PoE2DB: Conquerors of Wraeclast league (troops, buildings)",
+   "url": "https://poe2db.tw/Conquerors_of_Wraeclast_league",
+   "kind": "poe2db",
+   "verified": "2026-12-16"
+  },
+  {
+   "id": "maxroll-trials",
+   "title": "Maxroll: Trials of Ascendancy (how to get all 8 points)",
+   "url": "https://maxroll.gg/poe2/getting-started/trials-of-ascendancy",
+   "kind": "community",
+   "verified": "2026-12-16"
+  },
+  {
+   "id": "poe2db-act-1",
+   "title": "PoE2DB Act 1: world map areas, points of interest, linked area pages (internal area ids)",
+   "url": "https://poe2db.tw/us/Act_1",
+   "kind": "poe2db",
+   "verified": "2026-12-16"
+  },
+  {
+   "id": "poe2db-act-2",
+   "title": "PoE2DB Act 2: world map areas, points of interest, linked area pages (internal area ids)",
+   "url": "https://poe2db.tw/us/Act_2",
+   "kind": "poe2db",
+   "verified": "2026-12-16"
+  },
+  {
+   "id": "poe2db-act-3",
+   "title": "PoE2DB Act 3: world map areas, points of interest, linked area pages (internal area ids)",
+   "url": "https://poe2db.tw/us/Act_3",
+   "kind": "poe2db",
+   "verified": "2026-12-16"
+  },
+  {
+   "id": "poe2db-act-4",
+   "title": "PoE2DB Act 4: world map areas, points of interest, linked area pages (internal area ids)",
+   "url": "https://poe2db.tw/us/Act_4",
+   "kind": "poe2db",
+   "verified": "2026-12-16"
+  },
+  {
+   "id": "poe2db-act-5",
+   "title": "PoE2DB Act 5: world map areas, points of interest, linked area pages (internal area ids)",
+   "url": "https://poe2db.tw/us/Act_5",
+   "kind": "poe2db",
+   "verified": "2026-12-16"
+  },
+  {
+   "id": "poe2db-act-6",
+   "title": "PoE2DB Act 6: world map areas, points of interest, linked area pages (internal area ids)",
+   "url": "https://poe2db.tw/us/Act_6",
+   "kind": "poe2db",
+   "verified": "2026-12-16"
+  }
+ ],
+ "acts": [
+  {
+   "act": 1,
+   "name": "Act 1",
+   "towns": [
+    "G1_town"
+   ]
+  },
+  {
+   "act": 2,
+   "name": "Act 2",
+   "towns": [
+    "G2_town"
+   ]
+  },
+  {
+   "act": 3,
+   "name": "Act 3",
+   "towns": [
+    "G3_town"
+   ]
+  },
+  {
+   "act": 4,
+   "name": "Act 4",
+   "towns": [
+    "G4_town"
+   ]
+  },
+  {
+   "act": 5,
+   "name": "Act 5",
+   "towns": [
+    "G5_town"
+   ]
+  },
+  {
+   "act": 6,
+   "name": "Act 6",
+   "towns": [
+    "G6_town"
+   ]
+  }
+ ],
+ "areas": [
+  {
+   "id": "G1_1",
+   "name": "The Riverbank",
+   "act": 1,
+   "town": false,
+   "waypoint": false,
+   "level": 1,
+   "aliases": []
+  },
+  {
+   "id": "G1_town",
+   "name": "Clearfell Encampment",
+   "act": 1,
+   "town": true,
+   "waypoint": true,
+   "level": 15,
+   "aliases": []
+  },
+  {
+   "id": "G1_2",
+   "name": "Clearfell",
+   "act": 1,
+   "town": false,
+   "waypoint": true,
+   "level": 2,
+   "aliases": []
+  },
+  {
+   "id": "G1_3",
+   "name": "Mud Burrow",
+   "act": 1,
+   "town": false,
+   "waypoint": false,
+   "level": 3,
+   "aliases": []
+  },
+  {
+   "id": "G1_4",
+   "name": "The Grelwood",
+   "act": 1,
+   "town": false,
+   "waypoint": true,
+   "level": 4,
+   "aliases": []
+  },
+  {
+   "id": "ExpeditionSubArea_Kalguur_Act1",
+   "name": "Lost Catacombs",
+   "act": 1,
+   "town": false,
+   "waypoint": false,
+   "level": 12,
+   "aliases": []
+  },
+  {
+   "id": "G1_5",
+   "name": "The Red Vale",
+   "act": 1,
+   "town": false,
+   "waypoint": true,
+   "level": 5,
+   "aliases": []
+  },
+  {
+   "id": "G1_6",
+   "name": "The Grim Tangle",
+   "act": 1,
+   "town": false,
+   "waypoint": true,
+   "level": 6,
+   "aliases": []
+  },
+  {
+   "id": "G1_7",
+   "name": "Cemetery of the Eternals",
+   "act": 1,
+   "town": false,
+   "waypoint": true,
+   "level": 7,
+   "aliases": []
+  },
+  {
+   "id": "G1_8",
+   "name": "Mausoleum of the Praetor",
+   "act": 1,
+   "town": false,
+   "waypoint": true,
+   "level": 8,
+   "aliases": []
+  },
+  {
+   "id": "G1_9",
+   "name": "Tomb of the Consort",
+   "act": 1,
+   "town": false,
+   "waypoint": true,
+   "level": 8,
+   "aliases": []
+  },
+  {
+   "id": "G1_10",
+   "name": "Root Hollow",
+   "act": 1,
+   "town": false,
+   "waypoint": false,
+   "level": 15,
+   "aliases": []
+  },
+  {
+   "id": "G1_11",
+   "name": "Hunting Grounds",
+   "act": 1,
+   "town": false,
+   "waypoint": true,
+   "level": 10,
+   "aliases": []
+  },
+  {
+   "id": "G1_12",
+   "name": "Freythorn",
+   "act": 1,
+   "town": false,
+   "waypoint": true,
+   "level": 11,
+   "aliases": []
+  },
+  {
+   "id": "G1_13_1",
+   "name": "Ogham Farmlands",
+   "act": 1,
+   "town": false,
+   "waypoint": true,
+   "level": 12,
+   "aliases": []
+  },
+  {
+   "id": "G1_13_2",
+   "name": "Ogham Village",
+   "act": 1,
+   "town": false,
+   "waypoint": true,
+   "level": 13,
+   "aliases": []
+  },
+  {
+   "id": "G1_14",
+   "name": "The Manor Ramparts",
+   "act": 1,
+   "town": false,
+   "waypoint": true,
+   "level": 14,
+   "aliases": []
+  },
+  {
+   "id": "G1_15",
+   "name": "Ogham Manor",
+   "act": 1,
+   "town": false,
+   "waypoint": true,
+   "level": 15,
+   "aliases": []
+  },
+  {
+   "id": "Conquerors_ForestCamp",
+   "name": "Forest Outpost",
+   "act": 1,
+   "town": false,
+   "waypoint": false,
+   "level": 5,
+   "aliases": []
+  },
+  {
+   "id": "Conquerors_Village_Offense",
+   "name": "Corrupted Hamlet",
+   "act": 1,
+   "town": false,
+   "waypoint": false,
+   "level": 7,
+   "aliases": []
+  },
+  {
+   "id": "Conquerors_Village_Defence",
+   "name": "Threatened Village",
+   "act": 1,
+   "town": false,
+   "waypoint": false,
+   "level": 13,
+   "aliases": []
+  },
+  {
+   "id": "Conquerors_NobleCemetery",
+   "name": "Crimson Cemetery",
+   "act": 1,
+   "town": false,
+   "waypoint": false,
+   "level": 8,
+   "aliases": []
+  },
+  {
+   "id": "Conquerors_Prison",
+   "name": "Ogham Prison",
+   "act": 1,
+   "town": false,
+   "waypoint": false,
+   "level": 15,
+   "aliases": []
+  },
+  {
+   "id": "G2_1",
+   "name": "Vastiri Outskirts",
+   "act": 2,
+   "town": false,
+   "waypoint": true,
+   "level": 16,
+   "aliases": []
+  },
+  {
+   "id": "G2_town",
+   "name": "The Ardura Caravan",
+   "act": 2,
+   "town": true,
+   "waypoint": true,
+   "level": 32,
+   "aliases": []
+  },
+  {
+   "id": "G2_2",
+   "name": "Traitor's Passage",
+   "act": 2,
+   "town": false,
+   "waypoint": true,
+   "level": 19,
+   "aliases": []
+  },
+  {
+   "id": "G2_3",
+   "name": "The Halani Gates",
+   "act": 2,
+   "town": false,
+   "waypoint": true,
+   "level": 20,
+   "aliases": []
+  },
+  {
+   "id": "G2_4_1",
+   "name": "Keth",
+   "act": 2,
+   "town": false,
+   "waypoint": true,
+   "level": 21,
+   "aliases": []
+  },
+  {
+   "id": "G2_4_2",
+   "name": "The Lost City",
+   "act": 2,
+   "town": false,
+   "waypoint": true,
+   "level": 22,
+   "aliases": []
+  },
+  {
+   "id": "G2_4_3",
+   "name": "Buried Shrines",
+   "act": 2,
+   "town": false,
+   "waypoint": true,
+   "level": 23,
+   "aliases": []
+  },
+  {
+   "id": "G2_5_1",
+   "name": "Mastodon Badlands",
+   "act": 2,
+   "town": false,
+   "waypoint": true,
+   "level": 21,
+   "aliases": []
+  },
+  {
+   "id": "G2_5_2",
+   "name": "The Bone Pits",
+   "act": 2,
+   "town": false,
+   "waypoint": true,
+   "level": 22,
+   "aliases": []
+  },
+  {
+   "id": "Abyss_Intro",
+   "name": "Lightless Passage",
+   "act": 2,
+   "town": false,
+   "waypoint": true,
+   "level": 22,
+   "aliases": []
+  },
+  {
+   "id": "Abyss_Hub",
+   "name": "The Well of Souls",
+   "act": 2,
+   "town": false,
+   "waypoint": true,
+   "level": 22,
+   "aliases": []
+  },
+  {
+   "id": "G2_6",
+   "name": "Valley of the Titans",
+   "act": 2,
+   "town": false,
+   "waypoint": true,
+   "level": 21,
+   "aliases": []
+  },
+  {
+   "id": "G2_7",
+   "name": "The Titan Grotto",
+   "act": 2,
+   "town": false,
+   "waypoint": true,
+   "level": 22,
+   "aliases": []
+  },
+  {
+   "id": "G2_8",
+   "name": "Deshar",
+   "act": 2,
+   "town": false,
+   "waypoint": true,
+   "level": 28,
+   "aliases": []
+  },
+  {
+   "id": "G2_9_1",
+   "name": "Path of Mourning",
+   "act": 2,
+   "town": false,
+   "waypoint": true,
+   "level": 29,
+   "aliases": []
+  },
+  {
+   "id": "G2_9_2",
+   "name": "The Spires of Deshar",
+   "act": 2,
+   "town": false,
+   "waypoint": true,
+   "level": 30,
+   "aliases": []
+  },
+  {
+   "id": "G2_10_1",
+   "name": "Mawdun Quarry",
+   "act": 2,
+   "town": false,
+   "waypoint": true,
+   "level": 17,
+   "aliases": []
+  },
+  {
+   "id": "G2_10_2",
+   "name": "Mawdun Mine",
+   "act": 2,
+   "town": false,
+   "waypoint": true,
+   "level": 18,
+   "aliases": []
+  },
+  {
+   "id": "G2_12",
+   "name": "Dreadnought",
+   "act": 2,
+   "town": false,
+   "waypoint": true,
+   "level": 31,
+   "aliases": []
+  },
+  {
+   "id": "G2_13",
+   "name": "Trial of the Sekhemas",
+   "act": 2,
+   "town": false,
+   "waypoint": true,
+   "level": 22,
+   "aliases": []
+  },
+  {
+   "id": "ExpeditionSubArea_Kalguur_Act2",
+   "name": "Skull of the Titan",
+   "act": 2,
+   "town": false,
+   "waypoint": true,
+   "level": 28,
+   "aliases": []
+  },
+  {
+   "id": "Conquerors_Caravan",
+   "name": "Bandit Caravan",
+   "act": 2,
+   "town": false,
+   "waypoint": false,
+   "level": 20,
+   "aliases": []
+  },
+  {
+   "id": "Conquerors_WaterTemple",
+   "name": "Sacred Temple",
+   "act": 2,
+   "town": false,
+   "waypoint": false,
+   "level": 28,
+   "aliases": []
+  },
+  {
+   "id": "Conquerors_FaridunQimah",
+   "name": "Arid Reservoir",
+   "act": 2,
+   "town": false,
+   "waypoint": false,
+   "level": 32,
+   "aliases": []
+  },
+  {
+   "id": "Conquerors_SerpentClan",
+   "name": "Serpent Clan Stronghold",
+   "act": 2,
+   "town": false,
+   "waypoint": false,
+   "level": 24,
+   "aliases": []
+  },
+  {
+   "id": "Conquerors_FaridunGates",
+   "name": "Fortified Gate",
+   "act": 2,
+   "town": false,
+   "waypoint": false,
+   "level": 23,
+   "aliases": []
+  },
+  {
+   "id": "G3_1",
+   "name": "Sandswept Marsh",
+   "act": 3,
+   "town": false,
+   "waypoint": true,
+   "level": 33,
+   "aliases": []
+  },
+  {
+   "id": "G3_town",
+   "name": "Ziggurat Encampment",
+   "act": 3,
+   "town": true,
+   "waypoint": true,
+   "level": 44,
+   "aliases": []
+  },
+  {
+   "id": "G3_2_1",
+   "name": "Infested Barrens",
+   "act": 3,
+   "town": false,
+   "waypoint": true,
+   "level": 35,
+   "aliases": []
+  },
+  {
+   "id": "ExpeditionSubArea_Kalguur_Act3",
+   "name": "Mystic Refuge",
+   "act": 3,
+   "town": false,
+   "waypoint": true,
+   "level": 35,
+   "aliases": []
+  },
+  {
+   "id": "G3_2_2",
+   "name": "The Matlan Waterways",
+   "act": 3,
+   "town": false,
+   "waypoint": true,
+   "level": 39,
+   "aliases": []
+  },
+  {
+   "id": "G3_3",
+   "name": "Jungle Ruins",
+   "act": 3,
+   "town": false,
+   "waypoint": true,
+   "level": 34,
+   "aliases": []
+  },
+  {
+   "id": "G3_4",
+   "name": "The Venom Crypts",
+   "act": 3,
+   "town": false,
+   "waypoint": true,
+   "level": 35,
+   "aliases": []
+  },
+  {
+   "id": "G3_5",
+   "name": "Chimeral Wetlands",
+   "act": 3,
+   "town": false,
+   "waypoint": true,
+   "level": 36,
+   "aliases": []
+  },
+  {
+   "id": "G3_6_1",
+   "name": "Jiquani's Machinarium",
+   "act": 3,
+   "town": false,
+   "waypoint": true,
+   "level": 37,
+   "aliases": []
+  },
+  {
+   "id": "G3_6_2",
+   "name": "Jiquani's Sanctum",
+   "act": 3,
+   "town": false,
+   "waypoint": true,
+   "level": 38,
+   "aliases": []
+  },
+  {
+   "id": "G3_7",
+   "name": "The Azak Bog",
+   "act": 3,
+   "town": false,
+   "waypoint": true,
+   "level": 40,
+   "aliases": []
+  },
+  {
+   "id": "G3_8",
+   "name": "The Drowned City",
+   "act": 3,
+   "town": false,
+   "waypoint": true,
+   "level": 40,
+   "aliases": []
+  },
+  {
+   "id": "G3_9",
+   "name": "The Molten Vault",
+   "act": 3,
+   "town": false,
+   "waypoint": true,
+   "level": 41,
+   "aliases": []
+  },
+  {
+   "id": "G3_10",
+   "name": "The Trial of Chaos",
+   "act": 3,
+   "town": false,
+   "waypoint": false,
+   "level": 38,
+   "aliases": []
+  },
+  {
+   "id": "G3_11",
+   "name": "Apex of Filth",
+   "act": 3,
+   "town": false,
+   "waypoint": true,
+   "level": 41,
+   "aliases": []
+  },
+  {
+   "id": "G3_12",
+   "name": "Temple of Kopec",
+   "act": 3,
+   "town": false,
+   "waypoint": false,
+   "level": 42,
+   "aliases": []
+  },
+  {
+   "id": "G3_14",
+   "name": "Utzaal",
+   "act": 3,
+   "town": false,
+   "waypoint": true,
+   "level": 43,
+   "aliases": []
+  },
+  {
+   "id": "G3_16",
+   "name": "Aggorat",
+   "act": 3,
+   "town": false,
+   "waypoint": true,
+   "level": 44,
+   "aliases": []
+  },
+  {
+   "id": "G3_17",
+   "name": "The Black Chambers",
+   "act": 3,
+   "town": false,
+   "waypoint": true,
+   "level": 45,
+   "aliases": []
+  },
+  {
+   "id": "Conquerors_Carver",
+   "name": "Azak Village",
+   "act": 3,
+   "town": false,
+   "waypoint": false,
+   "level": 38,
+   "aliases": []
+  },
+  {
+   "id": "Conquerors_Ziggurat",
+   "name": "Imperilled Encampment",
+   "act": 3,
+   "town": false,
+   "waypoint": false,
+   "level": 35,
+   "aliases": []
+  },
+  {
+   "id": "Conquerors_Picts_Ritual",
+   "name": "Menacing Ritual Site",
+   "act": 3,
+   "town": false,
+   "waypoint": false,
+   "level": 40,
+   "aliases": []
+  },
+  {
+   "id": "Conquerors_Picts_Village",
+   "name": "Foreboding Village",
+   "act": 3,
+   "town": false,
+   "waypoint": false,
+   "level": 44,
+   "aliases": []
+  },
+  {
+   "id": "G3_10_Airlock",
+   "name": "The Temple of Chaos",
+   "act": 3,
+   "town": false,
+   "waypoint": true,
+   "level": 38,
+   "aliases": []
+  },
+  {
+   "id": "G4_town",
+   "name": "Kingsmarch",
+   "act": 4,
+   "town": true,
+   "waypoint": true,
+   "level": 53,
+   "aliases": []
+  },
+  {
+   "id": "G4_1_1",
+   "name": "Isle of Kin",
+   "act": 4,
+   "town": false,
+   "waypoint": true,
+   "level": 46,
+   "aliases": []
+  },
+  {
+   "id": "G4_1_2",
+   "name": "Volcanic Warrens",
+   "act": 4,
+   "town": false,
+   "waypoint": true,
+   "level": 47,
+   "aliases": []
+  },
+  {
+   "id": "G4_2_1",
+   "name": "Kedge Bay",
+   "act": 4,
+   "town": false,
+   "waypoint": true,
+   "level": 46,
+   "aliases": []
+  },
+  {
+   "id": "G4_2_2",
+   "name": "Journey's End",
+   "act": 4,
+   "town": false,
+   "waypoint": true,
+   "level": 47,
+   "aliases": []
+  },
+  {
+   "id": "G4_3_1",
+   "name": "Whakapanu Island",
+   "act": 4,
+   "town": false,
+   "waypoint": true,
+   "level": 46,
+   "aliases": []
+  },
+  {
+   "id": "G4_3_2",
+   "name": "Singing Caverns",
+   "act": 4,
+   "town": false,
+   "waypoint": true,
+   "level": 47,
+   "aliases": []
+  },
+  {
+   "id": "G4_4_1",
+   "name": "Eye of Hinekora",
+   "act": 4,
+   "town": false,
+   "waypoint": true,
+   "level": 46,
+   "aliases": []
+  },
+  {
+   "id": "G4_4_2",
+   "name": "Halls of the Dead",
+   "act": 4,
+   "town": false,
+   "waypoint": true,
+   "level": 47,
+   "aliases": []
+  },
+  {
+   "id": "G4_4_3",
+   "name": "Trial of the Ancestors",
+   "act": 4,
+   "town": false,
+   "waypoint": true,
+   "level": 51,
+   "aliases": []
+  },
+  {
+   "id": "G4_5_1",
+   "name": "Abandoned Prison",
+   "act": 4,
+   "town": false,
+   "waypoint": true,
+   "level": 46,
+   "aliases": []
+  },
+  {
+   "id": "G4_5_2",
+   "name": "Solitary Confinement",
+   "act": 4,
+   "town": false,
+   "waypoint": true,
+   "level": 47,
+   "aliases": []
+  },
+  {
+   "id": "G4_7",
+   "name": "Shrike Island",
+   "act": 4,
+   "town": false,
+   "waypoint": true,
+   "level": 46,
+   "aliases": []
+  },
+  {
+   "id": "G4_8a",
+   "name": "Arastas",
+   "act": 4,
+   "town": false,
+   "waypoint": true,
+   "level": 52,
+   "aliases": []
+  },
+  {
+   "id": "G4_10",
+   "name": "The Excavation",
+   "act": 4,
+   "town": false,
+   "waypoint": true,
+   "level": 52,
+   "aliases": []
+  },
+  {
+   "id": "G4_11_1a",
+   "name": "Ngakanu",
+   "act": 4,
+   "town": false,
+   "waypoint": true,
+   "level": 53,
+   "aliases": []
+  },
+  {
+   "id": "G4_11_2",
+   "name": "Heart of the Tribe",
+   "act": 4,
+   "town": false,
+   "waypoint": true,
+   "level": 53,
+   "aliases": []
+  },
+  {
+   "id": "G4_13",
+   "name": "Plunder's Point",
+   "act": 4,
+   "town": false,
+   "waypoint": true,
+   "level": 53,
+   "aliases": []
+  },
+  {
+   "id": "Conquerors_GoblinCamp",
+   "name": "Kinfolk Bestiary",
+   "act": 4,
+   "town": false,
+   "waypoint": false,
+   "level": 47,
+   "aliases": []
+  },
+  {
+   "id": "Conquerors_LostMen_Ritual",
+   "name": "Lost Men Ritual Site",
+   "act": 4,
+   "town": false,
+   "waypoint": false,
+   "level": 47,
+   "aliases": []
+  },
+  {
+   "id": "Conquerors_Karui_Offence",
+   "name": "Raider Village",
+   "act": 4,
+   "town": false,
+   "waypoint": false,
+   "level": 47,
+   "aliases": []
+  },
+  {
+   "id": "Conquerors_Karui_Defence",
+   "name": "Embattled Tribe",
+   "act": 4,
+   "town": false,
+   "waypoint": false,
+   "level": 47,
+   "aliases": []
+  },
+  {
+   "id": "G5_1",
+   "name": "Oriath Harbour",
+   "act": 5,
+   "town": false,
+   "waypoint": true,
+   "level": 54,
+   "aliases": []
+  },
+  {
+   "id": "G5_town",
+   "name": "The Hideaway",
+   "act": 5,
+   "town": true,
+   "waypoint": true,
+   "level": 60,
+   "aliases": []
+  },
+  {
+   "id": "G5_2",
+   "name": "Slums of Theopolis",
+   "act": 5,
+   "town": false,
+   "waypoint": false,
+   "level": 54,
+   "aliases": []
+  },
+  {
+   "id": "G5_3_1",
+   "name": "The Cisterns",
+   "act": 5,
+   "town": false,
+   "waypoint": true,
+   "level": 55,
+   "aliases": []
+  },
+  {
+   "id": "G5_4",
+   "name": "Den of Pleasure",
+   "act": 5,
+   "town": false,
+   "waypoint": true,
+   "level": 59,
+   "aliases": []
+  },
+  {
+   "id": "G5_5",
+   "name": "Plaza of Patrons",
+   "act": 5,
+   "town": false,
+   "waypoint": true,
+   "level": 55,
+   "aliases": []
+  },
+  {
+   "id": "G5_6",
+   "name": "The Grand Arena",
+   "act": 5,
+   "town": false,
+   "waypoint": true,
+   "level": 56,
+   "aliases": []
+  },
+  {
+   "id": "G5_7",
+   "name": "Eternal Pantheon",
+   "act": 5,
+   "town": false,
+   "waypoint": true,
+   "level": 56,
+   "aliases": []
+  },
+  {
+   "id": "G5_8_1",
+   "name": "The Hallowed Tombs",
+   "act": 5,
+   "town": false,
+   "waypoint": true,
+   "level": 56,
+   "aliases": []
+  },
+  {
+   "id": "G5_8_2",
+   "name": "Blighted Crypt",
+   "act": 5,
+   "town": false,
+   "waypoint": true,
+   "level": 58,
+   "aliases": []
+  },
+  {
+   "id": "G5_9",
+   "name": "Gardens of Cecilia",
+   "act": 5,
+   "town": false,
+   "waypoint": true,
+   "level": 57,
+   "aliases": []
+  },
+  {
+   "id": "G5_10",
+   "name": "Fallen Estates",
+   "act": 5,
+   "town": false,
+   "waypoint": true,
+   "level": 57,
+   "aliases": []
+  },
+  {
+   "id": "G5_11",
+   "name": "Estate of the High Templar",
+   "act": 5,
+   "town": false,
+   "waypoint": true,
+   "level": 58,
+   "aliases": []
+  },
+  {
+   "id": "G5_12",
+   "name": "The Undercroft",
+   "act": 5,
+   "town": false,
+   "waypoint": true,
+   "level": 58,
+   "aliases": []
+  },
+  {
+   "id": "G5_13",
+   "name": "Cradle of the Nine",
+   "act": 5,
+   "town": false,
+   "waypoint": true,
+   "level": 59,
+   "aliases": []
+  },
+  {
+   "id": "G5_14",
+   "name": "The Procession Hall",
+   "act": 5,
+   "town": false,
+   "waypoint": true,
+   "level": 59,
+   "aliases": []
+  },
+  {
+   "id": "G5_15",
+   "name": "Noble Terraces",
+   "act": 5,
+   "town": false,
+   "waypoint": true,
+   "level": 60,
+   "aliases": []
+  },
+  {
+   "id": "G5_16",
+   "name": "Square of the Saviour",
+   "act": 5,
+   "town": false,
+   "waypoint": true,
+   "level": 60,
+   "aliases": []
+  },
+  {
+   "id": "Conquerors_EstateSiege",
+   "name": "Garrisoned Estate",
+   "act": 5,
+   "town": false,
+   "waypoint": false,
+   "level": 58,
+   "aliases": []
+  },
+  {
+   "id": "Conquerors_Lighthouse",
+   "name": "Twilight Watchtower",
+   "act": 5,
+   "town": false,
+   "waypoint": false,
+   "level": 57,
+   "aliases": []
+  },
+  {
+   "id": "Conquerors_QuarryCamp",
+   "name": "Enslavement Quarry",
+   "act": 5,
+   "town": false,
+   "waypoint": false,
+   "level": 55,
+   "aliases": []
+  },
+  {
+   "id": "Conquerors_Temples",
+   "name": "Heretical Temple",
+   "act": 5,
+   "town": false,
+   "waypoint": false,
+   "level": 60,
+   "aliases": []
+  },
+  {
+   "id": "G6_town",
+   "name": "All That Remains",
+   "act": 6,
+   "town": true,
+   "waypoint": true,
+   "level": 64,
+   "aliases": []
+  },
+  {
+   "id": "G6_1",
+   "name": "Corrupted Expanse",
+   "act": 6,
+   "town": false,
+   "waypoint": true,
+   "level": 61,
+   "aliases": []
+  },
+  {
+   "id": "G6_2",
+   "name": "Asala's Dream",
+   "act": 6,
+   "town": false,
+   "waypoint": true,
+   "level": 61,
+   "aliases": []
+  },
+  {
+   "id": "G6_3",
+   "name": "Doryani's Dream",
+   "act": 6,
+   "town": false,
+   "waypoint": true,
+   "level": 61,
+   "aliases": []
+  },
+  {
+   "id": "G6_4",
+   "name": "Tavakai's Dream",
+   "act": 6,
+   "town": false,
+   "waypoint": true,
+   "level": 61,
+   "aliases": []
+  },
+  {
+   "id": "G6_5",
+   "name": "Oriana's Dream",
+   "act": 6,
+   "town": false,
+   "waypoint": true,
+   "level": 63,
+   "aliases": []
+  },
+  {
+   "id": "G6_6_1",
+   "name": "Domain of the Beast",
+   "act": 6,
+   "town": false,
+   "waypoint": true,
+   "level": 64,
+   "aliases": []
+  },
+  {
+   "id": "G6_6_2",
+   "name": "Nexus of Nightmare",
+   "act": 6,
+   "town": false,
+   "waypoint": true,
+   "level": 64,
+   "aliases": []
+  },
+  {
+   "id": "G_Endgame_Town",
+   "name": "The Ziggurat Refuge",
+   "act": null,
+   "town": true,
+   "waypoint": true,
+   "level": 65,
+   "aliases": []
+  }
+ ],
+ "unmapped_area_ids": [],
+ "objectives": [
+  {
+   "id": "a1.boss.asinia_the_praetors_consort",
+   "name": "Asinia, the Praetor's Consort",
+   "category": "boss",
+   "act": 1,
+   "mandatory": null,
+   "patch_min": null,
+   "patch_max": null,
+   "area_ids": [
+    "G1_9"
+   ],
+   "aliases": [],
+   "location": "Tomb of the Consort",
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "victory",
+    "completed",
+    "reward_claimed"
+   ],
+   "sources": [
+    "poe2db-act-1"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": null
+  },
+  {
+   "id": "a1.boss.beira_of_the_rotten_pack",
+   "name": "Beira of the Rotten Pack",
+   "category": "boss",
+   "act": 1,
+   "mandatory": null,
+   "patch_min": null,
+   "patch_max": null,
+   "area_ids": [
+    "G1_2"
+   ],
+   "aliases": [],
+   "location": "Clearfell",
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [
+    {
+     "id": "a1.reward.head_of_the_winter_wolf",
+     "type": "resistance",
+     "amount": 10,
+     "detail": "+10% to Cold Resistance",
+     "permanent": true,
+     "choice_group": null
+    }
+   ],
+   "troop_unlocks": [],
+   "evidence": [
+    "victory",
+    "completed",
+    "reward_claimed"
+   ],
+   "sources": [
+    "poe2db-quest",
+    "outputlag-permanent-buffs",
+    "poe2db-act-1"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "high",
+   "notes": "Reward item: Head of the Winter Wolf (right-click to use)."
+  },
+  {
+   "id": "a1.boss.candlemass_the_living_rite",
+   "name": "Candlemass, the Living Rite",
+   "category": "boss",
+   "act": 1,
+   "mandatory": null,
+   "patch_min": null,
+   "patch_max": null,
+   "area_ids": [
+    "G1_15"
+   ],
+   "aliases": [],
+   "location": "Ogham Manor",
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [
+    {
+     "id": "a1.reward.candlemass_essence",
+     "type": "life",
+     "amount": 20,
+     "detail": "+20 to maximum Life",
+     "permanent": true,
+     "choice_group": null
+    }
+   ],
+   "troop_unlocks": [],
+   "evidence": [
+    "victory",
+    "completed",
+    "reward_claimed"
+   ],
+   "sources": [
+    "poe2db-quest",
+    "outputlag-permanent-buffs",
+    "poe2db-act-1"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": "PoE2DB quest choice passive says +20 to maximum Life; PoE2DB also lists an item variant granting 5% increased maximum Life (likely older). Outputlag: 'Bonus maximum Life'."
+  },
+  {
+   "id": "a1.boss.count_geonor",
+   "name": "Count Geonor",
+   "category": "boss",
+   "act": 1,
+   "mandatory": true,
+   "patch_min": null,
+   "patch_max": null,
+   "area_ids": [
+    "G1_15"
+   ],
+   "aliases": [
+    "Geonor, the Putrid Wolf"
+   ],
+   "location": "Ogham Manor",
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "victory",
+    "completed",
+    "reward_claimed"
+   ],
+   "sources": [
+    "poe2db-act-1",
+    "outputlag-permanent-buffs"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "high",
+   "notes": "Act boss (PoE2DB world map act boss icon)."
+  },
+  {
+   "id": "a1.boss.draven_the_eternal_praetor",
+   "name": "Draven, the Eternal Praetor",
+   "category": "boss",
+   "act": 1,
+   "mandatory": null,
+   "patch_min": null,
+   "patch_max": null,
+   "area_ids": [
+    "G1_8"
+   ],
+   "aliases": [],
+   "location": "Mausoleum of the Praetor",
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "victory",
+    "completed",
+    "reward_claimed"
+   ],
+   "sources": [
+    "poe2db-act-1"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": null
+  },
+  {
+   "id": "a1.boss.ervig_the_rotten_druid",
+   "name": "Ervig, the Rotten Druid",
+   "category": "boss",
+   "act": 1,
+   "mandatory": null,
+   "patch_min": null,
+   "patch_max": null,
+   "area_ids": [
+    "G1_6"
+   ],
+   "aliases": [],
+   "location": "The Grim Tangle",
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "victory",
+    "completed",
+    "reward_claimed"
+   ],
+   "sources": [
+    "poe2db-act-1"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": null
+  },
+  {
+   "id": "a1.boss.lachlann_of_endless_lament",
+   "name": "Lachlann of Endless Lament",
+   "category": "boss",
+   "act": 1,
+   "mandatory": null,
+   "patch_min": null,
+   "patch_max": null,
+   "area_ids": [
+    "G1_7"
+   ],
+   "aliases": [],
+   "location": "Cemetery of the Eternals",
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "victory",
+    "completed",
+    "reward_claimed"
+   ],
+   "sources": [
+    "poe2db-act-1"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": null
+  },
+  {
+   "id": "a1.boss.the_bloated_miller",
+   "name": "The Bloated Miller",
+   "category": "boss",
+   "act": 1,
+   "mandatory": null,
+   "patch_min": null,
+   "patch_max": null,
+   "area_ids": [
+    "G1_1"
+   ],
+   "aliases": [],
+   "location": "The Riverbank",
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "victory",
+    "completed",
+    "reward_claimed"
+   ],
+   "sources": [
+    "poe2db-act-1"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": null
+  },
+  {
+   "id": "a1.boss.the_brambleghast",
+   "name": "The Brambleghast",
+   "category": "boss",
+   "act": 1,
+   "mandatory": null,
+   "patch_min": null,
+   "patch_max": null,
+   "area_ids": [
+    "G1_4"
+   ],
+   "aliases": [],
+   "location": "The Grelwood",
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "victory",
+    "completed",
+    "reward_claimed"
+   ],
+   "sources": [
+    "poe2db-act-1"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": null
+  },
+  {
+   "id": "a1.boss.the_crowbell",
+   "name": "The Crowbell",
+   "category": "boss",
+   "act": 1,
+   "mandatory": null,
+   "patch_min": null,
+   "patch_max": null,
+   "area_ids": [
+    "G1_11"
+   ],
+   "aliases": [],
+   "location": "Hunting Grounds",
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [
+    {
+     "id": "a1.reward.the_crowbell_points",
+     "type": "weapon_set_points",
+     "amount": 2,
+     "detail": "2 Weapon Set Passive Skill Points",
+     "permanent": true,
+     "choice_group": null
+    }
+   ],
+   "troop_unlocks": [],
+   "evidence": [
+    "victory",
+    "completed",
+    "reward_claimed"
+   ],
+   "sources": [
+    "poe2db-act-1",
+    "outputlag-permanent-buffs"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "high",
+   "notes": null
+  },
+  {
+   "id": "a1.boss.the_devourer",
+   "name": "The Devourer",
+   "category": "boss",
+   "act": 1,
+   "mandatory": false,
+   "patch_min": null,
+   "patch_max": null,
+   "area_ids": [
+    "G1_3"
+   ],
+   "aliases": [],
+   "location": "Mud Burrow",
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "victory",
+    "completed",
+    "reward_claimed"
+   ],
+   "sources": [
+    "poe2db-act-1"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": "Treacherous Ground quest (Optional in PoE2DB)."
+  },
+  {
+   "id": "a1.boss.the_executioner",
+   "name": "The Executioner",
+   "category": "boss",
+   "act": 1,
+   "mandatory": null,
+   "patch_min": null,
+   "patch_max": null,
+   "area_ids": [
+    "G1_13_2"
+   ],
+   "aliases": [],
+   "location": "Ogham Village",
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "victory",
+    "completed",
+    "reward_claimed"
+   ],
+   "sources": [
+    "poe2db-act-1"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": null
+  },
+  {
+   "id": "a1.boss.the_king_in_the_mists",
+   "name": "The King in the Mists",
+   "category": "boss",
+   "act": 1,
+   "mandatory": false,
+   "patch_min": null,
+   "patch_max": null,
+   "area_ids": [
+    "G1_12"
+   ],
+   "aliases": [
+    "Ominous Altars"
+   ],
+   "location": "Freythorn, above the Hunting Grounds",
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [
+    {
+     "id": "a1.reward.gembloom_skull",
+     "type": "spirit",
+     "amount": 30,
+     "detail": "+30 to Spirit",
+     "permanent": true,
+     "choice_group": null
+    }
+   ],
+   "troop_unlocks": [],
+   "evidence": [
+    "victory",
+    "completed",
+    "reward_claimed"
+   ],
+   "sources": [
+    "poe2db-quest",
+    "outputlag-permanent-buffs",
+    "poe2db-act-1"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "high",
+   "notes": "Reward item: Gembloom Skull (right-click to use). Freythorn is optional per Outputlag."
+  },
+  {
+   "id": "a1.boss.the_rust_king",
+   "name": "The Rust King",
+   "category": "boss",
+   "act": 1,
+   "mandatory": null,
+   "patch_min": null,
+   "patch_max": null,
+   "area_ids": [
+    "G1_5"
+   ],
+   "aliases": [],
+   "location": "The Red Vale",
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "victory",
+    "completed",
+    "reward_claimed"
+   ],
+   "sources": [
+    "poe2db-act-1"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": null
+  },
+  {
+   "id": "a1.conquerors.corrupted_hamlet",
+   "name": "Corrupted Hamlet",
+   "category": "conquerors_mission",
+   "act": 1,
+   "mandatory": false,
+   "patch_min": "1.0",
+   "patch_max": null,
+   "area_ids": [
+    "Conquerors_Village_Offense"
+   ],
+   "aliases": [
+    "A Call to Arms"
+   ],
+   "location": null,
+   "prerequisites": [
+    "a1.conquerors.free_varric"
+   ],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "victory",
+    "completed"
+   ],
+   "sources": [
+    "outputlag-league-quests",
+    "poe2db-act-1"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": "Battle in Varric's quest A Call to Arms. Commander: Bortol, Raider Captain. Reward: Hutch Key, Treasury."
+  },
+  {
+   "id": "a1.conquerors.crimson_cemetery",
+   "name": "Crimson Cemetery",
+   "category": "conquerors_mission",
+   "act": 1,
+   "mandatory": false,
+   "patch_min": "1.0",
+   "patch_max": null,
+   "area_ids": [
+    "Conquerors_NobleCemetery"
+   ],
+   "aliases": [
+    "The Restless Dead"
+   ],
+   "location": null,
+   "prerequisites": [
+    "a1.conquerors.forged_in_blood"
+   ],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "victory",
+    "completed"
+   ],
+   "sources": [
+    "outputlag-league-quests",
+    "poe2db-act-1"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": "Battle in Varric's quest The Restless Dead. Commander: Stenor, the Dusk Bringer and Trivian, the Dawn Caller. Reward: Crypt Key, Treasury."
+  },
+  {
+   "id": "a1.conquerors.forest_outpost",
+   "name": "Forest Outpost",
+   "category": "conquerors_mission",
+   "act": 1,
+   "mandatory": false,
+   "patch_min": "1.0",
+   "patch_max": null,
+   "area_ids": [
+    "Conquerors_ForestCamp"
+   ],
+   "aliases": [
+    "A Call to Arms"
+   ],
+   "location": null,
+   "prerequisites": [
+    "a1.conquerors.free_varric"
+   ],
+   "choice_group": null,
+   "rewards": [
+    {
+     "id": "a1.reward.forest_outpost_troops",
+     "type": "troop_unlock",
+     "amount": null,
+     "detail": "Tormund's men sign on, for a price",
+     "permanent": true,
+     "choice_group": null
+    }
+   ],
+   "troop_unlocks": [],
+   "evidence": [
+    "victory",
+    "completed"
+   ],
+   "sources": [
+    "outputlag-league-quests",
+    "poe2db-act-1"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": "Battle in Varric's quest A Call to Arms. Commander: Tormund, Vanguard Officer. Reward: Outpost Key, Treasury."
+  },
+  {
+   "id": "a1.conquerors.forged_in_blood",
+   "name": "Forged in Blood",
+   "category": "conquerors_mission",
+   "act": 1,
+   "mandatory": false,
+   "patch_min": "1.0",
+   "patch_max": null,
+   "area_ids": [
+    "G1_8"
+   ],
+   "aliases": [
+    "Blood Basin"
+   ],
+   "location": null,
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "completed"
+   ],
+   "sources": [
+    "outputlag-league-quests"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": "Varric quest without a battle: use the Blood Basin and kill the Sanguar Acolyte. Mausoleum of the Praetor; Varric then builds the Reforging Bench."
+  },
+  {
+   "id": "a1.conquerors.ogham_prison",
+   "name": "Ogham Prison",
+   "category": "conquerors_mission",
+   "act": 1,
+   "mandatory": false,
+   "patch_min": "1.0",
+   "patch_max": null,
+   "area_ids": [
+    "Conquerors_Prison"
+   ],
+   "aliases": [
+    "A Call to Arms"
+   ],
+   "location": null,
+   "prerequisites": [
+    "a1.conquerors.free_varric"
+   ],
+   "choice_group": null,
+   "rewards": [
+    {
+     "id": "a1.reward.ogham_prison_troops",
+     "type": "troop_unlock",
+     "amount": null,
+     "detail": "The freed prisoners join your army",
+     "permanent": true,
+     "choice_group": null
+    }
+   ],
+   "troop_unlocks": [],
+   "evidence": [
+    "victory",
+    "completed"
+   ],
+   "sources": [
+    "outputlag-league-quests",
+    "poe2db-act-1"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": "Battle in Varric's quest A Call to Arms. Commander: Moricar, the Fell Warden. Reward: Treasury Key, Treasury."
+  },
+  {
+   "id": "a1.conquerors.threatened_village",
+   "name": "Threatened Village",
+   "category": "conquerors_mission",
+   "act": 1,
+   "mandatory": false,
+   "patch_min": "1.0",
+   "patch_max": null,
+   "area_ids": [
+    "Conquerors_Village_Defence"
+   ],
+   "aliases": [
+    "A Call to Arms"
+   ],
+   "location": null,
+   "prerequisites": [
+    "a1.conquerors.free_varric"
+   ],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "victory",
+    "completed"
+   ],
+   "sources": [
+    "outputlag-league-quests",
+    "poe2db-act-1"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": "Defense battle in Varric's quest A Call to Arms. Commander: none listed. Reward: Reward Chests."
+  },
+  {
+   "id": "a1.quest.finding_the_forge",
+   "name": "Finding the Forge",
+   "category": "side_quest",
+   "act": 1,
+   "mandatory": false,
+   "patch_min": null,
+   "patch_max": null,
+   "area_ids": [
+    "G1_town",
+    "G1_13_2"
+   ],
+   "aliases": [],
+   "location": null,
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "completed",
+    "reward_claimed"
+   ],
+   "sources": [
+    "poe2db-quest"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": "PoE2DB quest type: Optional."
+  },
+  {
+   "id": "a1.quest.the_hunt_begins",
+   "name": "The Hunt Begins",
+   "category": "side_quest",
+   "act": 1,
+   "mandatory": false,
+   "patch_min": null,
+   "patch_max": null,
+   "area_ids": [
+    "G1_11"
+   ],
+   "aliases": [],
+   "location": null,
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "completed",
+    "reward_claimed"
+   ],
+   "sources": [
+    "poe2db-quest"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": "PoE2DB quest type: Optional."
+  },
+  {
+   "id": "a1.quest.the_lost_lute",
+   "name": "The Lost Lute",
+   "category": "side_quest",
+   "act": 1,
+   "mandatory": false,
+   "patch_min": null,
+   "patch_max": null,
+   "area_ids": [
+    "G1_13_1"
+   ],
+   "aliases": [
+    "Una's Lute"
+   ],
+   "location": "Una's Hut, Ogham Farmlands; return the lute to Una",
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [
+    {
+     "id": "a1.reward.unas_lute_points",
+     "type": "weapon_set_points",
+     "amount": 2,
+     "detail": "2 Weapon Set Passive Skill Points",
+     "permanent": true,
+     "choice_group": null
+    }
+   ],
+   "troop_unlocks": [],
+   "evidence": [
+    "completed",
+    "reward_claimed"
+   ],
+   "sources": [
+    "poe2db-quest",
+    "outputlag-permanent-buffs",
+    "poe2db-act-1"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "high",
+   "notes": "PoE2DB quest reward text: 'Book of Specialisation, 2 Passive Skill Points, 2 Passive Respec Points'; PoE2DB world map and Outputlag: 2 Weapon Set Passive Skill Points. Counted once as 2 weapon set points."
+  },
+  {
+   "id": "a1.quest.treacherous_ground",
+   "name": "Treacherous Ground",
+   "category": "side_quest",
+   "act": 1,
+   "mandatory": false,
+   "patch_min": null,
+   "patch_max": null,
+   "area_ids": [
+    "G1_3"
+   ],
+   "aliases": [],
+   "location": null,
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "completed",
+    "reward_claimed"
+   ],
+   "sources": [
+    "poe2db-quest"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": "PoE2DB quest type: Optional."
+  },
+  {
+   "id": "a1.quest.cracks_in_the_earth",
+   "name": "Cracks in the Earth",
+   "category": "story_quest",
+   "act": 1,
+   "mandatory": null,
+   "patch_min": null,
+   "patch_max": null,
+   "area_ids": [],
+   "aliases": [],
+   "location": null,
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "completed",
+    "reward_claimed"
+   ],
+   "sources": [
+    "poe2db-quest"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": "PoE2DB quest type: Normal."
+  },
+  {
+   "id": "a1.quest.reaching_clearfell",
+   "name": "Reaching Clearfell",
+   "category": "story_quest",
+   "act": 1,
+   "mandatory": true,
+   "patch_min": null,
+   "patch_max": null,
+   "area_ids": [
+    "G1_1",
+    "G1_2"
+   ],
+   "aliases": [],
+   "location": null,
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "completed",
+    "reward_claimed"
+   ],
+   "sources": [
+    "poe2db-quest"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": "PoE2DB quest type: Normal."
+  },
+  {
+   "id": "a1.quest.secrets_in_the_dark",
+   "name": "Secrets in the Dark",
+   "category": "story_quest",
+   "act": 1,
+   "mandatory": null,
+   "patch_min": null,
+   "patch_max": null,
+   "area_ids": [
+    "G1_4"
+   ],
+   "aliases": [],
+   "location": null,
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "completed",
+    "reward_claimed"
+   ],
+   "sources": [
+    "poe2db-quest"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": "PoE2DB quest type: Normal."
+  },
+  {
+   "id": "a1.quest.sorrow_among_stones",
+   "name": "Sorrow Among Stones",
+   "category": "story_quest",
+   "act": 1,
+   "mandatory": null,
+   "patch_min": null,
+   "patch_max": null,
+   "area_ids": [
+    "G1_7",
+    "G1_8",
+    "G1_9"
+   ],
+   "aliases": [],
+   "location": null,
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "completed",
+    "reward_claimed"
+   ],
+   "sources": [
+    "poe2db-quest"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": "PoE2DB quest type: Normal."
+  },
+  {
+   "id": "a1.quest.the_mad_wolf_of_ogham",
+   "name": "The Mad Wolf of Ogham",
+   "category": "story_quest",
+   "act": 1,
+   "mandatory": true,
+   "patch_min": null,
+   "patch_max": null,
+   "area_ids": [
+    "G1_14",
+    "G1_15"
+   ],
+   "aliases": [],
+   "location": null,
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "completed",
+    "reward_claimed"
+   ],
+   "sources": [
+    "poe2db-quest"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": "PoE2DB quest type: Normal."
+  },
+  {
+   "id": "a1.quest.the_mysterious_shade",
+   "name": "The Mysterious Shade",
+   "category": "story_quest",
+   "act": 1,
+   "mandatory": null,
+   "patch_min": null,
+   "patch_max": null,
+   "area_ids": [
+    "G1_6"
+   ],
+   "aliases": [],
+   "location": null,
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "completed",
+    "reward_claimed"
+   ],
+   "sources": [
+    "poe2db-quest"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": "PoE2DB quest type: Normal."
+  },
+  {
+   "id": "a1.quest.the_trail_of_corruption",
+   "name": "The Trail of Corruption",
+   "category": "story_quest",
+   "act": 1,
+   "mandatory": null,
+   "patch_min": null,
+   "patch_max": null,
+   "area_ids": [
+    "G1_11"
+   ],
+   "aliases": [],
+   "location": null,
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "completed",
+    "reward_claimed"
+   ],
+   "sources": [
+    "poe2db-quest"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": "PoE2DB quest type: Normal."
+  },
+  {
+   "id": "a1.conquerors.free_varric",
+   "name": "A Call to Arms: free Varric's men",
+   "category": "troop_unlock",
+   "act": 1,
+   "mandatory": false,
+   "patch_min": "1.0",
+   "patch_max": null,
+   "area_ids": [
+    "G1_2"
+   ],
+   "aliases": [],
+   "location": "Clearfell: kill the Court Guards around the prison caravan and open it",
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [
+    {
+     "id": "a1.reward.ezomytes_saved_in_clearfell",
+     "type": "troop_unlock",
+     "amount": null,
+     "detail": "Your first troops, the Ezomytes saved in Clearfell, cost nothing",
+     "permanent": true,
+     "choice_group": null
+    }
+   ],
+   "troop_unlocks": [],
+   "evidence": [
+    "troop_unlocked",
+    "completed"
+   ],
+   "sources": [
+    "outputlag-league-quests",
+    "pathofexile-gg-army",
+    "poe2db-quest"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": "Starts the Conquerors of Wraeclast league content (league only). Exact troop type and count not verified."
+  },
+  {
+   "id": "a1.troop.knights_grave",
+   "name": "Knight's Grave",
+   "category": "troop_unlock",
+   "act": 1,
+   "mandatory": false,
+   "patch_min": "1.0",
+   "patch_max": null,
+   "area_ids": [
+    "G1_7"
+   ],
+   "aliases": [],
+   "location": "Cemetery of the Eternals: place the Knight's Sword on the Knight's Grave",
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [
+    {
+     "id": "a1.reward.knights_grave_locals",
+     "type": "troop_unlock",
+     "amount": null,
+     "detail": "Orb of Alchemy, plus the locals' offer to fight for you",
+     "permanent": true,
+     "choice_group": null
+    }
+   ],
+   "troop_unlocks": [],
+   "evidence": [
+    "troop_unlocked",
+    "completed"
+   ],
+   "sources": [
+    "outputlag-league-quests"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": "Troop type not verified."
+  },
+  {
+   "id": "a1.waypoint.cemetery_of_the_eternals",
+   "name": "Cemetery of the Eternals",
+   "category": "waypoint",
+   "act": 1,
+   "mandatory": false,
+   "patch_min": null,
+   "patch_max": null,
+   "area_ids": [
+    "G1_7"
+   ],
+   "aliases": [],
+   "location": "Cemetery of the Eternals",
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "waypoint_unlocked"
+   ],
+   "sources": [
+    "poe2db-act-1"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": null
+  },
+  {
+   "id": "a1.waypoint.clearfell",
+   "name": "Clearfell",
+   "category": "waypoint",
+   "act": 1,
+   "mandatory": false,
+   "patch_min": null,
+   "patch_max": null,
+   "area_ids": [
+    "G1_2"
+   ],
+   "aliases": [],
+   "location": "Clearfell",
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "waypoint_unlocked"
+   ],
+   "sources": [
+    "poe2db-act-1"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": null
+  },
+  {
+   "id": "a1.waypoint.freythorn",
+   "name": "Freythorn",
+   "category": "waypoint",
+   "act": 1,
+   "mandatory": false,
+   "patch_min": null,
+   "patch_max": null,
+   "area_ids": [
+    "G1_12"
+   ],
+   "aliases": [],
+   "location": "Freythorn",
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "waypoint_unlocked"
+   ],
+   "sources": [
+    "poe2db-act-1"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": null
+  },
+  {
+   "id": "a1.waypoint.hunting_grounds",
+   "name": "Hunting Grounds",
+   "category": "waypoint",
+   "act": 1,
+   "mandatory": false,
+   "patch_min": null,
+   "patch_max": null,
+   "area_ids": [
+    "G1_11"
+   ],
+   "aliases": [],
+   "location": "Hunting Grounds",
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "waypoint_unlocked"
+   ],
+   "sources": [
+    "poe2db-act-1"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": null
+  },
+  {
+   "id": "a1.waypoint.mausoleum_of_the_praetor",
+   "name": "Mausoleum of the Praetor",
+   "category": "waypoint",
+   "act": 1,
+   "mandatory": false,
+   "patch_min": null,
+   "patch_max": null,
+   "area_ids": [
+    "G1_8"
+   ],
+   "aliases": [],
+   "location": "Mausoleum of the Praetor",
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "waypoint_unlocked"
+   ],
+   "sources": [
+    "poe2db-act-1"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": null
+  },
+  {
+   "id": "a1.waypoint.ogham_farmlands",
+   "name": "Ogham Farmlands",
+   "category": "waypoint",
+   "act": 1,
+   "mandatory": false,
+   "patch_min": null,
+   "patch_max": null,
+   "area_ids": [
+    "G1_13_1"
+   ],
+   "aliases": [],
+   "location": "Ogham Farmlands",
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "waypoint_unlocked"
+   ],
+   "sources": [
+    "poe2db-act-1"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": null
+  },
+  {
+   "id": "a1.waypoint.ogham_manor",
+   "name": "Ogham Manor",
+   "category": "waypoint",
+   "act": 1,
+   "mandatory": false,
+   "patch_min": null,
+   "patch_max": null,
+   "area_ids": [
+    "G1_15"
+   ],
+   "aliases": [],
+   "location": "Ogham Manor",
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "waypoint_unlocked"
+   ],
+   "sources": [
+    "poe2db-act-1"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": null
+  },
+  {
+   "id": "a1.waypoint.ogham_village",
+   "name": "Ogham Village",
+   "category": "waypoint",
+   "act": 1,
+   "mandatory": false,
+   "patch_min": null,
+   "patch_max": null,
+   "area_ids": [
+    "G1_13_2"
+   ],
+   "aliases": [],
+   "location": "Ogham Village",
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "waypoint_unlocked"
+   ],
+   "sources": [
+    "poe2db-act-1"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": null
+  },
+  {
+   "id": "a1.waypoint.the_grelwood",
+   "name": "The Grelwood",
+   "category": "waypoint",
+   "act": 1,
+   "mandatory": false,
+   "patch_min": null,
+   "patch_max": null,
+   "area_ids": [
+    "G1_4"
+   ],
+   "aliases": [],
+   "location": "The Grelwood",
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "waypoint_unlocked"
+   ],
+   "sources": [
+    "poe2db-act-1"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": null
+  },
+  {
+   "id": "a1.waypoint.the_grim_tangle",
+   "name": "The Grim Tangle",
+   "category": "waypoint",
+   "act": 1,
+   "mandatory": false,
+   "patch_min": null,
+   "patch_max": null,
+   "area_ids": [
+    "G1_6"
+   ],
+   "aliases": [],
+   "location": "The Grim Tangle",
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "waypoint_unlocked"
+   ],
+   "sources": [
+    "poe2db-act-1"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": null
+  },
+  {
+   "id": "a1.waypoint.the_manor_ramparts",
+   "name": "The Manor Ramparts",
+   "category": "waypoint",
+   "act": 1,
+   "mandatory": false,
+   "patch_min": null,
+   "patch_max": null,
+   "area_ids": [
+    "G1_14"
+   ],
+   "aliases": [],
+   "location": "The Manor Ramparts",
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "waypoint_unlocked"
+   ],
+   "sources": [
+    "poe2db-act-1"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": null
+  },
+  {
+   "id": "a1.waypoint.the_red_vale",
+   "name": "The Red Vale",
+   "category": "waypoint",
+   "act": 1,
+   "mandatory": false,
+   "patch_min": null,
+   "patch_max": null,
+   "area_ids": [
+    "G1_5"
+   ],
+   "aliases": [],
+   "location": "The Red Vale",
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "waypoint_unlocked"
+   ],
+   "sources": [
+    "poe2db-act-1"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": null
+  },
+  {
+   "id": "a1.waypoint.tomb_of_the_consort",
+   "name": "Tomb of the Consort",
+   "category": "waypoint",
+   "act": 1,
+   "mandatory": false,
+   "patch_min": null,
+   "patch_max": null,
+   "area_ids": [
+    "G1_9"
+   ],
+   "aliases": [],
+   "location": "Tomb of the Consort",
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "waypoint_unlocked"
+   ],
+   "sources": [
+    "poe2db-act-1"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": null
+  },
+  {
+   "id": "a2.trial.trial_of_the_sekhemas",
+   "name": "Trial of the Sekhemas",
+   "category": "ascendancy_trial",
+   "act": 2,
+   "mandatory": false,
+   "patch_min": null,
+   "patch_max": null,
+   "area_ids": [
+    "G2_13"
+   ],
+   "aliases": [],
+   "location": "Travel with Balbala's Barya from the Ardura Caravan",
+   "prerequisites": [
+    "a2.quest.ascent_to_power"
+   ],
+   "choice_group": null,
+   "rewards": [
+    {
+     "id": "a2.reward.sekhemas_ascendancy_points",
+     "type": "ascendancy_points",
+     "amount": 2,
+     "detail": "Ascendancy class and 2 Ascendancy Passive Skill Points (first campaign trial)",
+     "permanent": true,
+     "choice_group": null
+    }
+   ],
+   "troop_unlocks": [],
+   "evidence": [
+    "completed",
+    "reward_claimed"
+   ],
+   "sources": [
+    "maxroll-trials",
+    "poe2db-act-2",
+    "ggg-1.0.0-notes"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": "Either campaign trial grants the Ascendancy class and the first 2 points; the other grants points 3-4 (Maxroll). Points 5-8 come from higher-level trial keys in the endgame (not tracked here)."
+  },
+  {
+   "id": "a2.boss.azarian_the_forsaken_son",
+   "name": "Azarian, the Forsaken Son",
+   "category": "boss",
+   "act": 2,
+   "mandatory": null,
+   "patch_min": null,
+   "patch_max": null,
+   "area_ids": [
+    "G2_4_3"
+   ],
+   "aliases": [],
+   "location": "Buried Shrines",
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "victory",
+    "completed",
+    "reward_claimed"
+   ],
+   "sources": [
+    "poe2db-act-2"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": null
+  },
+  {
+   "id": "a2.boss.balbala_the_traitor",
+   "name": "Balbala, the Traitor",
+   "category": "boss",
+   "act": 2,
+   "mandatory": null,
+   "patch_min": null,
+   "patch_max": null,
+   "area_ids": [
+    "G2_2"
+   ],
+   "aliases": [],
+   "location": "Traitor's Passage",
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "victory",
+    "completed",
+    "reward_claimed"
+   ],
+   "sources": [
+    "poe2db-act-2"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": "Drops Balbala's Barya, the key to the Trial of the Sekhemas."
+  },
+  {
+   "id": "a2.boss.ekbab_ancient_steed",
+   "name": "Ekbab, Ancient Steed",
+   "category": "boss",
+   "act": 2,
+   "mandatory": null,
+   "patch_min": null,
+   "patch_max": null,
+   "area_ids": [
+    "G2_5_2"
+   ],
+   "aliases": [],
+   "location": "The Bone Pits",
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "victory",
+    "completed",
+    "reward_claimed"
+   ],
+   "sources": [
+    "poe2db-act-2"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": null
+  },
+  {
+   "id": "a2.boss.jamanra_the_abomination",
+   "name": "Jamanra, the Abomination",
+   "category": "boss",
+   "act": 2,
+   "mandatory": true,
+   "patch_min": null,
+   "patch_max": null,
+   "area_ids": [
+    "G2_12"
+   ],
+   "aliases": [],
+   "location": "Dreadnought",
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "victory",
+    "completed",
+    "reward_claimed"
+   ],
+   "sources": [
+    "poe2db-act-2",
+    "outputlag-permanent-buffs"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "high",
+   "notes": "Act boss (PoE2DB world map act boss icon)."
+  },
+  {
+   "id": "a2.boss.jamanra_the_risen_king",
+   "name": "Jamanra, the Risen King",
+   "category": "boss",
+   "act": 2,
+   "mandatory": null,
+   "patch_min": null,
+   "patch_max": null,
+   "area_ids": [
+    "G2_3"
+   ],
+   "aliases": [],
+   "location": "The Halani Gates",
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "victory",
+    "completed",
+    "reward_claimed"
+   ],
+   "sources": [
+    "poe2db-act-2"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": null
+  },
+  {
+   "id": "a2.boss.kabala_constrictor_queen",
+   "name": "Kabala, Constrictor Queen",
+   "category": "boss",
+   "act": 2,
+   "mandatory": false,
+   "patch_min": null,
+   "patch_max": null,
+   "area_ids": [
+    "G2_4_1"
+   ],
+   "aliases": [],
+   "location": "Keth (does not block the path)",
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [
+    {
+     "id": "a2.reward.kabala_book",
+     "type": "weapon_set_points",
+     "amount": 2,
+     "detail": "Book of Specialisation: 2 Weapon Set Passive Skill Points",
+     "permanent": true,
+     "choice_group": null
+    }
+   ],
+   "troop_unlocks": [],
+   "evidence": [
+    "victory",
+    "completed",
+    "reward_claimed"
+   ],
+   "sources": [
+    "poe2db-act-2",
+    "outputlag-permanent-buffs"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "high",
+   "notes": null
+  },
+  {
+   "id": "a2.boss.rathbreaker",
+   "name": "Rathbreaker",
+   "category": "boss",
+   "act": 2,
+   "mandatory": null,
+   "patch_min": null,
+   "patch_max": null,
+   "area_ids": [
+    "G2_1"
+   ],
+   "aliases": [],
+   "location": "Vastiri Outskirts",
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "victory",
+    "completed",
+    "reward_claimed"
+   ],
+   "sources": [
+    "poe2db-act-2"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": null
+  },
+  {
+   "id": "a2.boss.rudja_the_dread_engineer",
+   "name": "Rudja, the Dread Engineer",
+   "category": "boss",
+   "act": 2,
+   "mandatory": null,
+   "patch_min": null,
+   "patch_max": null,
+   "area_ids": [
+    "G2_10_2"
+   ],
+   "aliases": [],
+   "location": "Mawdun Mine",
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "victory",
+    "completed",
+    "reward_claimed"
+   ],
+   "sources": [
+    "poe2db-act-2"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": null
+  },
+  {
+   "id": "a2.boss.tor_gul_the_defiler",
+   "name": "Tor Gul, the Defiler",
+   "category": "boss",
+   "act": 2,
+   "mandatory": null,
+   "patch_min": null,
+   "patch_max": null,
+   "area_ids": [
+    "G2_9_2"
+   ],
+   "aliases": [],
+   "location": "The Spires of Deshar",
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "victory",
+    "completed",
+    "reward_claimed"
+   ],
+   "sources": [
+    "poe2db-act-2"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": null
+  },
+  {
+   "id": "a2.boss.zalmarath_the_colossus",
+   "name": "Zalmarath, the Colossus",
+   "category": "boss",
+   "act": 2,
+   "mandatory": null,
+   "patch_min": null,
+   "patch_max": null,
+   "area_ids": [
+    "G2_7"
+   ],
+   "aliases": [],
+   "location": "The Titan Grotto",
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "victory",
+    "completed",
+    "reward_claimed"
+   ],
+   "sources": [
+    "poe2db-act-2"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": null
+  },
+  {
+   "id": "a2.conquerors.arid_reservoir",
+   "name": "Arid Reservoir",
+   "category": "conquerors_mission",
+   "act": 2,
+   "mandatory": false,
+   "patch_min": "1.0",
+   "patch_max": null,
+   "area_ids": [
+    "Conquerors_FaridunQimah"
+   ],
+   "aliases": [
+    "A Call to Arms"
+   ],
+   "location": null,
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "victory",
+    "completed"
+   ],
+   "sources": [
+    "outputlag-league-quests",
+    "poe2db-act-2"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": "Battle in Varric's quest A Call to Arms. Commander: Azmadi, the Faridun Prince. Reward: Reservoir Key, Treasury."
+  },
+  {
+   "id": "a2.conquerors.bandit_caravan",
+   "name": "Bandit Caravan",
+   "category": "conquerors_mission",
+   "act": 2,
+   "mandatory": false,
+   "patch_min": "1.0",
+   "patch_max": null,
+   "area_ids": [
+    "Conquerors_Caravan"
+   ],
+   "aliases": [
+    "A Call to Arms"
+   ],
+   "location": null,
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "victory",
+    "completed"
+   ],
+   "sources": [
+    "outputlag-league-quests",
+    "poe2db-act-2"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": "Battle in Varric's quest A Call to Arms. Commander: Drakkan, Faridun Dekhari. Reward: Bandit Key, Treasury."
+  },
+  {
+   "id": "a2.conquerors.fortified_gate",
+   "name": "Fortified Gate",
+   "category": "conquerors_mission",
+   "act": 2,
+   "mandatory": false,
+   "patch_min": "1.0",
+   "patch_max": null,
+   "area_ids": [
+    "Conquerors_FaridunGates"
+   ],
+   "aliases": [
+    "A Call to Arms"
+   ],
+   "location": null,
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "victory",
+    "completed"
+   ],
+   "sources": [
+    "outputlag-league-quests",
+    "poe2db-act-2"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": "Battle in Varric's quest A Call to Arms. Commander: Vornas, the Fell Flame. Reward: Gate Key, Treasury."
+  },
+  {
+   "id": "a2.conquerors.sacred_temple",
+   "name": "Sacred Temple",
+   "category": "conquerors_mission",
+   "act": 2,
+   "mandatory": false,
+   "patch_min": "1.0",
+   "patch_max": null,
+   "area_ids": [
+    "Conquerors_WaterTemple"
+   ],
+   "aliases": [
+    "A Call to Arms"
+   ],
+   "location": null,
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "victory",
+    "completed"
+   ],
+   "sources": [
+    "outputlag-league-quests",
+    "poe2db-act-2"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": "Defense battle in Varric's quest A Call to Arms. Commander: unnamed enemy commander. Reward: Reward Chests."
+  },
+  {
+   "id": "a2.conquerors.serpent_clan_stronghold",
+   "name": "Serpent Clan Stronghold",
+   "category": "conquerors_mission",
+   "act": 2,
+   "mandatory": false,
+   "patch_min": "1.0",
+   "patch_max": null,
+   "area_ids": [
+    "Conquerors_SerpentClan"
+   ],
+   "aliases": [
+    "Taming the Serpents"
+   ],
+   "location": null,
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "victory",
+    "completed"
+   ],
+   "sources": [
+    "outputlag-league-quests",
+    "poe2db-act-2"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": "Battle in Varric's quest Taming the Serpents. Commander: Elzarah, the Cobra Lord. Reward: Serpent Key, Treasury."
+  },
+  {
+   "id": "a2.conquerors.what_lies_sealed",
+   "name": "What Lies Sealed",
+   "category": "conquerors_mission",
+   "act": 2,
+   "mandatory": false,
+   "patch_min": "1.0",
+   "patch_max": null,
+   "area_ids": [],
+   "aliases": [
+    "Blood Basin"
+   ],
+   "location": null,
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "completed"
+   ],
+   "sources": [
+    "outputlag-league-quests"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": "Varric quest without a battle: use the Blood Basin and kill the Sanguar Acolyte. Area not verified."
+  },
+  {
+   "id": "a2.encounter.sisters_of_garukhan",
+   "name": "Sisters of Garukhan",
+   "category": "optional_encounter",
+   "act": 2,
+   "mandatory": false,
+   "patch_min": null,
+   "patch_max": null,
+   "area_ids": [
+    "G2_9_2"
+   ],
+   "aliases": [],
+   "location": "Shrine in The Spires of Deshar",
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [
+    {
+     "id": "a2.reward.sisters_of_garukhan",
+     "type": "resistance",
+     "amount": 10,
+     "detail": "+10% to Lightning Resistance",
+     "permanent": true,
+     "choice_group": null
+    }
+   ],
+   "troop_unlocks": [],
+   "evidence": [
+    "completed",
+    "reward_claimed"
+   ],
+   "sources": [
+    "poe2db-quest",
+    "outputlag-permanent-buffs",
+    "poe2db-act-2"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "high",
+   "notes": null
+  },
+  {
+   "id": "a2.quest.ancient_vows",
+   "name": "Ancient Vows",
+   "category": "side_quest",
+   "act": 2,
+   "mandatory": false,
+   "patch_min": null,
+   "patch_max": null,
+   "area_ids": [
+    "G2_6",
+    "G2_4_1",
+    "G2_5_2"
+   ],
+   "aliases": [
+    "Clan Relics"
+   ],
+   "location": "Altar in the Valley of the Titans; Kabala Clan Relic drops in Keth, Sun Clan Relic in the Bone Pits",
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [
+    {
+     "id": "a2.reward.clan_relic_charm_slot",
+     "type": "charm_slot",
+     "amount": 1,
+     "detail": "+1 Charm Slots",
+     "permanent": true,
+     "choice_group": null
+    },
+    {
+     "id": "a2.reward.kabala_clan_relic",
+     "type": "other",
+     "amount": 30,
+     "detail": "30% increased Charm Charges gained",
+     "permanent": true,
+     "choice_group": "a2.choice.clan_relic"
+    },
+    {
+     "id": "a2.reward.sun_clan_relic",
+     "type": "other",
+     "amount": 30,
+     "detail": "30% increased Charm Effect Duration",
+     "permanent": true,
+     "choice_group": "a2.choice.clan_relic"
+    }
+   ],
+   "troop_unlocks": [],
+   "evidence": [
+    "completed",
+    "reward_claimed"
+   ],
+   "sources": [
+    "poe2db-quest",
+    "outputlag-permanent-buffs",
+    "poe2db-act-2"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "high",
+   "notes": "The charm slot comes with either relic; the second line is a pick-one."
+  },
+  {
+   "id": "a2.quest.the_well_of_souls",
+   "name": "The Well of Souls",
+   "category": "side_quest",
+   "act": 2,
+   "mandatory": false,
+   "patch_min": null,
+   "patch_max": null,
+   "area_ids": [
+    "Abyss_Intro",
+    "Abyss_Hub"
+   ],
+   "aliases": [],
+   "location": null,
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "completed",
+    "reward_claimed"
+   ],
+   "sources": [
+    "poe2db-quest"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": "PoE2DB quest type: Optional."
+  },
+  {
+   "id": "a2.quest.traditions_toll",
+   "name": "Tradition's Toll",
+   "category": "side_quest",
+   "act": 2,
+   "mandatory": false,
+   "patch_min": null,
+   "patch_max": null,
+   "area_ids": [
+    "G2_8"
+   ],
+   "aliases": [
+    "Final Letter"
+   ],
+   "location": "Deshar: take the Final Letter from the corpse at the base of a tower, give it to Shambrin",
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [
+    {
+     "id": "a2.reward.final_letter_book",
+     "type": "weapon_set_points",
+     "amount": 2,
+     "detail": "Book of Specialisation: 2 Weapon Set Passive Skill Points",
+     "permanent": true,
+     "choice_group": null
+    }
+   ],
+   "troop_unlocks": [],
+   "evidence": [
+    "completed",
+    "reward_claimed"
+   ],
+   "sources": [
+    "poe2db-quest",
+    "outputlag-permanent-buffs",
+    "poe2db-act-2"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "high",
+   "notes": null
+  },
+  {
+   "id": "a2.quest.a_crown_of_stone",
+   "name": "A Crown of Stone",
+   "category": "story_quest",
+   "act": 2,
+   "mandatory": null,
+   "patch_min": null,
+   "patch_max": null,
+   "area_ids": [
+    "G2_6"
+   ],
+   "aliases": [],
+   "location": null,
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "completed",
+    "reward_claimed"
+   ],
+   "sources": [
+    "poe2db-quest"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": "PoE2DB quest type: Normal."
+  },
+  {
+   "id": "a2.quest.a_theft_of_ivory",
+   "name": "A Theft of Ivory",
+   "category": "story_quest",
+   "act": 2,
+   "mandatory": null,
+   "patch_min": null,
+   "patch_max": null,
+   "area_ids": [
+    "G2_5_1"
+   ],
+   "aliases": [],
+   "location": null,
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "completed",
+    "reward_claimed"
+   ],
+   "sources": [
+    "poe2db-quest"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": "PoE2DB quest type: Normal."
+  },
+  {
+   "id": "a2.quest.ascent_to_power",
+   "name": "Ascent to Power",
+   "category": "story_quest",
+   "act": 2,
+   "mandatory": null,
+   "patch_min": null,
+   "patch_max": null,
+   "area_ids": [
+    "G2_2"
+   ],
+   "aliases": [],
+   "location": null,
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "completed",
+    "reward_claimed"
+   ],
+   "sources": [
+    "poe2db-quest"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": "PoE2DB quest type: Important. Reward: Balbala's Barya, the key to the Trial of the Sekhemas."
+  },
+  {
+   "id": "a2.quest.back_in_the_bottle",
+   "name": "Back in the Bottle",
+   "category": "story_quest",
+   "act": 2,
+   "mandatory": null,
+   "patch_min": null,
+   "patch_max": null,
+   "area_ids": [],
+   "aliases": [],
+   "location": null,
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "completed",
+    "reward_claimed"
+   ],
+   "sources": [
+    "poe2db-quest"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": "PoE2DB quest type: Normal."
+  },
+  {
+   "id": "a2.quest.earning_passage",
+   "name": "Earning Passage",
+   "category": "story_quest",
+   "act": 2,
+   "mandatory": null,
+   "patch_min": null,
+   "patch_max": null,
+   "area_ids": [
+    "G2_1"
+   ],
+   "aliases": [],
+   "location": null,
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "completed",
+    "reward_claimed"
+   ],
+   "sources": [
+    "poe2db-quest"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": "PoE2DB quest type: Normal."
+  },
+  {
+   "id": "a2.quest.the_city_of_seven_waters",
+   "name": "The City of Seven Waters",
+   "category": "story_quest",
+   "act": 2,
+   "mandatory": null,
+   "patch_min": null,
+   "patch_max": null,
+   "area_ids": [
+    "G2_4_1"
+   ],
+   "aliases": [],
+   "location": null,
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "completed",
+    "reward_claimed"
+   ],
+   "sources": [
+    "poe2db-quest"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": "PoE2DB quest type: Normal."
+  },
+  {
+   "id": "a2.quest.the_forgotten_prisoner",
+   "name": "The Forgotten Prisoner",
+   "category": "story_quest",
+   "act": 2,
+   "mandatory": null,
+   "patch_min": null,
+   "patch_max": null,
+   "area_ids": [],
+   "aliases": [],
+   "location": null,
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "completed",
+    "reward_claimed"
+   ],
+   "sources": [
+    "poe2db-quest"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": "PoE2DB quest type: Normal."
+  },
+  {
+   "id": "a2.quest.the_trail_of_corruption",
+   "name": "The Trail of Corruption",
+   "category": "story_quest",
+   "act": 2,
+   "mandatory": null,
+   "patch_min": null,
+   "patch_max": null,
+   "area_ids": [
+    "G2_town",
+    "G2_2"
+   ],
+   "aliases": [],
+   "location": null,
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "completed",
+    "reward_claimed"
+   ],
+   "sources": [
+    "poe2db-quest"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": "PoE2DB quest type: Normal. Reward includes The Horn of the Vastiri."
+  },
+  {
+   "id": "a2.waypoint.buried_shrines",
+   "name": "Buried Shrines",
+   "category": "waypoint",
+   "act": 2,
+   "mandatory": false,
+   "patch_min": null,
+   "patch_max": null,
+   "area_ids": [
+    "G2_4_3"
+   ],
+   "aliases": [],
+   "location": "Buried Shrines",
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "waypoint_unlocked"
+   ],
+   "sources": [
+    "poe2db-act-2"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": null
+  },
+  {
+   "id": "a2.waypoint.deshar",
+   "name": "Deshar",
+   "category": "waypoint",
+   "act": 2,
+   "mandatory": false,
+   "patch_min": null,
+   "patch_max": null,
+   "area_ids": [
+    "G2_8"
+   ],
+   "aliases": [],
+   "location": "Deshar",
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "waypoint_unlocked"
+   ],
+   "sources": [
+    "poe2db-act-2"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": null
+  },
+  {
+   "id": "a2.waypoint.dreadnought",
+   "name": "Dreadnought",
+   "category": "waypoint",
+   "act": 2,
+   "mandatory": false,
+   "patch_min": null,
+   "patch_max": null,
+   "area_ids": [
+    "G2_12"
+   ],
+   "aliases": [],
+   "location": "Dreadnought",
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "waypoint_unlocked"
+   ],
+   "sources": [
+    "poe2db-act-2"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": null
+  },
+  {
+   "id": "a2.waypoint.keth",
+   "name": "Keth",
+   "category": "waypoint",
+   "act": 2,
+   "mandatory": false,
+   "patch_min": null,
+   "patch_max": null,
+   "area_ids": [
+    "G2_4_1"
+   ],
+   "aliases": [],
+   "location": "Keth",
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "waypoint_unlocked"
+   ],
+   "sources": [
+    "poe2db-act-2"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": null
+  },
+  {
+   "id": "a2.waypoint.lightless_passage",
+   "name": "Lightless Passage",
+   "category": "waypoint",
+   "act": 2,
+   "mandatory": false,
+   "patch_min": null,
+   "patch_max": null,
+   "area_ids": [
+    "Abyss_Intro"
+   ],
+   "aliases": [],
+   "location": "Lightless Passage",
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "waypoint_unlocked"
+   ],
+   "sources": [
+    "poe2db-act-2"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": null
+  },
+  {
+   "id": "a2.waypoint.mastodon_badlands",
+   "name": "Mastodon Badlands",
+   "category": "waypoint",
+   "act": 2,
+   "mandatory": false,
+   "patch_min": null,
+   "patch_max": null,
+   "area_ids": [
+    "G2_5_1"
+   ],
+   "aliases": [],
+   "location": "Mastodon Badlands",
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "waypoint_unlocked"
+   ],
+   "sources": [
+    "poe2db-act-2"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": null
+  },
+  {
+   "id": "a2.waypoint.mawdun_mine",
+   "name": "Mawdun Mine",
+   "category": "waypoint",
+   "act": 2,
+   "mandatory": false,
+   "patch_min": null,
+   "patch_max": null,
+   "area_ids": [
+    "G2_10_2"
+   ],
+   "aliases": [],
+   "location": "Mawdun Mine",
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "waypoint_unlocked"
+   ],
+   "sources": [
+    "poe2db-act-2"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": null
+  },
+  {
+   "id": "a2.waypoint.mawdun_quarry",
+   "name": "Mawdun Quarry",
+   "category": "waypoint",
+   "act": 2,
+   "mandatory": false,
+   "patch_min": null,
+   "patch_max": null,
+   "area_ids": [
+    "G2_10_1"
+   ],
+   "aliases": [],
+   "location": "Mawdun Quarry",
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "waypoint_unlocked"
+   ],
+   "sources": [
+    "poe2db-act-2"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": null
+  },
+  {
+   "id": "a2.waypoint.path_of_mourning",
+   "name": "Path of Mourning",
+   "category": "waypoint",
+   "act": 2,
+   "mandatory": false,
+   "patch_min": null,
+   "patch_max": null,
+   "area_ids": [
+    "G2_9_1"
+   ],
+   "aliases": [],
+   "location": "Path of Mourning",
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "waypoint_unlocked"
+   ],
+   "sources": [
+    "poe2db-act-2"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": null
+  },
+  {
+   "id": "a2.waypoint.skull_of_the_titan",
+   "name": "Skull of the Titan",
+   "category": "waypoint",
+   "act": 2,
+   "mandatory": false,
+   "patch_min": null,
+   "patch_max": null,
+   "area_ids": [
+    "ExpeditionSubArea_Kalguur_Act2"
+   ],
+   "aliases": [],
+   "location": "Skull of the Titan",
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "waypoint_unlocked"
+   ],
+   "sources": [
+    "poe2db-act-2"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": null
+  },
+  {
+   "id": "a2.waypoint.the_bone_pits",
+   "name": "The Bone Pits",
+   "category": "waypoint",
+   "act": 2,
+   "mandatory": false,
+   "patch_min": null,
+   "patch_max": null,
+   "area_ids": [
+    "G2_5_2"
+   ],
+   "aliases": [],
+   "location": "The Bone Pits",
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "waypoint_unlocked"
+   ],
+   "sources": [
+    "poe2db-act-2"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": null
+  },
+  {
+   "id": "a2.waypoint.the_halani_gates",
+   "name": "The Halani Gates",
+   "category": "waypoint",
+   "act": 2,
+   "mandatory": false,
+   "patch_min": null,
+   "patch_max": null,
+   "area_ids": [
+    "G2_3"
+   ],
+   "aliases": [],
+   "location": "The Halani Gates",
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "waypoint_unlocked"
+   ],
+   "sources": [
+    "poe2db-act-2"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": null
+  },
+  {
+   "id": "a2.waypoint.the_lost_city",
+   "name": "The Lost City",
+   "category": "waypoint",
+   "act": 2,
+   "mandatory": false,
+   "patch_min": null,
+   "patch_max": null,
+   "area_ids": [
+    "G2_4_2"
+   ],
+   "aliases": [],
+   "location": "The Lost City",
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "waypoint_unlocked"
+   ],
+   "sources": [
+    "poe2db-act-2"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": null
+  },
+  {
+   "id": "a2.waypoint.the_spires_of_deshar",
+   "name": "The Spires of Deshar",
+   "category": "waypoint",
+   "act": 2,
+   "mandatory": false,
+   "patch_min": null,
+   "patch_max": null,
+   "area_ids": [
+    "G2_9_2"
+   ],
+   "aliases": [],
+   "location": "The Spires of Deshar",
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "waypoint_unlocked"
+   ],
+   "sources": [
+    "poe2db-act-2"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": null
+  },
+  {
+   "id": "a2.waypoint.the_titan_grotto",
+   "name": "The Titan Grotto",
+   "category": "waypoint",
+   "act": 2,
+   "mandatory": false,
+   "patch_min": null,
+   "patch_max": null,
+   "area_ids": [
+    "G2_7"
+   ],
+   "aliases": [],
+   "location": "The Titan Grotto",
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "waypoint_unlocked"
+   ],
+   "sources": [
+    "poe2db-act-2"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": null
+  },
+  {
+   "id": "a2.waypoint.the_well_of_souls",
+   "name": "The Well of Souls",
+   "category": "waypoint",
+   "act": 2,
+   "mandatory": false,
+   "patch_min": null,
+   "patch_max": null,
+   "area_ids": [
+    "Abyss_Hub"
+   ],
+   "aliases": [],
+   "location": "The Well of Souls",
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "waypoint_unlocked"
+   ],
+   "sources": [
+    "poe2db-act-2"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": null
+  },
+  {
+   "id": "a2.waypoint.traitors_passage",
+   "name": "Traitor's Passage",
+   "category": "waypoint",
+   "act": 2,
+   "mandatory": false,
+   "patch_min": null,
+   "patch_max": null,
+   "area_ids": [
+    "G2_2"
+   ],
+   "aliases": [],
+   "location": "Traitor's Passage",
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "waypoint_unlocked"
+   ],
+   "sources": [
+    "poe2db-act-2"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": null
+  },
+  {
+   "id": "a2.waypoint.trial_of_the_sekhemas",
+   "name": "Trial of the Sekhemas",
+   "category": "waypoint",
+   "act": 2,
+   "mandatory": false,
+   "patch_min": null,
+   "patch_max": null,
+   "area_ids": [
+    "G2_13"
+   ],
+   "aliases": [],
+   "location": "Trial of the Sekhemas",
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "waypoint_unlocked"
+   ],
+   "sources": [
+    "poe2db-act-2"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": null
+  },
+  {
+   "id": "a2.waypoint.valley_of_the_titans",
+   "name": "Valley of the Titans",
+   "category": "waypoint",
+   "act": 2,
+   "mandatory": false,
+   "patch_min": null,
+   "patch_max": null,
+   "area_ids": [
+    "G2_6"
+   ],
+   "aliases": [],
+   "location": "Valley of the Titans",
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "waypoint_unlocked"
+   ],
+   "sources": [
+    "poe2db-act-2"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": null
+  },
+  {
+   "id": "a2.waypoint.vastiri_outskirts",
+   "name": "Vastiri Outskirts",
+   "category": "waypoint",
+   "act": 2,
+   "mandatory": false,
+   "patch_min": null,
+   "patch_max": null,
+   "area_ids": [
+    "G2_1"
+   ],
+   "aliases": [],
+   "location": "Vastiri Outskirts",
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "waypoint_unlocked"
+   ],
+   "sources": [
+    "poe2db-act-2"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": null
+  },
+  {
+   "id": "a3.trial.trial_of_chaos",
+   "name": "Trial of Chaos",
+   "category": "ascendancy_trial",
+   "act": 3,
+   "mandatory": false,
+   "patch_min": null,
+   "patch_max": null,
+   "area_ids": [
+    "G3_10",
+    "G3_10_Airlock"
+   ],
+   "aliases": [],
+   "location": "The Temple of Chaos, with the Chimeral Inscribed Ultimatum",
+   "prerequisites": [
+    "a3.quest.the_trials_of_chaos"
+   ],
+   "choice_group": null,
+   "rewards": [
+    {
+     "id": "a3.reward.chaos_ascendancy_points",
+     "type": "ascendancy_points",
+     "amount": 2,
+     "detail": "2 Ascendancy Passive Skill Points (second campaign trial)",
+     "permanent": true,
+     "choice_group": null
+    }
+   ],
+   "troop_unlocks": [],
+   "evidence": [
+    "completed",
+    "reward_claimed"
+   ],
+   "sources": [
+    "maxroll-trials",
+    "poe2db-act-3",
+    "poe2db-quest"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": "Either campaign trial grants the Ascendancy class and the first 2 points; the other grants points 3-4 (Maxroll). Points 5-8 come from higher-level trial keys in the endgame (not tracked here)."
+  },
+  {
+   "id": "a3.boss.blackjaw_the_remnant",
+   "name": "Blackjaw, the Remnant",
+   "category": "boss",
+   "act": 3,
+   "mandatory": false,
+   "patch_min": null,
+   "patch_max": null,
+   "area_ids": [
+    "G3_6_1"
+   ],
+   "aliases": [],
+   "location": "Jiquani's Machinarium, off the route to the Sanctum",
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [
+    {
+     "id": "a3.reward.the_flame_core",
+     "type": "resistance",
+     "amount": 10,
+     "detail": "+10% to Fire Resistance",
+     "permanent": true,
+     "choice_group": null
+    }
+   ],
+   "troop_unlocks": [],
+   "evidence": [
+    "victory",
+    "completed",
+    "reward_claimed"
+   ],
+   "sources": [
+    "poe2db-quest",
+    "outputlag-permanent-buffs",
+    "poe2db-act-3"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "high",
+   "notes": "Reward item: The Flame Core (right-click to use)."
+  },
+  {
+   "id": "a3.boss.doryani_royal_thaumaturge",
+   "name": "Doryani, Royal Thaumaturge",
+   "category": "boss",
+   "act": 3,
+   "mandatory": true,
+   "patch_min": null,
+   "patch_max": null,
+   "area_ids": [
+    "G3_17"
+   ],
+   "aliases": [],
+   "location": "The Black Chambers",
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "victory",
+    "completed",
+    "reward_claimed"
+   ],
+   "sources": [
+    "poe2db-act-3",
+    "outputlag-permanent-buffs"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "high",
+   "notes": "Act boss (PoE2DB world map act boss icon)."
+  },
+  {
+   "id": "a3.boss.ignagduk_the_bog_witch",
+   "name": "Ignagduk, the Bog Witch",
+   "category": "boss",
+   "act": 3,
+   "mandatory": false,
+   "patch_min": null,
+   "patch_max": null,
+   "area_ids": [
+    "G3_7"
+   ],
+   "aliases": [
+    "Tribal Vengeance"
+   ],
+   "location": "The Azak Bog, a dead end off the Matlan Waterways",
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [
+    {
+     "id": "a3.reward.gemrot_skull",
+     "type": "spirit",
+     "amount": 30,
+     "detail": "+30 to Spirit",
+     "permanent": true,
+     "choice_group": null
+    }
+   ],
+   "troop_unlocks": [],
+   "evidence": [
+    "victory",
+    "completed",
+    "reward_claimed"
+   ],
+   "sources": [
+    "poe2db-quest",
+    "outputlag-permanent-buffs",
+    "poe2db-act-3"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "high",
+   "notes": "Reward item: Gemrot Skull (right-click to use)."
+  },
+  {
+   "id": "a3.boss.ketzuli_high_priest_of_the_sun",
+   "name": "Ketzuli, High Priest of the Sun",
+   "category": "boss",
+   "act": 3,
+   "mandatory": null,
+   "patch_min": null,
+   "patch_max": null,
+   "area_ids": [
+    "G3_12"
+   ],
+   "aliases": [],
+   "location": "Temple of Kopec",
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "victory",
+    "completed",
+    "reward_claimed"
+   ],
+   "sources": [
+    "poe2db-act-3"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": null
+  },
+  {
+   "id": "a3.boss.mektul_the_forgemaster",
+   "name": "Mektul, the Forgemaster",
+   "category": "boss",
+   "act": 3,
+   "mandatory": false,
+   "patch_min": null,
+   "patch_max": null,
+   "area_ids": [
+    "G3_9"
+   ],
+   "aliases": [],
+   "location": "The Molten Vault",
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "victory",
+    "completed",
+    "reward_claimed"
+   ],
+   "sources": [
+    "poe2db-act-3"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": "The Molten Vault, Treasures of Utzaal quest (Optional in PoE2DB)."
+  },
+  {
+   "id": "a3.boss.mighty_silverfist",
+   "name": "Mighty Silverfist",
+   "category": "boss",
+   "act": 3,
+   "mandatory": null,
+   "patch_min": null,
+   "patch_max": null,
+   "area_ids": [
+    "G3_3"
+   ],
+   "aliases": [],
+   "location": "Jungle Ruins",
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [
+    {
+     "id": "a3.reward.silverfist_book",
+     "type": "weapon_set_points",
+     "amount": 2,
+     "detail": "Book of Specialisation: 2 Weapon Set Passive Skill Points",
+     "permanent": true,
+     "choice_group": null
+    }
+   ],
+   "troop_unlocks": [],
+   "evidence": [
+    "victory",
+    "completed",
+    "reward_claimed"
+   ],
+   "sources": [
+    "poe2db-act-3",
+    "outputlag-permanent-buffs"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "high",
+   "notes": null
+  },
+  {
+   "id": "a3.boss.rootdredge",
+   "name": "Rootdredge",
+   "category": "boss",
+   "act": 3,
+   "mandatory": null,
+   "patch_min": null,
+   "patch_max": null,
+   "area_ids": [
+    "G3_1"
+   ],
+   "aliases": [],
+   "location": "Sandswept Marsh",
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "victory",
+    "completed",
+    "reward_claimed"
+   ],
+   "sources": [
+    "poe2db-act-3"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": null
+  },
+  {
+   "id": "a3.boss.the_queen_of_filth",
+   "name": "The Queen of Filth",
+   "category": "boss",
+   "act": 3,
+   "mandatory": null,
+   "patch_min": null,
+   "patch_max": null,
+   "area_ids": [
+    "G3_11"
+   ],
+   "aliases": [],
+   "location": "Apex of Filth",
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "victory",
+    "completed",
+    "reward_claimed"
+   ],
+   "sources": [
+    "poe2db-act-3"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": null
+  },
+  {
+   "id": "a3.boss.viper_napuatzi",
+   "name": "Viper Napuatzi",
+   "category": "boss",
+   "act": 3,
+   "mandatory": null,
+   "patch_min": null,
+   "patch_max": null,
+   "area_ids": [
+    "G3_14"
+   ],
+   "aliases": [],
+   "location": "Utzaal",
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "victory",
+    "completed",
+    "reward_claimed"
+   ],
+   "sources": [
+    "poe2db-act-3"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": null
+  },
+  {
+   "id": "a3.boss.xyclucian_the_chimera",
+   "name": "Xyclucian, the Chimera",
+   "category": "boss",
+   "act": 3,
+   "mandatory": null,
+   "patch_min": null,
+   "patch_max": null,
+   "area_ids": [
+    "G3_5"
+   ],
+   "aliases": [],
+   "location": "Chimeral Wetlands",
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "victory",
+    "completed",
+    "reward_claimed"
+   ],
+   "sources": [
+    "poe2db-act-3"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": null
+  },
+  {
+   "id": "a3.boss.zicoatl_warden_of_the_core",
+   "name": "Zicoatl, Warden of the Core",
+   "category": "boss",
+   "act": 3,
+   "mandatory": null,
+   "patch_min": null,
+   "patch_max": null,
+   "area_ids": [
+    "G3_6_2"
+   ],
+   "aliases": [],
+   "location": "Jiquani's Sanctum",
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "victory",
+    "completed",
+    "reward_claimed"
+   ],
+   "sources": [
+    "poe2db-act-3"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": null
+  },
+  {
+   "id": "a3.conquerors.azak_village",
+   "name": "Azak Village",
+   "category": "conquerors_mission",
+   "act": 3,
+   "mandatory": false,
+   "patch_min": "1.0",
+   "patch_max": null,
+   "area_ids": [
+    "Conquerors_Carver"
+   ],
+   "aliases": [
+    "A Call to Arms"
+   ],
+   "location": null,
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "victory",
+    "completed"
+   ],
+   "sources": [
+    "outputlag-league-quests",
+    "poe2db-act-3"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": "Battle in Varric's quest A Call to Arms. Commander: Ixlitzi, the Blood Drinker and Jikatzi, the Flesh Tearer. Reward: Azak Key, Treasury."
+  },
+  {
+   "id": "a3.conquerors.blood_among_the_filth",
+   "name": "Blood Among the Filth",
+   "category": "conquerors_mission",
+   "act": 3,
+   "mandatory": false,
+   "patch_min": "1.0",
+   "patch_max": null,
+   "area_ids": [],
+   "aliases": [
+    "Blood Basin"
+   ],
+   "location": null,
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "completed"
+   ],
+   "sources": [
+    "outputlag-league-quests"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": "Varric quest without a battle: use the Blood Basin and kill the Sanguar Acolyte. Area not verified."
+  },
+  {
+   "id": "a3.conquerors.foreboding_village",
+   "name": "Foreboding Village",
+   "category": "conquerors_mission",
+   "act": 3,
+   "mandatory": false,
+   "patch_min": "1.0",
+   "patch_max": null,
+   "area_ids": [
+    "Conquerors_Picts_Village"
+   ],
+   "aliases": [
+    "Leading the Lost"
+   ],
+   "location": null,
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "victory",
+    "completed"
+   ],
+   "sources": [
+    "outputlag-league-quests",
+    "poe2db-act-3"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": "Battle in Varric's quest Leading the Lost. Commander: Lythara, the Wayward Spear. Reward: Cultist's Key, Treasury."
+  },
+  {
+   "id": "a3.conquerors.imperilled_encampment",
+   "name": "Imperilled Encampment",
+   "category": "conquerors_mission",
+   "act": 3,
+   "mandatory": false,
+   "patch_min": "1.0",
+   "patch_max": null,
+   "area_ids": [
+    "Conquerors_Ziggurat"
+   ],
+   "aliases": [
+    "A Call to Arms"
+   ],
+   "location": null,
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "victory",
+    "completed"
+   ],
+   "sources": [
+    "outputlag-league-quests",
+    "poe2db-act-3"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": "Defense battle in Varric's quest A Call to Arms. Commander: none listed. Reward: Reward Chests."
+  },
+  {
+   "id": "a3.conquerors.menacing_ritual_site",
+   "name": "Menacing Ritual Site",
+   "category": "conquerors_mission",
+   "act": 3,
+   "mandatory": false,
+   "patch_min": "1.0",
+   "patch_max": null,
+   "area_ids": [
+    "Conquerors_Picts_Ritual"
+   ],
+   "aliases": [
+    "Leading the Lost"
+   ],
+   "location": null,
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "victory",
+    "completed"
+   ],
+   "sources": [
+    "outputlag-league-quests",
+    "poe2db-act-3"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": "Battle in Varric's quest Leading the Lost. Commander: Rakkar, the Frozen Talon. Reward: Ritual Key, Treasury."
+  },
+  {
+   "id": "a3.encounter.blood_sacrifice",
+   "name": "Blood Sacrifice",
+   "category": "optional_encounter",
+   "act": 3,
+   "mandatory": false,
+   "patch_min": null,
+   "patch_max": null,
+   "area_ids": [
+    "G3_16"
+   ],
+   "aliases": [],
+   "location": "Aggorat altar; needs a Sacrificial Heart (Vaal Goliath drop) and the Sacrificial Dagger",
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [
+    {
+     "id": "a3.reward.blood_sacrifice_points",
+     "type": "weapon_set_points",
+     "amount": 2,
+     "detail": "2 Weapon Set Passive Skill Points",
+     "permanent": true,
+     "choice_group": null
+    }
+   ],
+   "troop_unlocks": [],
+   "evidence": [
+    "completed",
+    "reward_claimed"
+   ],
+   "sources": [
+    "poe2db-quest",
+    "outputlag-permanent-buffs",
+    "poe2db-act-3"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "high",
+   "notes": "Do it before The Black Chambers (Outputlag)."
+  },
+  {
+   "id": "a3.quest.the_slithering_dead",
+   "name": "The Slithering Dead",
+   "category": "side_quest",
+   "act": 3,
+   "mandatory": false,
+   "patch_min": null,
+   "patch_max": null,
+   "area_ids": [
+    "G3_4"
+   ],
+   "aliases": [
+    "Venom Draught"
+   ],
+   "location": "The Venom Crypts: find the source of the Orok poison, then speak to Servi",
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [
+    {
+     "id": "a3.reward.venom_draught_of_stone",
+     "type": "other",
+     "amount": 25,
+     "detail": "25% increased Stun Threshold",
+     "permanent": true,
+     "choice_group": "a3.choice.venom_draught"
+    },
+    {
+     "id": "a3.reward.venom_draught_of_the_veil",
+     "type": "other",
+     "amount": 30,
+     "detail": "30% increased Elemental Ailment Threshold",
+     "permanent": true,
+     "choice_group": "a3.choice.venom_draught"
+    },
+    {
+     "id": "a3.reward.venom_draught_of_clarity",
+     "type": "other",
+     "amount": 25,
+     "detail": "25% increased Mana Regeneration Rate",
+     "permanent": true,
+     "choice_group": "a3.choice.venom_draught"
+    }
+   ],
+   "troop_unlocks": [],
+   "evidence": [
+    "completed",
+    "reward_claimed"
+   ],
+   "sources": [
+    "poe2db-quest",
+    "outputlag-permanent-buffs",
+    "poe2db-act-3"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "high",
+   "notes": "Sources disagree whether the choice can be changed later (Outputlag: respec on the Passive Skill screen; OPiest: locked once claimed)."
+  },
+  {
+   "id": "a3.quest.treasures_of_utzaal",
+   "name": "Treasures of Utzaal",
+   "category": "side_quest",
+   "act": 3,
+   "mandatory": false,
+   "patch_min": null,
+   "patch_max": null,
+   "area_ids": [
+    "G3_9"
+   ],
+   "aliases": [],
+   "location": null,
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "completed",
+    "reward_claimed"
+   ],
+   "sources": [
+    "poe2db-quest"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": "PoE2DB quest type: Optional."
+  },
+  {
+   "id": "a3.quest.legacy_of_the_vaal",
+   "name": "Legacy of the Vaal",
+   "category": "story_quest",
+   "act": 3,
+   "mandatory": null,
+   "patch_min": null,
+   "patch_max": null,
+   "area_ids": [],
+   "aliases": [],
+   "location": null,
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "completed",
+    "reward_claimed"
+   ],
+   "sources": [
+    "poe2db-quest"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": "PoE2DB quest type: Normal."
+  },
+  {
+   "id": "a3.quest.the_trials_of_chaos",
+   "name": "The Trials of Chaos",
+   "category": "story_quest",
+   "act": 3,
+   "mandatory": null,
+   "patch_min": null,
+   "patch_max": null,
+   "area_ids": [
+    "G3_10_Airlock"
+   ],
+   "aliases": [],
+   "location": null,
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "completed",
+    "reward_claimed"
+   ],
+   "sources": [
+    "poe2db-quest"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": "PoE2DB quest type: Important. Reward: Chimeral Inscribed Ultimatum, the key to the Trial of Chaos."
+  },
+  {
+   "id": "a3.waypoint.aggorat",
+   "name": "Aggorat",
+   "category": "waypoint",
+   "act": 3,
+   "mandatory": false,
+   "patch_min": null,
+   "patch_max": null,
+   "area_ids": [
+    "G3_16"
+   ],
+   "aliases": [],
+   "location": "Aggorat",
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "waypoint_unlocked"
+   ],
+   "sources": [
+    "poe2db-act-3"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": null
+  },
+  {
+   "id": "a3.waypoint.apex_of_filth",
+   "name": "Apex of Filth",
+   "category": "waypoint",
+   "act": 3,
+   "mandatory": false,
+   "patch_min": null,
+   "patch_max": null,
+   "area_ids": [
+    "G3_11"
+   ],
+   "aliases": [],
+   "location": "Apex of Filth",
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "waypoint_unlocked"
+   ],
+   "sources": [
+    "poe2db-act-3"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": null
+  },
+  {
+   "id": "a3.waypoint.chimeral_wetlands",
+   "name": "Chimeral Wetlands",
+   "category": "waypoint",
+   "act": 3,
+   "mandatory": false,
+   "patch_min": null,
+   "patch_max": null,
+   "area_ids": [
+    "G3_5"
+   ],
+   "aliases": [],
+   "location": "Chimeral Wetlands",
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "waypoint_unlocked"
+   ],
+   "sources": [
+    "poe2db-act-3"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": null
+  },
+  {
+   "id": "a3.waypoint.infested_barrens",
+   "name": "Infested Barrens",
+   "category": "waypoint",
+   "act": 3,
+   "mandatory": false,
+   "patch_min": null,
+   "patch_max": null,
+   "area_ids": [
+    "G3_2_1"
+   ],
+   "aliases": [],
+   "location": "Infested Barrens",
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "waypoint_unlocked"
+   ],
+   "sources": [
+    "poe2db-act-3"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": null
+  },
+  {
+   "id": "a3.waypoint.jiquanis_machinarium",
+   "name": "Jiquani's Machinarium",
+   "category": "waypoint",
+   "act": 3,
+   "mandatory": false,
+   "patch_min": null,
+   "patch_max": null,
+   "area_ids": [
+    "G3_6_1"
+   ],
+   "aliases": [],
+   "location": "Jiquani's Machinarium",
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "waypoint_unlocked"
+   ],
+   "sources": [
+    "poe2db-act-3"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": null
+  },
+  {
+   "id": "a3.waypoint.jiquanis_sanctum",
+   "name": "Jiquani's Sanctum",
+   "category": "waypoint",
+   "act": 3,
+   "mandatory": false,
+   "patch_min": null,
+   "patch_max": null,
+   "area_ids": [
+    "G3_6_2"
+   ],
+   "aliases": [],
+   "location": "Jiquani's Sanctum",
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "waypoint_unlocked"
+   ],
+   "sources": [
+    "poe2db-act-3"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": null
+  },
+  {
+   "id": "a3.waypoint.jungle_ruins",
+   "name": "Jungle Ruins",
+   "category": "waypoint",
+   "act": 3,
+   "mandatory": false,
+   "patch_min": null,
+   "patch_max": null,
+   "area_ids": [
+    "G3_3"
+   ],
+   "aliases": [],
+   "location": "Jungle Ruins",
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "waypoint_unlocked"
+   ],
+   "sources": [
+    "poe2db-act-3"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": null
+  },
+  {
+   "id": "a3.waypoint.mystic_refuge",
+   "name": "Mystic Refuge",
+   "category": "waypoint",
+   "act": 3,
+   "mandatory": false,
+   "patch_min": null,
+   "patch_max": null,
+   "area_ids": [
+    "ExpeditionSubArea_Kalguur_Act3"
+   ],
+   "aliases": [],
+   "location": "Mystic Refuge",
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "waypoint_unlocked"
+   ],
+   "sources": [
+    "poe2db-act-3"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": null
+  },
+  {
+   "id": "a3.waypoint.sandswept_marsh",
+   "name": "Sandswept Marsh",
+   "category": "waypoint",
+   "act": 3,
+   "mandatory": false,
+   "patch_min": null,
+   "patch_max": null,
+   "area_ids": [
+    "G3_1"
+   ],
+   "aliases": [],
+   "location": "Sandswept Marsh",
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "waypoint_unlocked"
+   ],
+   "sources": [
+    "poe2db-act-3"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": null
+  },
+  {
+   "id": "a3.waypoint.the_azak_bog",
+   "name": "The Azak Bog",
+   "category": "waypoint",
+   "act": 3,
+   "mandatory": false,
+   "patch_min": null,
+   "patch_max": null,
+   "area_ids": [
+    "G3_7"
+   ],
+   "aliases": [],
+   "location": "The Azak Bog",
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "waypoint_unlocked"
+   ],
+   "sources": [
+    "poe2db-act-3"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": null
+  },
+  {
+   "id": "a3.waypoint.the_black_chambers",
+   "name": "The Black Chambers",
+   "category": "waypoint",
+   "act": 3,
+   "mandatory": false,
+   "patch_min": null,
+   "patch_max": null,
+   "area_ids": [
+    "G3_17"
+   ],
+   "aliases": [],
+   "location": "The Black Chambers",
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "waypoint_unlocked"
+   ],
+   "sources": [
+    "poe2db-act-3"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": null
+  },
+  {
+   "id": "a3.waypoint.the_drowned_city",
+   "name": "The Drowned City",
+   "category": "waypoint",
+   "act": 3,
+   "mandatory": false,
+   "patch_min": null,
+   "patch_max": null,
+   "area_ids": [
+    "G3_8"
+   ],
+   "aliases": [],
+   "location": "The Drowned City",
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "waypoint_unlocked"
+   ],
+   "sources": [
+    "poe2db-act-3"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": null
+  },
+  {
+   "id": "a3.waypoint.the_matlan_waterways",
+   "name": "The Matlan Waterways",
+   "category": "waypoint",
+   "act": 3,
+   "mandatory": false,
+   "patch_min": null,
+   "patch_max": null,
+   "area_ids": [
+    "G3_2_2"
+   ],
+   "aliases": [],
+   "location": "The Matlan Waterways",
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "waypoint_unlocked"
+   ],
+   "sources": [
+    "poe2db-act-3"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": null
+  },
+  {
+   "id": "a3.waypoint.the_molten_vault",
+   "name": "The Molten Vault",
+   "category": "waypoint",
+   "act": 3,
+   "mandatory": false,
+   "patch_min": null,
+   "patch_max": null,
+   "area_ids": [
+    "G3_9"
+   ],
+   "aliases": [],
+   "location": "The Molten Vault",
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "waypoint_unlocked"
+   ],
+   "sources": [
+    "poe2db-act-3"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": null
+  },
+  {
+   "id": "a3.waypoint.the_temple_of_chaos",
+   "name": "The Temple of Chaos",
+   "category": "waypoint",
+   "act": 3,
+   "mandatory": false,
+   "patch_min": null,
+   "patch_max": null,
+   "area_ids": [
+    "G3_10_Airlock"
+   ],
+   "aliases": [],
+   "location": "The Temple of Chaos",
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "waypoint_unlocked"
+   ],
+   "sources": [
+    "poe2db-act-3"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": null
+  },
+  {
+   "id": "a3.waypoint.the_venom_crypts",
+   "name": "The Venom Crypts",
+   "category": "waypoint",
+   "act": 3,
+   "mandatory": false,
+   "patch_min": null,
+   "patch_max": null,
+   "area_ids": [
+    "G3_4"
+   ],
+   "aliases": [],
+   "location": "The Venom Crypts",
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "waypoint_unlocked"
+   ],
+   "sources": [
+    "poe2db-act-3"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": null
+  },
+  {
+   "id": "a3.waypoint.utzaal",
+   "name": "Utzaal",
+   "category": "waypoint",
+   "act": 3,
+   "mandatory": false,
+   "patch_min": null,
+   "patch_max": null,
+   "area_ids": [
+    "G3_14"
+   ],
+   "aliases": [],
+   "location": "Utzaal",
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "waypoint_unlocked"
+   ],
+   "sources": [
+    "poe2db-act-3"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": null
+  },
+  {
+   "id": "a4.boss.benedictus_first_herald_of_utopia",
+   "name": "Benedictus, First Herald of Utopia",
+   "category": "boss",
+   "act": 4,
+   "mandatory": null,
+   "patch_min": null,
+   "patch_max": null,
+   "area_ids": [
+    "G4_10"
+   ],
+   "aliases": [],
+   "location": "The Excavation",
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "victory",
+    "completed",
+    "reward_claimed"
+   ],
+   "sources": [
+    "poe2db-act-4"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": null
+  },
+  {
+   "id": "a4.boss.captain_hartlin",
+   "name": "Captain Hartlin",
+   "category": "boss",
+   "act": 4,
+   "mandatory": null,
+   "patch_min": null,
+   "patch_max": null,
+   "area_ids": [
+    "G4_2_2"
+   ],
+   "aliases": [],
+   "location": "Journey's End",
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "victory",
+    "completed",
+    "reward_claimed"
+   ],
+   "sources": [
+    "poe2db-act-4"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": null
+  },
+  {
+   "id": "a4.boss.diamora_the_song_of_death",
+   "name": "Diamora, the Song of Death",
+   "category": "boss",
+   "act": 4,
+   "mandatory": null,
+   "patch_min": null,
+   "patch_max": null,
+   "area_ids": [
+    "G4_3_2"
+   ],
+   "aliases": [],
+   "location": "Singing Caverns",
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "victory",
+    "completed",
+    "reward_claimed"
+   ],
+   "sources": [
+    "poe2db-act-4"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": null
+  },
+  {
+   "id": "a4.boss.great_white_one",
+   "name": "Great White One",
+   "category": "boss",
+   "act": 4,
+   "mandatory": false,
+   "patch_min": null,
+   "patch_max": null,
+   "area_ids": [
+    "G4_3_1"
+   ],
+   "aliases": [],
+   "location": "Whakapanu Island",
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "victory",
+    "completed",
+    "reward_claimed"
+   ],
+   "sources": [
+    "poe2db-act-4"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": "Drops the Shark Fin for Tribal Medicine (a4.quest.tribal_medicine)."
+  },
+  {
+   "id": "a4.boss.krutog_lord_of_kin",
+   "name": "Krutog, Lord of Kin",
+   "category": "boss",
+   "act": 4,
+   "mandatory": null,
+   "patch_min": null,
+   "patch_max": null,
+   "area_ids": [
+    "G4_1_2"
+   ],
+   "aliases": [],
+   "location": "Volcanic Warrens",
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "victory",
+    "completed",
+    "reward_claimed"
+   ],
+   "sources": [
+    "poe2db-act-4"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": null
+  },
+  {
+   "id": "a4.boss.scourge_of_the_skies",
+   "name": "Scourge of the Skies",
+   "category": "boss",
+   "act": 4,
+   "mandatory": null,
+   "patch_min": null,
+   "patch_max": null,
+   "area_ids": [
+    "G4_7"
+   ],
+   "aliases": [],
+   "location": "Shrike Island",
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "victory",
+    "completed",
+    "reward_claimed"
+   ],
+   "sources": [
+    "poe2db-act-4"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": null
+  },
+  {
+   "id": "a4.boss.tavakai_the_chieftain",
+   "name": "Tavakai, the Chieftain",
+   "category": "boss",
+   "act": 4,
+   "mandatory": true,
+   "patch_min": null,
+   "patch_max": null,
+   "area_ids": [
+    "G4_11_2"
+   ],
+   "aliases": [
+    "Tavakai, Tukohama Chieftain"
+   ],
+   "location": "Heart of the Tribe",
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "victory",
+    "completed",
+    "reward_claimed"
+   ],
+   "sources": [
+    "poe2db-act-4",
+    "outputlag-permanent-buffs"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "high",
+   "notes": "Act boss (PoE2DB world map act boss icon)."
+  },
+  {
+   "id": "a4.boss.the_prisoner",
+   "name": "The Prisoner",
+   "category": "boss",
+   "act": 4,
+   "mandatory": null,
+   "patch_min": null,
+   "patch_max": null,
+   "area_ids": [
+    "G4_5_2"
+   ],
+   "aliases": [],
+   "location": "Solitary Confinement",
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "victory",
+    "completed",
+    "reward_claimed"
+   ],
+   "sources": [
+    "poe2db-act-4"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": null
+  },
+  {
+   "id": "a4.boss.yama_the_white",
+   "name": "Yama The White",
+   "category": "boss",
+   "act": 4,
+   "mandatory": false,
+   "patch_min": null,
+   "patch_max": null,
+   "area_ids": [
+    "G4_4_2"
+   ],
+   "aliases": [],
+   "location": "Halls of the Dead",
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "victory",
+    "completed",
+    "reward_claimed"
+   ],
+   "sources": [
+    "poe2db-act-4"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": "Drops the Silver Coin for Trial of the Ancestors (a4.quest.trial_of_the_ancestors)."
+  },
+  {
+   "id": "a4.conquerors.blood_behind_bars",
+   "name": "Blood Behind Bars",
+   "category": "conquerors_mission",
+   "act": 4,
+   "mandatory": false,
+   "patch_min": "1.0",
+   "patch_max": null,
+   "area_ids": [],
+   "aliases": [
+    "Blood Basin"
+   ],
+   "location": null,
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "completed"
+   ],
+   "sources": [
+    "outputlag-league-quests"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": "Varric quest without a battle: use the Blood Basin and kill the Sanguar Acolyte. Area not verified."
+  },
+  {
+   "id": "a4.conquerors.embattled_tribe",
+   "name": "Embattled Tribe",
+   "category": "conquerors_mission",
+   "act": 4,
+   "mandatory": false,
+   "patch_min": "1.0",
+   "patch_max": null,
+   "area_ids": [
+    "Conquerors_Karui_Defence"
+   ],
+   "aliases": [
+    "The Way of War"
+   ],
+   "location": null,
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "victory",
+    "completed"
+   ],
+   "sources": [
+    "outputlag-league-quests",
+    "poe2db-act-4"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": "Defense battle in Varric's quest The Way of War. Commander: none listed. Reward: Reward Chests."
+  },
+  {
+   "id": "a4.conquerors.kinfolk_bestiary",
+   "name": "Kinfolk Bestiary",
+   "category": "conquerors_mission",
+   "act": 4,
+   "mandatory": false,
+   "patch_min": "1.0",
+   "patch_max": null,
+   "area_ids": [
+    "Conquerors_GoblinCamp"
+   ],
+   "aliases": [
+    "March of the Kinfolk"
+   ],
+   "location": null,
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "victory",
+    "completed"
+   ],
+   "sources": [
+    "outputlag-league-quests",
+    "poe2db-act-4"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": "Battle in Varric's quest March of the Kinfolk. Commander: Gilgakire, the Sand Stalker. Reward: Kinfolk Key, Treasury."
+  },
+  {
+   "id": "a4.conquerors.lost_men_ritual_site",
+   "name": "Lost Men Ritual Site",
+   "category": "conquerors_mission",
+   "act": 4,
+   "mandatory": false,
+   "patch_min": "1.0",
+   "patch_max": null,
+   "area_ids": [
+    "Conquerors_LostMen_Ritual"
+   ],
+   "aliases": [
+    "A Call to Arms"
+   ],
+   "location": null,
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "victory",
+    "completed"
+   ],
+   "sources": [
+    "outputlag-league-quests",
+    "poe2db-act-4"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": "Battle in Varric's quest A Call to Arms. Commander: Tek Bor Gug, the Bonemancer. Reward: Lost Men Key, Treasury."
+  },
+  {
+   "id": "a4.conquerors.raider_village",
+   "name": "Raider Village",
+   "category": "conquerors_mission",
+   "act": 4,
+   "mandatory": false,
+   "patch_min": "1.0",
+   "patch_max": null,
+   "area_ids": [
+    "Conquerors_Karui_Offence"
+   ],
+   "aliases": [
+    "The Way of War"
+   ],
+   "location": null,
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "victory",
+    "completed"
+   ],
+   "sources": [
+    "outputlag-league-quests",
+    "poe2db-act-4"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": "Battle in Varric's quest The Way of War. Commander: Kaho, the Fallen Chieftain. Reward: Karui Key, Treasury."
+  },
+  {
+   "id": "a4.encounter.goddess_of_justice",
+   "name": "Goddess of Justice",
+   "category": "optional_encounter",
+   "act": 4,
+   "mandatory": false,
+   "patch_min": null,
+   "patch_max": null,
+   "area_ids": [
+    "G4_5_1",
+    "G4_5_2"
+   ],
+   "aliases": [],
+   "location": "Abandoned Prison chapel (PoE2DB quest text says Solitary Confinement)",
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [
+    {
+     "id": "a4.reward.goddess_of_justice_life",
+     "type": "other",
+     "amount": 30,
+     "detail": "30% increased Life Recovery from Flasks",
+     "permanent": true,
+     "choice_group": "a4.choice.goddess_of_justice"
+    },
+    {
+     "id": "a4.reward.goddess_of_justice_mana",
+     "type": "other",
+     "amount": 30,
+     "detail": "30% increased Mana Recovery from Flasks",
+     "permanent": true,
+     "choice_group": "a4.choice.goddess_of_justice"
+    }
+   ],
+   "troop_unlocks": [],
+   "evidence": [
+    "completed",
+    "reward_claimed"
+   ],
+   "sources": [
+    "poe2db-quest",
+    "outputlag-permanent-buffs",
+    "poe2db-act-4"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": "Location differs between PoE2DB world map (Abandoned Prison) and quest text."
+  },
+  {
+   "id": "a4.encounter.navalis_rest",
+   "name": "Navali's Rest",
+   "category": "optional_encounter",
+   "act": 4,
+   "mandatory": false,
+   "patch_min": null,
+   "patch_max": null,
+   "area_ids": [
+    "G4_4_1"
+   ],
+   "aliases": [
+    "Eye of Hinekora"
+   ],
+   "location": "Eye of Hinekora (opens after freeing Matiki in the Volcanic Warrens)",
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [
+    {
+     "id": "a4.reward.eye_of_hinekora",
+     "type": "mana",
+     "amount": 5,
+     "detail": "5% increased maximum Mana",
+     "permanent": true,
+     "choice_group": null
+    }
+   ],
+   "troop_unlocks": [],
+   "evidence": [
+    "completed",
+    "reward_claimed"
+   ],
+   "sources": [
+    "poe2db-quest",
+    "outputlag-permanent-buffs",
+    "poe2db-act-4"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "high",
+   "notes": null
+  },
+  {
+   "id": "a4.quest.abandoned_prison",
+   "name": "Abandoned Prison",
+   "category": "side_quest",
+   "act": 4,
+   "mandatory": false,
+   "patch_min": null,
+   "patch_max": null,
+   "area_ids": [
+    "G4_5_1",
+    "G4_5_2"
+   ],
+   "aliases": [],
+   "location": null,
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "completed",
+    "reward_claimed"
+   ],
+   "sources": [
+    "poe2db-quest"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": "PoE2DB quest type: Optional."
+  },
+  {
+   "id": "a4.quest.hostile_takeover",
+   "name": "Hostile Takeover",
+   "category": "side_quest",
+   "act": 4,
+   "mandatory": false,
+   "patch_min": null,
+   "patch_max": null,
+   "area_ids": [],
+   "aliases": [],
+   "location": null,
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "completed",
+    "reward_claimed"
+   ],
+   "sources": [
+    "poe2db-quest"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": "PoE2DB quest type: Optional."
+  },
+  {
+   "id": "a4.quest.ngamahus_test",
+   "name": "Ngamahu's Test",
+   "category": "side_quest",
+   "act": 4,
+   "mandatory": false,
+   "patch_min": null,
+   "patch_max": null,
+   "area_ids": [
+    "G4_4_2"
+   ],
+   "aliases": [],
+   "location": "Halls of the Dead: bring the Blank Tattoo to a Totem of Hinekora",
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [
+    {
+     "id": "a4.reward.strength_tattoo_of_ngamahu",
+     "type": "attribute",
+     "amount": 5,
+     "detail": "+5 to Strength",
+     "permanent": true,
+     "choice_group": "a4.choice.tattoo_of_ngamahu"
+    },
+    {
+     "id": "a4.reward.fire_tattoo_of_ngamahu",
+     "type": "resistance",
+     "amount": 5,
+     "detail": "+5% to Fire Resistance",
+     "permanent": true,
+     "choice_group": "a4.choice.tattoo_of_ngamahu"
+    }
+   ],
+   "troop_unlocks": [],
+   "evidence": [
+    "completed",
+    "reward_claimed"
+   ],
+   "sources": [
+    "poe2db-quest",
+    "outputlag-permanent-buffs",
+    "poe2db-act-4"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "high",
+   "notes": null
+  },
+  {
+   "id": "a4.quest.siren_pearl",
+   "name": "Siren Pearl",
+   "category": "side_quest",
+   "act": 4,
+   "mandatory": false,
+   "patch_min": null,
+   "patch_max": null,
+   "area_ids": [],
+   "aliases": [],
+   "location": null,
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "completed",
+    "reward_claimed"
+   ],
+   "sources": [
+    "poe2db-quest"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": "PoE2DB quest type: Optional."
+  },
+  {
+   "id": "a4.quest.tasalios_test",
+   "name": "Tasalio's Test",
+   "category": "side_quest",
+   "act": 4,
+   "mandatory": false,
+   "patch_min": null,
+   "patch_max": null,
+   "area_ids": [
+    "G4_4_2"
+   ],
+   "aliases": [],
+   "location": "Halls of the Dead: bring the Blank Tattoo to a Totem of Hinekora",
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [
+    {
+     "id": "a4.reward.intelligence_tattoo_of_tasalio",
+     "type": "attribute",
+     "amount": 5,
+     "detail": "+5 to Intelligence",
+     "permanent": true,
+     "choice_group": "a4.choice.tattoo_of_tasalio"
+    },
+    {
+     "id": "a4.reward.cold_tattoo_of_tasalio",
+     "type": "resistance",
+     "amount": 5,
+     "detail": "+5% to Cold Resistance",
+     "permanent": true,
+     "choice_group": "a4.choice.tattoo_of_tasalio"
+    }
+   ],
+   "troop_unlocks": [],
+   "evidence": [
+    "completed",
+    "reward_claimed"
+   ],
+   "sources": [
+    "poe2db-quest",
+    "outputlag-permanent-buffs",
+    "poe2db-act-4"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "high",
+   "notes": null
+  },
+  {
+   "id": "a4.quest.tawhoas_test",
+   "name": "Tawhoa's Test",
+   "category": "side_quest",
+   "act": 4,
+   "mandatory": false,
+   "patch_min": null,
+   "patch_max": null,
+   "area_ids": [
+    "G4_4_2"
+   ],
+   "aliases": [],
+   "location": "Halls of the Dead: bring the Blank Tattoo to a Totem of Hinekora",
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [
+    {
+     "id": "a4.reward.dexterity_tattoo_of_tawhoa",
+     "type": "attribute",
+     "amount": 5,
+     "detail": "+5 to Dexterity",
+     "permanent": true,
+     "choice_group": "a4.choice.tattoo_of_tawhoa"
+    },
+    {
+     "id": "a4.reward.lightning_tattoo_of_tawhoa",
+     "type": "resistance",
+     "amount": 5,
+     "detail": "+5% to Lightning Resistance",
+     "permanent": true,
+     "choice_group": "a4.choice.tattoo_of_tawhoa"
+    }
+   ],
+   "troop_unlocks": [],
+   "evidence": [
+    "completed",
+    "reward_claimed"
+   ],
+   "sources": [
+    "poe2db-quest",
+    "outputlag-permanent-buffs",
+    "poe2db-act-4"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "high",
+   "notes": null
+  },
+  {
+   "id": "a4.quest.the_blind_beast",
+   "name": "The Blind Beast",
+   "category": "side_quest",
+   "act": 4,
+   "mandatory": false,
+   "patch_min": null,
+   "patch_max": null,
+   "area_ids": [
+    "G4_1_1"
+   ],
+   "aliases": [
+    "Sulphite Potion"
+   ],
+   "location": "Isle of Kin",
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [
+    {
+     "id": "a4.reward.sulphite_potion",
+     "type": "resistance",
+     "amount": 10,
+     "detail": "+10% to Lightning Resistance",
+     "permanent": true,
+     "choice_group": null
+    }
+   ],
+   "troop_unlocks": [],
+   "evidence": [
+    "completed",
+    "reward_claimed"
+   ],
+   "sources": [
+    "poe2db-quest",
+    "outputlag-permanent-buffs",
+    "poe2db-act-4"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "high",
+   "notes": null
+  },
+  {
+   "id": "a4.quest.trial_of_the_ancestors",
+   "name": "Trial of the Ancestors",
+   "category": "side_quest",
+   "act": 4,
+   "mandatory": false,
+   "patch_min": null,
+   "patch_max": null,
+   "area_ids": [
+    "G4_4_2",
+    "G4_1_2"
+   ],
+   "aliases": [
+    "Tattoo of Hinekora"
+   ],
+   "location": "Halls of the Dead: kill Yama The White, give his Silver Coin to Navali",
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [
+    {
+     "id": "a4.reward.tattoo_of_hinekora",
+     "type": "weapon_set_points",
+     "amount": 2,
+     "detail": "Tattoo of Hinekora: 2 Weapon Set Passive Skill Points",
+     "permanent": true,
+     "choice_group": null
+    }
+   ],
+   "troop_unlocks": [],
+   "evidence": [
+    "completed",
+    "reward_claimed"
+   ],
+   "sources": [
+    "poe2db-quest",
+    "outputlag-permanent-buffs",
+    "poe2db-act-4"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "high",
+   "notes": "PoE2DB quest text starts with freeing the man in a cage in the Volcanic Warrens (G4_1_2)."
+  },
+  {
+   "id": "a4.quest.tribal_medicine",
+   "name": "Tribal Medicine",
+   "category": "side_quest",
+   "act": 4,
+   "mandatory": false,
+   "patch_min": null,
+   "patch_max": null,
+   "area_ids": [
+    "G4_3_1"
+   ],
+   "aliases": [
+    "Karui Lesson",
+    "Shark Fin"
+   ],
+   "location": "Hunt the Great White One on Whakapanu Island, bring the Shark Fin to Kaimana",
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [
+    {
+     "id": "a4.reward.kaoms_lesson",
+     "type": "other",
+     "amount": 30,
+     "detail": "30% increased Armour, Evasion and Energy Shield",
+     "permanent": true,
+     "choice_group": "a4.choice.karui_lesson"
+    },
+    {
+     "id": "a4.reward.rakiatas_lesson",
+     "type": "other",
+     "amount": null,
+     "detail": "+15% of Armour also applies to Elemental Damage; Gain Deflection Rating equal to 12% of Evasion Rating; 12% faster start of Energy Shield Recharge",
+     "permanent": true,
+     "choice_group": "a4.choice.karui_lesson"
+    }
+   ],
+   "troop_unlocks": [],
+   "evidence": [
+    "completed",
+    "reward_claimed"
+   ],
+   "sources": [
+    "poe2db-quest",
+    "outputlag-permanent-buffs",
+    "poe2db-act-4"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "high",
+   "notes": "OPiest: Kaimana moves to the Karui ship in Kingsmarch after the act."
+  },
+  {
+   "id": "a4.quest.whakapanu_island",
+   "name": "Whakapanu Island",
+   "category": "side_quest",
+   "act": 4,
+   "mandatory": false,
+   "patch_min": null,
+   "patch_max": null,
+   "area_ids": [
+    "G4_3_1",
+    "G4_3_2"
+   ],
+   "aliases": [],
+   "location": null,
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "completed",
+    "reward_claimed"
+   ],
+   "sources": [
+    "poe2db-quest"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": "PoE2DB quest type: Optional."
+  },
+  {
+   "id": "a4.quest.dark_mists",
+   "name": "Dark Mists",
+   "category": "story_quest",
+   "act": 4,
+   "mandatory": null,
+   "patch_min": null,
+   "patch_max": null,
+   "area_ids": [
+    "G4_2_2",
+    "G4_2_1"
+   ],
+   "aliases": [
+    "Mist-shrouded Tome"
+   ],
+   "location": "Journey's End (Kedge Bay): kill Captain Hartlin, free Freya Hartlin, kill Omniphobia, speak to Tujen",
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [
+    {
+     "id": "a4.reward.mist_shrouded_tome",
+     "type": "weapon_set_points",
+     "amount": 2,
+     "detail": "Mist-shrouded Tome: 2 Weapon Set Passive Skill Points",
+     "permanent": true,
+     "choice_group": null
+    }
+   ],
+   "troop_unlocks": [],
+   "evidence": [
+    "completed",
+    "reward_claimed"
+   ],
+   "sources": [
+    "poe2db-quest",
+    "outputlag-permanent-buffs",
+    "poe2db-act-4"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "high",
+   "notes": null
+  },
+  {
+   "id": "a4.quest.fate_of_the_vaal",
+   "name": "Fate of the Vaal",
+   "category": "story_quest",
+   "act": 4,
+   "mandatory": null,
+   "patch_min": null,
+   "patch_max": null,
+   "area_ids": [],
+   "aliases": [],
+   "location": null,
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "completed",
+    "reward_claimed"
+   ],
+   "sources": [
+    "poe2db-quest"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": "PoE2DB quest type: Normal."
+  },
+  {
+   "id": "a4.quest.land_of_the_kin",
+   "name": "Land of the Kin",
+   "category": "story_quest",
+   "act": 4,
+   "mandatory": null,
+   "patch_min": null,
+   "patch_max": null,
+   "area_ids": [
+    "G4_1_1",
+    "G4_1_2"
+   ],
+   "aliases": [],
+   "location": null,
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "completed",
+    "reward_claimed"
+   ],
+   "sources": [
+    "poe2db-quest"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": "PoE2DB quest type: Normal."
+  },
+  {
+   "id": "a4.quest.shrike_island",
+   "name": "Shrike Island",
+   "category": "story_quest",
+   "act": 4,
+   "mandatory": null,
+   "patch_min": null,
+   "patch_max": null,
+   "area_ids": [
+    "G4_7"
+   ],
+   "aliases": [],
+   "location": null,
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "completed",
+    "reward_claimed"
+   ],
+   "sources": [
+    "poe2db-quest"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": "PoE2DB quest type: Normal."
+  },
+  {
+   "id": "a4.quest.the_search",
+   "name": "The Search",
+   "category": "story_quest",
+   "act": 4,
+   "mandatory": true,
+   "patch_min": null,
+   "patch_max": null,
+   "area_ids": [
+    "G4_town"
+   ],
+   "aliases": [],
+   "location": null,
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "completed",
+    "reward_claimed"
+   ],
+   "sources": [
+    "poe2db-quest"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": "PoE2DB quest type: Normal."
+  },
+  {
+   "id": "a4.quest.utopia",
+   "name": "Utopia",
+   "category": "story_quest",
+   "act": 4,
+   "mandatory": null,
+   "patch_min": null,
+   "patch_max": null,
+   "area_ids": [
+    "G4_8a",
+    "G4_10"
+   ],
+   "aliases": [],
+   "location": null,
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "completed",
+    "reward_claimed"
+   ],
+   "sources": [
+    "poe2db-quest"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": "PoE2DB quest type: Normal."
+  },
+  {
+   "id": "a4.waypoint.abandoned_prison",
+   "name": "Abandoned Prison",
+   "category": "waypoint",
+   "act": 4,
+   "mandatory": false,
+   "patch_min": null,
+   "patch_max": null,
+   "area_ids": [
+    "G4_5_1"
+   ],
+   "aliases": [],
+   "location": "Abandoned Prison",
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "waypoint_unlocked"
+   ],
+   "sources": [
+    "poe2db-act-4"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": null
+  },
+  {
+   "id": "a4.waypoint.arastas",
+   "name": "Arastas",
+   "category": "waypoint",
+   "act": 4,
+   "mandatory": false,
+   "patch_min": null,
+   "patch_max": null,
+   "area_ids": [
+    "G4_8a"
+   ],
+   "aliases": [],
+   "location": "Arastas",
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "waypoint_unlocked"
+   ],
+   "sources": [
+    "poe2db-act-4"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": null
+  },
+  {
+   "id": "a4.waypoint.eye_of_hinekora",
+   "name": "Eye of Hinekora",
+   "category": "waypoint",
+   "act": 4,
+   "mandatory": false,
+   "patch_min": null,
+   "patch_max": null,
+   "area_ids": [
+    "G4_4_1"
+   ],
+   "aliases": [],
+   "location": "Eye of Hinekora",
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "waypoint_unlocked"
+   ],
+   "sources": [
+    "poe2db-act-4"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": null
+  },
+  {
+   "id": "a4.waypoint.halls_of_the_dead",
+   "name": "Halls of the Dead",
+   "category": "waypoint",
+   "act": 4,
+   "mandatory": false,
+   "patch_min": null,
+   "patch_max": null,
+   "area_ids": [
+    "G4_4_2"
+   ],
+   "aliases": [],
+   "location": "Halls of the Dead",
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "waypoint_unlocked"
+   ],
+   "sources": [
+    "poe2db-act-4"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": null
+  },
+  {
+   "id": "a4.waypoint.heart_of_the_tribe",
+   "name": "Heart of the Tribe",
+   "category": "waypoint",
+   "act": 4,
+   "mandatory": false,
+   "patch_min": null,
+   "patch_max": null,
+   "area_ids": [
+    "G4_11_2"
+   ],
+   "aliases": [],
+   "location": "Heart of the Tribe",
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "waypoint_unlocked"
+   ],
+   "sources": [
+    "poe2db-act-4"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": null
+  },
+  {
+   "id": "a4.waypoint.isle_of_kin",
+   "name": "Isle of Kin",
+   "category": "waypoint",
+   "act": 4,
+   "mandatory": false,
+   "patch_min": null,
+   "patch_max": null,
+   "area_ids": [
+    "G4_1_1"
+   ],
+   "aliases": [],
+   "location": "Isle of Kin",
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "waypoint_unlocked"
+   ],
+   "sources": [
+    "poe2db-act-4"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": null
+  },
+  {
+   "id": "a4.waypoint.journeys_end",
+   "name": "Journey's End",
+   "category": "waypoint",
+   "act": 4,
+   "mandatory": false,
+   "patch_min": null,
+   "patch_max": null,
+   "area_ids": [
+    "G4_2_2"
+   ],
+   "aliases": [],
+   "location": "Journey's End",
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "waypoint_unlocked"
+   ],
+   "sources": [
+    "poe2db-act-4"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": null
+  },
+  {
+   "id": "a4.waypoint.kedge_bay",
+   "name": "Kedge Bay",
+   "category": "waypoint",
+   "act": 4,
+   "mandatory": false,
+   "patch_min": null,
+   "patch_max": null,
+   "area_ids": [
+    "G4_2_1"
+   ],
+   "aliases": [],
+   "location": "Kedge Bay",
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "waypoint_unlocked"
+   ],
+   "sources": [
+    "poe2db-act-4"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": null
+  },
+  {
+   "id": "a4.waypoint.ngakanu",
+   "name": "Ngakanu",
+   "category": "waypoint",
+   "act": 4,
+   "mandatory": false,
+   "patch_min": null,
+   "patch_max": null,
+   "area_ids": [
+    "G4_11_1a"
+   ],
+   "aliases": [],
+   "location": "Ngakanu",
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "waypoint_unlocked"
+   ],
+   "sources": [
+    "poe2db-act-4"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": null
+  },
+  {
+   "id": "a4.waypoint.plunders_point",
+   "name": "Plunder's Point",
+   "category": "waypoint",
+   "act": 4,
+   "mandatory": false,
+   "patch_min": null,
+   "patch_max": null,
+   "area_ids": [
+    "G4_13"
+   ],
+   "aliases": [],
+   "location": "Plunder's Point",
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "waypoint_unlocked"
+   ],
+   "sources": [
+    "poe2db-act-4"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": null
+  },
+  {
+   "id": "a4.waypoint.shrike_island",
+   "name": "Shrike Island",
+   "category": "waypoint",
+   "act": 4,
+   "mandatory": false,
+   "patch_min": null,
+   "patch_max": null,
+   "area_ids": [
+    "G4_7"
+   ],
+   "aliases": [],
+   "location": "Shrike Island",
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "waypoint_unlocked"
+   ],
+   "sources": [
+    "poe2db-act-4"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": null
+  },
+  {
+   "id": "a4.waypoint.singing_caverns",
+   "name": "Singing Caverns",
+   "category": "waypoint",
+   "act": 4,
+   "mandatory": false,
+   "patch_min": null,
+   "patch_max": null,
+   "area_ids": [
+    "G4_3_2"
+   ],
+   "aliases": [],
+   "location": "Singing Caverns",
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "waypoint_unlocked"
+   ],
+   "sources": [
+    "poe2db-act-4"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": null
+  },
+  {
+   "id": "a4.waypoint.solitary_confinement",
+   "name": "Solitary Confinement",
+   "category": "waypoint",
+   "act": 4,
+   "mandatory": false,
+   "patch_min": null,
+   "patch_max": null,
+   "area_ids": [
+    "G4_5_2"
+   ],
+   "aliases": [],
+   "location": "Solitary Confinement",
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "waypoint_unlocked"
+   ],
+   "sources": [
+    "poe2db-act-4"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": null
+  },
+  {
+   "id": "a4.waypoint.the_excavation",
+   "name": "The Excavation",
+   "category": "waypoint",
+   "act": 4,
+   "mandatory": false,
+   "patch_min": null,
+   "patch_max": null,
+   "area_ids": [
+    "G4_10"
+   ],
+   "aliases": [],
+   "location": "The Excavation",
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "waypoint_unlocked"
+   ],
+   "sources": [
+    "poe2db-act-4"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": null
+  },
+  {
+   "id": "a4.waypoint.trial_of_the_ancestors",
+   "name": "Trial of the Ancestors",
+   "category": "waypoint",
+   "act": 4,
+   "mandatory": false,
+   "patch_min": null,
+   "patch_max": null,
+   "area_ids": [
+    "G4_4_3"
+   ],
+   "aliases": [],
+   "location": "Trial of the Ancestors",
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "waypoint_unlocked"
+   ],
+   "sources": [
+    "poe2db-act-4"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": null
+  },
+  {
+   "id": "a4.waypoint.volcanic_warrens",
+   "name": "Volcanic Warrens",
+   "category": "waypoint",
+   "act": 4,
+   "mandatory": false,
+   "patch_min": null,
+   "patch_max": null,
+   "area_ids": [
+    "G4_1_2"
+   ],
+   "aliases": [],
+   "location": "Volcanic Warrens",
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "waypoint_unlocked"
+   ],
+   "sources": [
+    "poe2db-act-4"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": null
+  },
+  {
+   "id": "a4.waypoint.whakapanu_island",
+   "name": "Whakapanu Island",
+   "category": "waypoint",
+   "act": 4,
+   "mandatory": false,
+   "patch_min": null,
+   "patch_max": null,
+   "area_ids": [
+    "G4_3_1"
+   ],
+   "aliases": [],
+   "location": "Whakapanu Island",
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "waypoint_unlocked"
+   ],
+   "sources": [
+    "poe2db-act-4"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": null
+  },
+  {
+   "id": "a5.boss.armando_the_showman",
+   "name": "Armando, the Showman",
+   "category": "boss",
+   "act": 5,
+   "mandatory": false,
+   "patch_min": "1.0",
+   "patch_max": null,
+   "area_ids": [
+    "G5_4"
+   ],
+   "aliases": [],
+   "location": "Den of Pleasure",
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "victory",
+    "completed",
+    "reward_claimed"
+   ],
+   "sources": [
+    "poe2db-act-5"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": "Book reward is tracked on a5.quest.pleasure_and_pain."
+  },
+  {
+   "id": "a5.boss.lumerius_the_saviour",
+   "name": "Lumerius, the Saviour",
+   "category": "boss",
+   "act": 5,
+   "mandatory": true,
+   "patch_min": "1.0",
+   "patch_max": null,
+   "area_ids": [
+    "G5_16"
+   ],
+   "aliases": [
+    "Lumerius, Bringer of Utopia"
+   ],
+   "location": "Square of the Saviour",
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "victory",
+    "completed",
+    "reward_claimed"
+   ],
+   "sources": [
+    "poe2db-act-5",
+    "outputlag-permanent-buffs"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "high",
+   "notes": "Act boss (PoE2DB world map act boss icon)."
+  },
+  {
+   "id": "a5.boss.magnus_gavel_of_the_saviour",
+   "name": "Magnus, Gavel of the Saviour",
+   "category": "boss",
+   "act": 5,
+   "mandatory": null,
+   "patch_min": "1.0",
+   "patch_max": null,
+   "area_ids": [
+    "G5_15"
+   ],
+   "aliases": [],
+   "location": "Noble Terraces",
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "victory",
+    "completed",
+    "reward_claimed"
+   ],
+   "sources": [
+    "poe2db-act-5"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": null
+  },
+  {
+   "id": "a5.boss.nero_pontifex_of_utopia",
+   "name": "Nero, Pontifex of Utopia",
+   "category": "boss",
+   "act": 5,
+   "mandatory": null,
+   "patch_min": "1.0",
+   "patch_max": null,
+   "area_ids": [
+    "G5_14"
+   ],
+   "aliases": [],
+   "location": "The Procession Hall",
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "victory",
+    "completed",
+    "reward_claimed"
+   ],
+   "sources": [
+    "poe2db-act-5"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": null
+  },
+  {
+   "id": "a5.boss.odyg_the_watch_sergeant",
+   "name": "Odyg, the Watch Sergeant",
+   "category": "boss",
+   "act": 5,
+   "mandatory": null,
+   "patch_min": "1.0",
+   "patch_max": null,
+   "area_ids": [
+    "G5_1"
+   ],
+   "aliases": [],
+   "location": "Oriath Harbour",
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "victory",
+    "completed",
+    "reward_claimed"
+   ],
+   "sources": [
+    "poe2db-act-5"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": null
+  },
+  {
+   "id": "a5.boss.paulius_protector_of_the_nine",
+   "name": "Paulius, Protector of the Nine",
+   "category": "boss",
+   "act": 5,
+   "mandatory": null,
+   "patch_min": "1.0",
+   "patch_max": null,
+   "area_ids": [
+    "G5_13"
+   ],
+   "aliases": [],
+   "location": "Cradle of the Nine",
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "victory",
+    "completed",
+    "reward_claimed"
+   ],
+   "sources": [
+    "poe2db-act-5"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": null
+  },
+  {
+   "id": "a5.boss.phanos_last_disciple_of_auria",
+   "name": "Phanos, Last Disciple of Auria",
+   "category": "boss",
+   "act": 5,
+   "mandatory": null,
+   "patch_min": "1.0",
+   "patch_max": null,
+   "area_ids": [
+    "G5_7"
+   ],
+   "aliases": [],
+   "location": "Eternal Pantheon",
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "victory",
+    "completed",
+    "reward_claimed"
+   ],
+   "sources": [
+    "poe2db-act-5"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": null
+  },
+  {
+   "id": "a5.boss.siro_the_tortured_beast",
+   "name": "Siro, the Tortured Beast",
+   "category": "boss",
+   "act": 5,
+   "mandatory": null,
+   "patch_min": "1.0",
+   "patch_max": null,
+   "area_ids": [
+    "G5_11"
+   ],
+   "aliases": [],
+   "location": "Estate of the High Templar",
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "victory",
+    "completed",
+    "reward_claimed"
+   ],
+   "sources": [
+    "poe2db-act-5"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": null
+  },
+  {
+   "id": "a5.boss.the_profane_colossus",
+   "name": "The Profane Colossus",
+   "category": "boss",
+   "act": 5,
+   "mandatory": null,
+   "patch_min": "1.0",
+   "patch_max": null,
+   "area_ids": [
+    "G5_5"
+   ],
+   "aliases": [],
+   "location": "Plaza of Patrons",
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "victory",
+    "completed",
+    "reward_claimed"
+   ],
+   "sources": [
+    "poe2db-act-5"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": null
+  },
+  {
+   "id": "a5.boss.the_vermin_lord",
+   "name": "The Vermin Lord",
+   "category": "boss",
+   "act": 5,
+   "mandatory": null,
+   "patch_min": "1.0",
+   "patch_max": null,
+   "area_ids": [
+    "G5_3_1"
+   ],
+   "aliases": [],
+   "location": "The Cisterns",
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "victory",
+    "completed",
+    "reward_claimed"
+   ],
+   "sources": [
+    "poe2db-act-5"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": null
+  },
+  {
+   "id": "a5.boss.thrax_cyclops_of_trarthus",
+   "name": "Thrax, Cyclops of Trarthus",
+   "category": "boss",
+   "act": 5,
+   "mandatory": false,
+   "patch_min": "1.0",
+   "patch_max": null,
+   "area_ids": [
+    "G5_6"
+   ],
+   "aliases": [],
+   "location": "The Grand Arena",
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "victory",
+    "completed",
+    "reward_claimed"
+   ],
+   "sources": [
+    "poe2db-act-5"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": "Book reward is tracked on a5.quest.dear_veronica."
+  },
+  {
+   "id": "a5.boss.ursea_matron_of_the_slumborn",
+   "name": "Ursea, Matron of the Slumborn",
+   "category": "boss",
+   "act": 5,
+   "mandatory": null,
+   "patch_min": "1.0",
+   "patch_max": null,
+   "area_ids": [
+    "G5_2"
+   ],
+   "aliases": [],
+   "location": "Slums of Theopolis",
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "victory",
+    "completed",
+    "reward_claimed"
+   ],
+   "sources": [
+    "poe2db-act-5"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": null
+  },
+  {
+   "id": "a5.conquerors.blood_beneath_the_tombs",
+   "name": "Blood Beneath the Tombs",
+   "category": "conquerors_mission",
+   "act": 5,
+   "mandatory": false,
+   "patch_min": "1.0",
+   "patch_max": null,
+   "area_ids": [],
+   "aliases": [
+    "Blood Basin"
+   ],
+   "location": null,
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "completed"
+   ],
+   "sources": [
+    "outputlag-league-quests"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": "Varric quest without a battle: use the Blood Basin and kill the Sanguar Acolyte. Area not verified."
+  },
+  {
+   "id": "a5.conquerors.enslavement_quarry",
+   "name": "Enslavement Quarry",
+   "category": "conquerors_mission",
+   "act": 5,
+   "mandatory": false,
+   "patch_min": "1.0",
+   "patch_max": null,
+   "area_ids": [
+    "Conquerors_QuarryCamp"
+   ],
+   "aliases": [
+    "A Call to Arms"
+   ],
+   "location": null,
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "victory",
+    "completed"
+   ],
+   "sources": [
+    "outputlag-league-quests",
+    "poe2db-act-5"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": "Battle in Varric's quest A Call to Arms. Commander: Valen, the Dread Carnifex. Reward: Quarry Key, Treasury."
+  },
+  {
+   "id": "a5.conquerors.garrisoned_estate",
+   "name": "Garrisoned Estate",
+   "category": "conquerors_mission",
+   "act": 5,
+   "mandatory": false,
+   "patch_min": "1.0",
+   "patch_max": null,
+   "area_ids": [
+    "Conquerors_EstateSiege"
+   ],
+   "aliases": [
+    "Eternal Servants"
+   ],
+   "location": null,
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "victory",
+    "completed"
+   ],
+   "sources": [
+    "outputlag-league-quests",
+    "poe2db-act-5"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": "Battle in Varric's quest Eternal Servants. Commander: Tirox, Gemling Commander. Reward: Estate Key, Treasury."
+  },
+  {
+   "id": "a5.conquerors.heretical_temple",
+   "name": "Heretical Temple",
+   "category": "conquerors_mission",
+   "act": 5,
+   "mandatory": false,
+   "patch_min": "1.0",
+   "patch_max": null,
+   "area_ids": [
+    "Conquerors_Temples"
+   ],
+   "aliases": [
+    "Eternal Servants"
+   ],
+   "location": null,
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "victory",
+    "completed"
+   ],
+   "sources": [
+    "outputlag-league-quests",
+    "poe2db-act-5"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": "Battle in Varric's quest Eternal Servants. Commander: Kyros, the Ruptured. Reward: Temple Key, Treasury."
+  },
+  {
+   "id": "a5.conquerors.twilight_watchtower",
+   "name": "Twilight Watchtower",
+   "category": "conquerors_mission",
+   "act": 5,
+   "mandatory": false,
+   "patch_min": "1.0",
+   "patch_max": null,
+   "area_ids": [
+    "Conquerors_Lighthouse"
+   ],
+   "aliases": [
+    "A Call to Arms"
+   ],
+   "location": null,
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "victory",
+    "completed"
+   ],
+   "sources": [
+    "outputlag-league-quests",
+    "poe2db-act-5"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": "Battle in Varric's quest A Call to Arms. Commander: Pruvius, the Unbroken. Reward: Watchtower Key, Treasury."
+  },
+  {
+   "id": "a5.quest.dear_veronica",
+   "name": "Dear Veronica",
+   "category": "side_quest",
+   "act": 5,
+   "mandatory": false,
+   "patch_min": "1.0",
+   "patch_max": null,
+   "area_ids": [
+    "G5_6"
+   ],
+   "aliases": [],
+   "location": "The Grand Arena: summon Cedrus, kill Thrax, Cyclops of Trarthus, pick up Veronica",
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [
+    {
+     "id": "a5.reward.thrax_book",
+     "type": "weapon_set_points",
+     "amount": 2,
+     "detail": "Book of Specialisation: 2 Weapon Set Passive Skill Points",
+     "permanent": true,
+     "choice_group": null
+    }
+   ],
+   "troop_unlocks": [],
+   "evidence": [
+    "completed",
+    "reward_claimed"
+   ],
+   "sources": [
+    "poe2db-quest",
+    "outputlag-permanent-buffs",
+    "poe2db-act-5"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "high",
+   "notes": null
+  },
+  {
+   "id": "a5.quest.pleasure_and_pain",
+   "name": "Pleasure and Pain",
+   "category": "side_quest",
+   "act": 5,
+   "mandatory": false,
+   "patch_min": "1.0",
+   "patch_max": null,
+   "area_ids": [
+    "G5_4"
+   ],
+   "aliases": [],
+   "location": "Den of Pleasure: kill Armando, the Showman in the Theater of Flesh",
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [
+    {
+     "id": "a5.reward.armando_book",
+     "type": "weapon_set_points",
+     "amount": 2,
+     "detail": "Book of Specialisation: 2 Weapon Set Passive Skill Points",
+     "permanent": true,
+     "choice_group": null
+    }
+   ],
+   "troop_unlocks": [],
+   "evidence": [
+    "completed",
+    "reward_claimed"
+   ],
+   "sources": [
+    "outputlag-permanent-buffs",
+    "poe2db-act-5",
+    "poe2db-quest"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": "PoE2DB quest reward lists Rogue's Marker x5; the book is from Outputlag and the PoE2DB world map upgrade icon on the Theater of Flesh."
+  },
+  {
+   "id": "a5.quest.restoring_the_supply",
+   "name": "Restoring the Supply",
+   "category": "side_quest",
+   "act": 5,
+   "mandatory": false,
+   "patch_min": "1.0",
+   "patch_max": null,
+   "area_ids": [
+    "G5_3_1"
+   ],
+   "aliases": [
+    "Mysterious Vial"
+   ],
+   "location": "The Cisterns: talk to Elwynian, destroy the Roach Nests on the Waterwheel",
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [
+    {
+     "id": "a5.reward.mysterious_vial",
+     "type": "life",
+     "amount": 5,
+     "detail": "5% increased maximum Life",
+     "permanent": true,
+     "choice_group": null
+    }
+   ],
+   "troop_unlocks": [],
+   "evidence": [
+    "completed",
+    "reward_claimed"
+   ],
+   "sources": [
+    "poe2db-quest",
+    "outputlag-permanent-buffs",
+    "poe2db-act-5"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "high",
+   "notes": "Outputlag: characters that already have Molten One's Gift from Early Access most likely get it here instead of the vial."
+  },
+  {
+   "id": "a5.quest.the_blighted",
+   "name": "The Blighted",
+   "category": "side_quest",
+   "act": 5,
+   "mandatory": false,
+   "patch_min": "1.0",
+   "patch_max": null,
+   "area_ids": [
+    "G5_8_2",
+    "G5_8_1"
+   ],
+   "aliases": [
+    "Gemcrust Skull"
+   ],
+   "location": "Blighted Crypt, off the Hallowed Tombs",
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [
+    {
+     "id": "a5.reward.gemcrust_skull",
+     "type": "spirit",
+     "amount": 40,
+     "detail": "+40 to Spirit",
+     "permanent": true,
+     "choice_group": null
+    }
+   ],
+   "troop_unlocks": [],
+   "evidence": [
+    "completed",
+    "reward_claimed"
+   ],
+   "sources": [
+    "poe2db-quest",
+    "outputlag-permanent-buffs",
+    "poe2db-act-5"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "high",
+   "notes": null
+  },
+  {
+   "id": "a5.quest.the_rat_eater",
+   "name": "The Rat Eater",
+   "category": "side_quest",
+   "act": 5,
+   "mandatory": false,
+   "patch_min": "1.0",
+   "patch_max": null,
+   "area_ids": [
+    "G5_12"
+   ],
+   "aliases": [],
+   "location": null,
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "completed",
+    "reward_claimed"
+   ],
+   "sources": [
+    "poe2db-quest"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": "PoE2DB quest type: Optional. The Deranged Man (Rafe) in the Makeshift Prison, The Undercroft, points to the Blighted Crypt and the Den of Pleasure (Outputlag)."
+  },
+  {
+   "id": "a5.quest.infiltrating_oriath",
+   "name": "Infiltrating Oriath",
+   "category": "story_quest",
+   "act": 5,
+   "mandatory": null,
+   "patch_min": "1.0",
+   "patch_max": null,
+   "area_ids": [],
+   "aliases": [],
+   "location": null,
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "completed",
+    "reward_claimed"
+   ],
+   "sources": [
+    "poe2db-quest"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": "PoE2DB quest type: Normal."
+  },
+  {
+   "id": "a5.quest.pinned_down",
+   "name": "Pinned Down",
+   "category": "story_quest",
+   "act": 5,
+   "mandatory": null,
+   "patch_min": "1.0",
+   "patch_max": null,
+   "area_ids": [],
+   "aliases": [],
+   "location": null,
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "completed",
+    "reward_claimed"
+   ],
+   "sources": [
+    "poe2db-quest"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": "PoE2DB quest type: Normal."
+  },
+  {
+   "id": "a5.quest.the_siege_of_oriath",
+   "name": "The Siege of Oriath",
+   "category": "story_quest",
+   "act": 5,
+   "mandatory": true,
+   "patch_min": "1.0",
+   "patch_max": null,
+   "area_ids": [
+    "G5_1"
+   ],
+   "aliases": [],
+   "location": null,
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "completed",
+    "reward_claimed"
+   ],
+   "sources": [
+    "poe2db-quest"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": "PoE2DB quest type: Normal."
+  },
+  {
+   "id": "a5.waypoint.blighted_crypt",
+   "name": "Blighted Crypt",
+   "category": "waypoint",
+   "act": 5,
+   "mandatory": false,
+   "patch_min": "1.0",
+   "patch_max": null,
+   "area_ids": [
+    "G5_8_2"
+   ],
+   "aliases": [],
+   "location": "Blighted Crypt",
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "waypoint_unlocked"
+   ],
+   "sources": [
+    "poe2db-act-5"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": null
+  },
+  {
+   "id": "a5.waypoint.cradle_of_the_nine",
+   "name": "Cradle of the Nine",
+   "category": "waypoint",
+   "act": 5,
+   "mandatory": false,
+   "patch_min": "1.0",
+   "patch_max": null,
+   "area_ids": [
+    "G5_13"
+   ],
+   "aliases": [],
+   "location": "Cradle of the Nine",
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "waypoint_unlocked"
+   ],
+   "sources": [
+    "poe2db-act-5"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": null
+  },
+  {
+   "id": "a5.waypoint.den_of_pleasure",
+   "name": "Den of Pleasure",
+   "category": "waypoint",
+   "act": 5,
+   "mandatory": false,
+   "patch_min": "1.0",
+   "patch_max": null,
+   "area_ids": [
+    "G5_4"
+   ],
+   "aliases": [],
+   "location": "Den of Pleasure",
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "waypoint_unlocked"
+   ],
+   "sources": [
+    "poe2db-act-5"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": null
+  },
+  {
+   "id": "a5.waypoint.estate_of_the_high_templar",
+   "name": "Estate of the High Templar",
+   "category": "waypoint",
+   "act": 5,
+   "mandatory": false,
+   "patch_min": "1.0",
+   "patch_max": null,
+   "area_ids": [
+    "G5_11"
+   ],
+   "aliases": [],
+   "location": "Estate of the High Templar",
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "waypoint_unlocked"
+   ],
+   "sources": [
+    "poe2db-act-5"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": null
+  },
+  {
+   "id": "a5.waypoint.eternal_pantheon",
+   "name": "Eternal Pantheon",
+   "category": "waypoint",
+   "act": 5,
+   "mandatory": false,
+   "patch_min": "1.0",
+   "patch_max": null,
+   "area_ids": [
+    "G5_7"
+   ],
+   "aliases": [],
+   "location": "Eternal Pantheon",
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "waypoint_unlocked"
+   ],
+   "sources": [
+    "poe2db-act-5"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": null
+  },
+  {
+   "id": "a5.waypoint.fallen_estates",
+   "name": "Fallen Estates",
+   "category": "waypoint",
+   "act": 5,
+   "mandatory": false,
+   "patch_min": "1.0",
+   "patch_max": null,
+   "area_ids": [
+    "G5_10"
+   ],
+   "aliases": [],
+   "location": "Fallen Estates",
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "waypoint_unlocked"
+   ],
+   "sources": [
+    "poe2db-act-5"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": null
+  },
+  {
+   "id": "a5.waypoint.gardens_of_cecilia",
+   "name": "Gardens of Cecilia",
+   "category": "waypoint",
+   "act": 5,
+   "mandatory": false,
+   "patch_min": "1.0",
+   "patch_max": null,
+   "area_ids": [
+    "G5_9"
+   ],
+   "aliases": [],
+   "location": "Gardens of Cecilia",
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "waypoint_unlocked"
+   ],
+   "sources": [
+    "poe2db-act-5"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": null
+  },
+  {
+   "id": "a5.waypoint.noble_terraces",
+   "name": "Noble Terraces",
+   "category": "waypoint",
+   "act": 5,
+   "mandatory": false,
+   "patch_min": "1.0",
+   "patch_max": null,
+   "area_ids": [
+    "G5_15"
+   ],
+   "aliases": [],
+   "location": "Noble Terraces",
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "waypoint_unlocked"
+   ],
+   "sources": [
+    "poe2db-act-5"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": null
+  },
+  {
+   "id": "a5.waypoint.oriath_harbour",
+   "name": "Oriath Harbour",
+   "category": "waypoint",
+   "act": 5,
+   "mandatory": false,
+   "patch_min": "1.0",
+   "patch_max": null,
+   "area_ids": [
+    "G5_1"
+   ],
+   "aliases": [],
+   "location": "Oriath Harbour",
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "waypoint_unlocked"
+   ],
+   "sources": [
+    "poe2db-act-5"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": null
+  },
+  {
+   "id": "a5.waypoint.plaza_of_patrons",
+   "name": "Plaza of Patrons",
+   "category": "waypoint",
+   "act": 5,
+   "mandatory": false,
+   "patch_min": "1.0",
+   "patch_max": null,
+   "area_ids": [
+    "G5_5"
+   ],
+   "aliases": [],
+   "location": "Plaza of Patrons",
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "waypoint_unlocked"
+   ],
+   "sources": [
+    "poe2db-act-5"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": null
+  },
+  {
+   "id": "a5.waypoint.square_of_the_saviour",
+   "name": "Square of the Saviour",
+   "category": "waypoint",
+   "act": 5,
+   "mandatory": false,
+   "patch_min": "1.0",
+   "patch_max": null,
+   "area_ids": [
+    "G5_16"
+   ],
+   "aliases": [],
+   "location": "Square of the Saviour",
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "waypoint_unlocked"
+   ],
+   "sources": [
+    "poe2db-act-5"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": null
+  },
+  {
+   "id": "a5.waypoint.the_cisterns",
+   "name": "The Cisterns",
+   "category": "waypoint",
+   "act": 5,
+   "mandatory": false,
+   "patch_min": "1.0",
+   "patch_max": null,
+   "area_ids": [
+    "G5_3_1"
+   ],
+   "aliases": [],
+   "location": "The Cisterns",
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "waypoint_unlocked"
+   ],
+   "sources": [
+    "poe2db-act-5"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": null
+  },
+  {
+   "id": "a5.waypoint.the_grand_arena",
+   "name": "The Grand Arena",
+   "category": "waypoint",
+   "act": 5,
+   "mandatory": false,
+   "patch_min": "1.0",
+   "patch_max": null,
+   "area_ids": [
+    "G5_6"
+   ],
+   "aliases": [],
+   "location": "The Grand Arena",
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "waypoint_unlocked"
+   ],
+   "sources": [
+    "poe2db-act-5"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": null
+  },
+  {
+   "id": "a5.waypoint.the_hallowed_tombs",
+   "name": "The Hallowed Tombs",
+   "category": "waypoint",
+   "act": 5,
+   "mandatory": false,
+   "patch_min": "1.0",
+   "patch_max": null,
+   "area_ids": [
+    "G5_8_1"
+   ],
+   "aliases": [],
+   "location": "The Hallowed Tombs",
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "waypoint_unlocked"
+   ],
+   "sources": [
+    "poe2db-act-5"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": null
+  },
+  {
+   "id": "a5.waypoint.the_procession_hall",
+   "name": "The Procession Hall",
+   "category": "waypoint",
+   "act": 5,
+   "mandatory": false,
+   "patch_min": "1.0",
+   "patch_max": null,
+   "area_ids": [
+    "G5_14"
+   ],
+   "aliases": [],
+   "location": "The Procession Hall",
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "waypoint_unlocked"
+   ],
+   "sources": [
+    "poe2db-act-5"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": null
+  },
+  {
+   "id": "a5.waypoint.the_undercroft",
+   "name": "The Undercroft",
+   "category": "waypoint",
+   "act": 5,
+   "mandatory": false,
+   "patch_min": "1.0",
+   "patch_max": null,
+   "area_ids": [
+    "G5_12"
+   ],
+   "aliases": [],
+   "location": "The Undercroft",
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "waypoint_unlocked"
+   ],
+   "sources": [
+    "poe2db-act-5"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": null
+  },
+  {
+   "id": "a6.boss.asala_the_divine_sekhema",
+   "name": "Asala, the Divine Sekhema",
+   "category": "boss",
+   "act": 6,
+   "mandatory": null,
+   "patch_min": "1.0",
+   "patch_max": null,
+   "area_ids": [
+    "G6_2"
+   ],
+   "aliases": [],
+   "location": "Asala's Dream",
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "victory",
+    "completed",
+    "reward_claimed"
+   ],
+   "sources": [
+    "poe2db-act-6"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": null
+  },
+  {
+   "id": "a6.boss.doryani_the_prodigium",
+   "name": "Doryani, the Prodigium",
+   "category": "boss",
+   "act": 6,
+   "mandatory": null,
+   "patch_min": "1.0",
+   "patch_max": null,
+   "area_ids": [
+    "G6_3"
+   ],
+   "aliases": [],
+   "location": "Doryani's Dream",
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "victory",
+    "completed",
+    "reward_claimed"
+   ],
+   "sources": [
+    "poe2db-act-6"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": null
+  },
+  {
+   "id": "a6.boss.oriana_the_fractured",
+   "name": "Oriana, the Fractured",
+   "category": "boss",
+   "act": 6,
+   "mandatory": null,
+   "patch_min": "1.0",
+   "patch_max": null,
+   "area_ids": [
+    "G6_5"
+   ],
+   "aliases": [],
+   "location": "Oriana's Dream, Church of the Fractured",
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [
+    {
+     "id": "a6.reward.oriana_book",
+     "type": "weapon_set_points",
+     "amount": 2,
+     "detail": "Book of Specialisation: 2 Weapon Set Passive Skill Points",
+     "permanent": true,
+     "choice_group": null
+    }
+   ],
+   "troop_unlocks": [],
+   "evidence": [
+    "victory",
+    "completed",
+    "reward_claimed"
+   ],
+   "sources": [
+    "outputlag-permanent-buffs",
+    "poe2db-act-6"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": "The book can take about 30 seconds to drop (Outputlag)."
+  },
+  {
+   "id": "a6.boss.tavakai_the_ngakuramakoi",
+   "name": "Tavakai, the Ngakuramakoi",
+   "category": "boss",
+   "act": 6,
+   "mandatory": null,
+   "patch_min": "1.0",
+   "patch_max": null,
+   "area_ids": [
+    "G6_4"
+   ],
+   "aliases": [],
+   "location": "Tavakai's Dream",
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "victory",
+    "completed",
+    "reward_claimed"
+   ],
+   "sources": [
+    "poe2db-act-6"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": null
+  },
+  {
+   "id": "a6.boss.the_beast",
+   "name": "The Beast",
+   "category": "boss",
+   "act": 6,
+   "mandatory": true,
+   "patch_min": "1.0",
+   "patch_max": null,
+   "area_ids": [
+    "G6_6_2"
+   ],
+   "aliases": [],
+   "location": "Nexus of Nightmare",
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [
+    {
+     "id": "a6.reward.the_beast_book",
+     "type": "weapon_set_points",
+     "amount": 2,
+     "detail": "Book of Specialisation: 2 Weapon Set Passive Skill Points",
+     "permanent": true,
+     "choice_group": null
+    }
+   ],
+   "troop_unlocks": [],
+   "evidence": [
+    "victory",
+    "completed",
+    "reward_claimed"
+   ],
+   "sources": [
+    "poe2db-act-6",
+    "outputlag-permanent-buffs",
+    "opiest-bonuses"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "high",
+   "notes": "Final boss. Reward is uncertain: Outputlag says The Beast drops a book; OPiest says to check the inventory after The Beast and speak to Doryani in The Ziggurat Refuge. Counted once."
+  },
+  {
+   "id": "a6.quest.saving_the_chieftain",
+   "name": "Saving the Chieftain",
+   "category": "story_quest",
+   "act": 6,
+   "mandatory": null,
+   "patch_min": "1.0",
+   "patch_max": null,
+   "area_ids": [
+    "G6_4"
+   ],
+   "aliases": [],
+   "location": null,
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "completed",
+    "reward_claimed"
+   ],
+   "sources": [
+    "poe2db-quest"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": "PoE2DB quest type: Normal."
+  },
+  {
+   "id": "a6.quest.saving_the_sekhema",
+   "name": "Saving the Sekhema",
+   "category": "story_quest",
+   "act": 6,
+   "mandatory": null,
+   "patch_min": "1.0",
+   "patch_max": null,
+   "area_ids": [
+    "G6_2"
+   ],
+   "aliases": [],
+   "location": null,
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "completed",
+    "reward_claimed"
+   ],
+   "sources": [
+    "poe2db-quest"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": "PoE2DB quest type: Normal."
+  },
+  {
+   "id": "a6.quest.saving_the_thaumaturge",
+   "name": "Saving the Thaumaturge",
+   "category": "story_quest",
+   "act": 6,
+   "mandatory": null,
+   "patch_min": "1.0",
+   "patch_max": null,
+   "area_ids": [
+    "G6_3"
+   ],
+   "aliases": [],
+   "location": null,
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "completed",
+    "reward_claimed"
+   ],
+   "sources": [
+    "poe2db-quest"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": "PoE2DB quest type: Normal."
+  },
+  {
+   "id": "a6.quest.the_edge_of_oblivion",
+   "name": "The Edge of Oblivion",
+   "category": "story_quest",
+   "act": 6,
+   "mandatory": null,
+   "patch_min": "1.0",
+   "patch_max": null,
+   "area_ids": [
+    "G6_5"
+   ],
+   "aliases": [],
+   "location": null,
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "completed",
+    "reward_claimed"
+   ],
+   "sources": [
+    "poe2db-quest"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": "PoE2DB quest type: Normal."
+  },
+  {
+   "id": "a6.waypoint.asalas_dream",
+   "name": "Asala's Dream",
+   "category": "waypoint",
+   "act": 6,
+   "mandatory": false,
+   "patch_min": "1.0",
+   "patch_max": null,
+   "area_ids": [
+    "G6_2"
+   ],
+   "aliases": [],
+   "location": "Asala's Dream",
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "waypoint_unlocked"
+   ],
+   "sources": [
+    "poe2db-act-6"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": null
+  },
+  {
+   "id": "a6.waypoint.corrupted_expanse",
+   "name": "Corrupted Expanse",
+   "category": "waypoint",
+   "act": 6,
+   "mandatory": false,
+   "patch_min": "1.0",
+   "patch_max": null,
+   "area_ids": [
+    "G6_1"
+   ],
+   "aliases": [],
+   "location": "Corrupted Expanse",
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "waypoint_unlocked"
+   ],
+   "sources": [
+    "poe2db-act-6"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": null
+  },
+  {
+   "id": "a6.waypoint.domain_of_the_beast",
+   "name": "Domain of the Beast",
+   "category": "waypoint",
+   "act": 6,
+   "mandatory": false,
+   "patch_min": "1.0",
+   "patch_max": null,
+   "area_ids": [
+    "G6_6_1"
+   ],
+   "aliases": [],
+   "location": "Domain of the Beast",
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "waypoint_unlocked"
+   ],
+   "sources": [
+    "poe2db-act-6"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": null
+  },
+  {
+   "id": "a6.waypoint.doryanis_dream",
+   "name": "Doryani's Dream",
+   "category": "waypoint",
+   "act": 6,
+   "mandatory": false,
+   "patch_min": "1.0",
+   "patch_max": null,
+   "area_ids": [
+    "G6_3"
+   ],
+   "aliases": [],
+   "location": "Doryani's Dream",
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "waypoint_unlocked"
+   ],
+   "sources": [
+    "poe2db-act-6"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": null
+  },
+  {
+   "id": "a6.waypoint.nexus_of_nightmare",
+   "name": "Nexus of Nightmare",
+   "category": "waypoint",
+   "act": 6,
+   "mandatory": false,
+   "patch_min": "1.0",
+   "patch_max": null,
+   "area_ids": [
+    "G6_6_2"
+   ],
+   "aliases": [],
+   "location": "Nexus of Nightmare",
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "waypoint_unlocked"
+   ],
+   "sources": [
+    "poe2db-act-6"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": null
+  },
+  {
+   "id": "a6.waypoint.orianas_dream",
+   "name": "Oriana's Dream",
+   "category": "waypoint",
+   "act": 6,
+   "mandatory": false,
+   "patch_min": "1.0",
+   "patch_max": null,
+   "area_ids": [
+    "G6_5"
+   ],
+   "aliases": [],
+   "location": "Oriana's Dream",
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "waypoint_unlocked"
+   ],
+   "sources": [
+    "poe2db-act-6"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": null
+  },
+  {
+   "id": "a6.waypoint.tavakais_dream",
+   "name": "Tavakai's Dream",
+   "category": "waypoint",
+   "act": 6,
+   "mandatory": false,
+   "patch_min": "1.0",
+   "patch_max": null,
+   "area_ids": [
+    "G6_4"
+   ],
+   "aliases": [],
+   "location": "Tavakai's Dream",
+   "prerequisites": [],
+   "choice_group": null,
+   "rewards": [],
+   "troop_unlocks": [],
+   "evidence": [
+    "waypoint_unlocked"
+   ],
+   "sources": [
+    "poe2db-act-6"
+   ],
+   "verified": "2026-12-16",
+   "confidence": "medium",
+   "notes": null
+  }
+ ],
+ "choice_groups": [
+  {
+   "id": "a2.choice.clan_relic",
+   "members": [
+    "a2.reward.kabala_clan_relic",
+    "a2.reward.sun_clan_relic"
+   ],
+   "pick": 1,
+   "note": "Pick the Kabala or Sun Clan bonus; the charm slot is granted either way."
+  },
+  {
+   "id": "a3.choice.venom_draught",
+   "members": [
+    "a3.reward.venom_draught_of_stone",
+    "a3.reward.venom_draught_of_the_veil",
+    "a3.reward.venom_draught_of_clarity"
+   ],
+   "pick": 1,
+   "note": "Pick one Venom Draught."
+  },
+  {
+   "id": "a4.choice.goddess_of_justice",
+   "members": [
+    "a4.reward.goddess_of_justice_life",
+    "a4.reward.goddess_of_justice_mana"
+   ],
+   "pick": 1,
+   "note": "Pick Life or Mana flask recovery."
+  },
+  {
+   "id": "a4.choice.tattoo_of_ngamahu",
+   "members": [
+    "a4.reward.strength_tattoo_of_ngamahu",
+    "a4.reward.fire_tattoo_of_ngamahu"
+   ],
+   "pick": 1,
+   "note": "Pick one tattoo bonus."
+  },
+  {
+   "id": "a4.choice.tattoo_of_tasalio",
+   "members": [
+    "a4.reward.intelligence_tattoo_of_tasalio",
+    "a4.reward.cold_tattoo_of_tasalio"
+   ],
+   "pick": 1,
+   "note": "Pick one tattoo bonus."
+  },
+  {
+   "id": "a4.choice.tattoo_of_tawhoa",
+   "members": [
+    "a4.reward.dexterity_tattoo_of_tawhoa",
+    "a4.reward.lightning_tattoo_of_tawhoa"
+   ],
+   "pick": 1,
+   "note": "Pick one tattoo bonus."
+  },
+  {
+   "id": "a4.choice.karui_lesson",
+   "members": [
+    "a4.reward.kaoms_lesson",
+    "a4.reward.rakiatas_lesson"
+   ],
+   "pick": 1,
+   "note": "Pick Kaom's or Rakiata's Lesson."
+  }
+ ],
+ "id_map": {},
+ "coverage": {
+  "1": {
+   "story_quest": "partial",
+   "side_quest": "partial",
+   "boss": "partial",
+   "optional_encounter": "partial",
+   "ascendancy_trial": "unknown",
+   "waypoint": "partial",
+   "conquerors_mission": "partial",
+   "troop_unlock": "partial"
+  },
+  "2": {
+   "story_quest": "partial",
+   "side_quest": "partial",
+   "boss": "partial",
+   "optional_encounter": "partial",
+   "ascendancy_trial": "partial",
+   "waypoint": "partial",
+   "conquerors_mission": "partial",
+   "troop_unlock": "unknown"
+  },
+  "3": {
+   "story_quest": "partial",
+   "side_quest": "partial",
+   "boss": "partial",
+   "optional_encounter": "partial",
+   "ascendancy_trial": "partial",
+   "waypoint": "partial",
+   "conquerors_mission": "partial",
+   "troop_unlock": "unknown"
+  },
+  "4": {
+   "story_quest": "partial",
+   "side_quest": "partial",
+   "boss": "partial",
+   "optional_encounter": "partial",
+   "ascendancy_trial": "unknown",
+   "waypoint": "partial",
+   "conquerors_mission": "partial",
+   "troop_unlock": "unknown"
+  },
+  "5": {
+   "story_quest": "partial",
+   "side_quest": "partial",
+   "boss": "partial",
+   "optional_encounter": "partial",
+   "ascendancy_trial": "unknown",
+   "waypoint": "partial",
+   "conquerors_mission": "partial",
+   "troop_unlock": "unknown"
+  },
+  "6": {
+   "story_quest": "partial",
+   "side_quest": "partial",
+   "boss": "partial",
+   "optional_encounter": "partial",
+   "ascendancy_trial": "unknown",
+   "waypoint": "partial",
+   "conquerors_mission": "unknown",
+   "troop_unlock": "unknown"
+  }
+ }
+}

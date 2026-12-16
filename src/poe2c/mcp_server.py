@@ -10,7 +10,7 @@ from typing import Any
 from mcp.server.mcpserver import MCPServer
 from mcp_types import ToolAnnotations
 
-from . import builds, compare, db, evaluator, gamedata, itemtext, optimizer, passivemap, pobfile, stash
+from . import builds, campaign, campaign_mcp, compare, db, evaluator, gamedata, itemtext, optimizer, passivemap, pobfile, stash
 from . import character as character_mod
 
 INSTRUCTIONS = """\
@@ -30,6 +30,10 @@ Mobalytics `.build` downloads) and character snapshots saved by Path of Building
 - Optimisation runs in the background: optimize_gear / find_upgrades / compare_builds wait up to
   `wait_seconds`, then return `run_id`; continue with get_run. `claim: optimal_in_space` means every
   combination of usable stash items was calculated; `best_tried` means it was not, say so.
+- Campaign progress (get_campaign_progress and the other campaign tools) compares the player's
+  evidence with a versioned catalog. A Client.txt area event only proves an area loaded: never
+  report a boss, quest, battle or reward as done from it. Keep `confirmed_gap` items (evidence says
+  missing) apart from checks (status unknown), and say when catalog coverage is incomplete.
 """
 
 server = MCPServer("poe2-companion", instructions=INSTRUCTIONS)
@@ -285,8 +289,9 @@ def import_character(source: str, character: str | None = None) -> dict[str, Any
 def get_status() -> dict[str, Any]:
     """Where data is stored, which game data version is loaded, the followed character and PoB
     folder, how many builds and snapshots exist, the stash per league (counts, revision, when the
-    player confirmed it complete), whether Path of Building's calculation engine is usable, and
-    recent optimisation runs."""
+    player confirmed it complete), whether Path of Building's calculation engine is usable,
+    recent optimisation runs, and campaign progress (`campaign`: catalog patch and coverage,
+    tracked characters, Client.txt files read and play sessions not yet assigned)."""
     with closing(_conn()) as conn:
         try:
             current = stash.current_league(conn)
@@ -306,7 +311,15 @@ def get_status() -> dict[str, Any]:
                       "note": "clipboard scanning is started by the player in the desktop app, never from here"},
             "engine": {k: eng.get(k) for k in ("available", "reason", "version", "engine_version", "pob_dir", "verified")},
             "optimizer": optimizer.status(conn),
+            "campaign": _campaign_status(conn),
         }
+
+
+def _campaign_status(conn: sqlite3.Connection) -> dict[str, Any]:
+    try:
+        return campaign.status(conn)
+    except (LookupError, ValueError, OSError, RuntimeError, sqlite3.Error) as e:  # never hide the rest of get_status
+        return {"error": str(e)}
 
 
 # ---------------------------------------------------------------- stash and gear
@@ -537,6 +550,11 @@ def compare_builds(snapshot_ids: list[int], objective: str = "balanced", charact
            "guide_builds": guide_builds or [], "constraints": constraints, "calc": _calc(None, resistance_penalty),
            "budget": budget}
     return _start_and_wait("compare_builds", {k: v for k, v in req.items() if v not in (None, [], {})}, wait_seconds)
+
+
+# ---------------------------------------------------------------- campaign progress (campaign_mcp.py)
+
+campaign_mcp.register(server)
 
 
 def run() -> None:

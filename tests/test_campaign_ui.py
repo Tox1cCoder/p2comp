@@ -1,0 +1,124 @@
+"""Static checks of the Tiến độ page (ui/campaign.js, ui/campaign.css): there is no browser in tests."""
+
+import re
+import shutil
+import subprocess
+from importlib import resources
+
+import pytest
+
+from poe2c import campaign_contracts, desktop
+
+UI = resources.files("poe2c") / "ui"
+JS = (UI / "campaign.js").read_text(encoding="utf-8")
+CSS = (UI / "campaign.css").read_text(encoding="utf-8")
+
+
+def _object_literal(name: str) -> str:
+    m = re.search(rf"const {name} = \{{(.*?)\n\}};", JS, re.DOTALL)
+    assert m, f"{name} not found in campaign.js"
+    return m.group(1)
+
+
+def _labels(name: str) -> dict[str, str]:
+    return dict(re.findall(r'^\s*(\w+): "([^"]+)",?$', _object_literal(name), re.MULTILINE))
+
+
+def test_page_inlines_the_campaign_screen():
+    html = desktop.page_html()
+    assert "renderCampaign" in html and ".campaign .camp-bar" in html
+    assert html.count("</script>") == 1
+    assert not re.search(r"<(script|link|img|iframe)[^>]+(src|href)=", html)
+    assert "default-src 'none'" in html
+    # The screen registers itself after app.js defined VIEWS (same script block).
+    assert html.index("const VIEWS =") < html.index("VIEWS.campaign = renderCampaign")
+
+
+def test_every_bridge_call_exists_on_the_api():
+    names = set(re.findall(r'api\("(\w+)"', JS))
+    assert {"campaign_overview", "campaign_correct", "campaign_screen_confirm", "campaign_log_assign"} <= names
+    missing = sorted(n for n in names if not callable(getattr(desktop.Api, n, None)))
+    assert missing == []
+    # Every call names its method literally, so the check above sees all of them.
+    code = re.sub(r"/\*.*?\*/", "", JS, flags=re.DOTALL)
+    assert not re.search(r"\bapi\((?!\")", code)
+
+
+def test_no_html_parsing_or_dynamic_code():
+    for bad in ("innerHTML", "outerHTML", "insertAdjacentHTML", "document.write", "eval(", "new Function"):
+        assert bad not in JS, bad
+    assert not re.search(r"setTimeout\(\s*[\"'`]", JS)
+
+
+def test_every_state_has_a_vietnamese_label():
+    labels = _labels("CAMP_STATE_VI")
+    assert set(labels) == set(campaign_contracts.STATES)
+    assert labels["detected"] == "Đã thấy khu vực · cần xác nhận"
+    assert labels["confirmed_missing"] == "Còn thiếu" and labels["excluded"] == "Nhánh khác đã chọn"
+    assert all(labels[s] != s for s in labels)
+
+
+def test_every_recommendation_kind_has_a_vietnamese_label():
+    labels = _labels("CAMP_REC_VI")
+    assert set(labels) == set(campaign_contracts.RECOMMENDATION_KINDS)
+    assert all(labels[k] != k for k in labels)
+
+
+def test_vocabularies_cover_the_contracts():
+    def keys(name):
+        m = re.search(rf"const {name} = \[(.*?)\];", JS, re.DOTALL)
+        assert m, name
+        return set(re.findall(r'\["(\w+)", "', m.group(1)))
+
+    assert keys("CAMP_CATEGORIES") == set(campaign_contracts.CATEGORIES)
+    assert keys("CAMP_REWARD_TYPES") == set(campaign_contracts.REWARD_TYPES)
+    assert keys("CAMP_KINDS") == set(campaign_contracts.EVIDENCE_KINDS)
+    from poe2c import campaign
+    assert keys("CAMP_CORRECT") == set(campaign.CORRECTIONS)
+    for src in campaign_contracts.EVIDENCE_SOURCES:
+        assert re.search(rf"\b{src}: \"", JS), src
+
+
+def test_screen_types_match_the_recognizer():
+    ocr = pytest.importorskip("poe2c.campaign_ocr")
+    m = re.search(r"const CAMP_SCREENS = \[(.*?)\];", JS, re.DOTALL)
+    assert set(re.findall(r'\["(\w+)", "', m.group(1))) == set(ocr.SCREENS)
+
+
+def _rules(css: str):
+    """(selector list, body) of every top-level rule; @-rules yield their name and block."""
+    css = re.sub(r"/\*.*?\*/", "", css, flags=re.DOTALL)
+    depth, start, out = 0, 0, []
+    head = ""
+    for i, ch in enumerate(css):
+        if ch == "{":
+            if depth == 0:
+                head = css[start:i].strip()
+                body_start = i + 1
+            depth += 1
+        elif ch == "}":
+            depth -= 1
+            if depth == 0:
+                out.append((head, css[body_start:i]))
+                start = i + 1
+    assert depth == 0, "unbalanced braces in campaign.css"
+    return out
+
+
+def test_css_is_scoped_to_the_campaign_screen():
+    rules = _rules(CSS)
+    assert rules
+    for head, body in rules:
+        if head.startswith("@"):
+            assert ".campaign" in body, head
+            inner = [s for h, _ in _rules(body) for s in h.split(",")]
+        else:
+            inner = head.split(",")
+        for sel in inner:
+            assert sel.strip().startswith(".campaign"), sel
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node is not installed")
+def test_campaign_js_parses():
+    run = subprocess.run(["node", "--check", str(UI / "campaign.js")], capture_output=True, text=True, timeout=60)
+    assert run.returncode == 0, run.stderr

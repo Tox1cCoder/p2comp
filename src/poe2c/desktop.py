@@ -8,8 +8,10 @@ when the window closes.
 
 from __future__ import annotations
 
+import functools
 import json
 import os
+import sqlite3
 import time
 import webbrowser
 from contextlib import closing
@@ -17,8 +19,8 @@ from importlib import resources
 from pathlib import Path
 from typing import Any, Callable
 
-from . import (builds, character, cleanup, clipboard_win, compare, db, evaluator, gamedata, itemtext, optimizer,
-               passivemap, pobapp, pobfile, stash)
+from . import (builds, campaign, campaign_log, character, cleanup, clipboard_win, compare, db, evaluator, gamedata,
+               itemtext, optimizer, passivemap, pobapp, pobfile, stash)
 
 APP_TITLE = "PoE2 Companion"
 BUILD_FILE_TYPES = ("Build guide (*.zip;*.build)", "All files (*.*)")
@@ -269,6 +271,154 @@ class Api:
             return [dict(r) for r in rows]
         return _call(run)
 
+    # ------------------------------------------------------------ campaign progress (Tiến độ)
+
+    def campaign_overview(self, scope_id: int | None = None) -> dict[str, Any]:
+        """The chosen progress (or the followed character's), every scope, catalog patches and log state."""
+        def run(conn):
+            out: dict[str, Any] = {"scopes": campaign.list_scopes(conn), "log": campaign_log.status(conn),
+                                   "defaults": {"character": db.get_meta(conn, "character_name"),
+                                                "league": campaign._default_league(conn)}}
+            try:
+                out["catalog"] = campaign.catalog_info(None)
+            except campaign.CampaignError as e:
+                out["catalog"] = {"error": str(e)}
+            try:
+                out["overview"] = campaign.overview(conn, _int(scope_id))
+            except LookupError as e:
+                out["overview"], out["need_scope"] = None, str(e)
+            return out
+        return _call(run)
+
+    def campaign_set_scope(self, character_name: str, league: str, patch: str | None = None) -> dict[str, Any]:
+        return _call(campaign.set_scope, character_name, league, patch or None)
+
+    def campaign_set_patch(self, scope_id: int, patch: str) -> dict[str, Any]:
+        return _call(campaign.set_patch, int(scope_id), patch)
+
+    def campaign_set_act(self, scope_id: int, act: int | None) -> dict[str, Any]:
+        return _call(campaign.set_current_act, int(scope_id), _int(act))
+
+    def campaign_act(self, scope_id: int, act: int, filters: dict[str, Any] | None = None) -> dict[str, Any]:
+        return _call(campaign.act_view, int(scope_id), int(act), filters or {})
+
+    def campaign_objective(self, scope_id: int, objective_id: str) -> dict[str, Any]:
+        return _call(campaign.objective_detail, int(scope_id), objective_id)
+
+    def campaign_missed(self, scope_id: int, filters: dict[str, Any] | None = None, cursor: str | None = None,
+                        limit: int = 50) -> dict[str, Any]:
+        f = filters or {}
+        return _call(lambda conn: campaign.missed_content(
+            conn, int(scope_id), act=_int(f.get("act")), categories=f.get("categories") or None,
+            include_checks=f.get("include_checks", True), cursor=cursor, limit=limit))
+
+    def campaign_rewards(self, scope_id: int, reward_type: str | None = None, cursor: str | None = None,
+                         limit: int = 50) -> dict[str, Any]:
+        return _call(lambda conn: campaign.missing_rewards(conn, int(scope_id), reward_type=reward_type or None,
+                                                           cursor=cursor, limit=limit))
+
+    def campaign_battles(self, scope_id: int, cursor: str | None = None, limit: int = 50) -> dict[str, Any]:
+        return _call(lambda conn: campaign.battle_history(conn, int(scope_id), cursor=cursor, limit=limit))
+
+    def campaign_troops(self, scope_id: int, cursor: str | None = None, limit: int = 50) -> dict[str, Any]:
+        return _call(lambda conn: campaign.missing_troop_unlocks(conn, int(scope_id), cursor=cursor, limit=limit))
+
+    def campaign_timeline(self, scope_id: int, filters: dict[str, Any] | None = None, cursor: str | None = None,
+                          limit: int = 50) -> dict[str, Any]:
+        f = filters or {}
+        return _call(lambda conn: campaign.timeline(conn, int(scope_id), kinds=f.get("kinds") or None,
+                                                    sources=f.get("sources") or None, act=_int(f.get("act")),
+                                                    cursor=cursor, limit=limit))
+
+    def campaign_record(self, scope_id: int, observations: list[dict[str, Any]]) -> dict[str, Any]:
+        return _call(campaign.record, int(scope_id), list(observations or []), source="manual")
+
+    def campaign_correct(self, scope_id: int, objective_id: str, status: str, reward_id: str | None = None,
+                         note: str | None = None) -> dict[str, Any]:
+        return _call(lambda conn: campaign.correct(conn, int(scope_id), objective_id, status,
+                                                   reward_id=reward_id or None, note=note or None))
+
+    def campaign_undo(self, scope_id: int, action_id: int | None = None) -> dict[str, Any]:
+        return _call(campaign.undo, int(scope_id), _int(action_id))
+
+    def campaign_actions(self, scope_id: int) -> Any:
+        return _call(campaign.actions, int(scope_id), 20)
+
+    # Screenshots: recognized locally; nothing is stored until the player confirms the fields.
+
+    def campaign_screen_status(self) -> dict[str, Any]:
+        from . import campaign_ocr
+        return campaign_ocr.engine_status()
+
+    def campaign_screen_recognize(self, scope_id: int, data_url: str, screen: str = "auto",
+                                  keep_image: bool = False) -> dict[str, Any]:
+        from . import campaign_ocr
+        return _call(lambda conn: campaign_ocr.recognize(conn, int(scope_id), data_url or "", screen or "auto",
+                                                         keep_image=bool(keep_image)))
+
+    def campaign_screen_confirm(self, scope_id: int, preview: dict[str, Any],
+                                observations: list[dict[str, Any]]) -> dict[str, Any]:
+        from . import campaign_ocr
+        return _call(campaign_ocr.confirm, int(scope_id), preview or {}, list(observations or []))
+
+    # Client.txt: read only when the player asks (import) or while following is on.
+
+    def campaign_log_discover(self) -> Any:
+        return _call(lambda conn: campaign_log.discover())
+
+    def campaign_log_choose(self) -> dict[str, Any] | None:
+        import webview
+        picked = self._window.create_file_dialog(webview.FileDialog.OPEN, file_types=("Client.txt (*.txt)", "All files (*.*)")) \
+            if self._window else None
+        if not picked:
+            return None
+        return _call(campaign_log.set_path, Path(picked[0]))
+
+    def campaign_log_set_path(self, path: str) -> dict[str, Any]:
+        if not (path or "").strip():
+            return {"error": "path is empty"}
+        return _call(campaign_log.set_path, Path(path.strip()))
+
+    def campaign_log_import(self, path: str | None = None) -> dict[str, Any]:
+        def run(conn):
+            target = Path(path) if path else campaign_log.configured_path(conn)
+            if target is None:
+                return {"error": "choose Client.txt first"}
+            return campaign_log.import_file(conn, Path(target))
+        return _call(run)
+
+    def campaign_log_sessions(self, filters: dict[str, Any] | None = None, cursor: str | None = None,
+                              limit: int = 50) -> dict[str, Any]:
+        f = filters or {}
+        return _call(lambda conn: campaign_log.list_sessions(conn, status=f.get("status") or None,
+                                                             scope_id=_int(f.get("scope_id")), cursor=cursor,
+                                                             limit=int(limit or 50)))
+
+    def campaign_log_assign(self, scope_id: int, session_ids: list[int]) -> dict[str, Any]:
+        return _call(campaign.assign_sessions, int(scope_id), list(session_ids or []))
+
+    def campaign_log_unassign(self, scope_id: int, session_ids: list[int]) -> dict[str, Any]:
+        return _call(campaign.unassign_sessions, int(scope_id), list(session_ids or []))
+
+    def campaign_log_ignore(self, session_ids: list[int]) -> dict[str, Any]:
+        return _call(campaign_log.ignore_sessions, [int(s) for s in session_ids or []])
+
+    def campaign_follow(self, start: bool) -> dict[str, Any]:
+        def run(conn):
+            if not start:
+                campaign_log.FOLLOWER.stop()
+                return campaign_log.FOLLOWER.status()
+            target = campaign_log.configured_path(conn)
+            if target is None:
+                return {"error": "choose Client.txt first"}
+            campaign_log.FOLLOWER.start(Path(target))
+            return campaign_log.FOLLOWER.status()
+
+        out = _call(run)
+        if isinstance(out, dict) and out.get("error") is None:
+            out.pop("error", None)  # the follower's status always has the key; the page reads it as a failure
+        return out
+
     # ------------------------------------------------------------ small helpers
 
     def get_prefs(self) -> dict[str, Any]:
@@ -291,11 +441,30 @@ class Api:
         return {"ok": True}
 
 
+# Screens kept in their own files, inlined after the shared app.js / style.css (they use its helpers).
+FEATURE_UI = ("campaign",)
+
+
+def _guarded(method: Callable[..., Any]) -> Callable[..., Any]:
+    """Bad arguments from the page (None, text for a number) or a locked database come back as data."""
+    @functools.wraps(method)
+    def wrapper(*args: Any, **kwargs: Any) -> Any:
+        try:
+            return method(*args, **kwargs)
+        except (TypeError, ValueError, LookupError, OSError, RuntimeError, sqlite3.Error) as e:
+            return {"error": str(e), "kind": type(e).__name__}
+    return wrapper
+
+
+for _name in [n for n in vars(Api) if n.startswith("campaign_")]:
+    setattr(Api, _name, _guarded(vars(Api)[_name]))
+
+
 def page_html() -> str:
     ui = resources.files("poe2c") / "ui"
     html = (ui / "index.html").read_text(encoding="utf-8")
-    css = (ui / "style.css").read_text(encoding="utf-8")
-    js = (ui / "app.js").read_text(encoding="utf-8")
+    css = "\n".join((ui / n).read_text(encoding="utf-8") for n in ["style.css", *(f"{f}.css" for f in FEATURE_UI)])
+    js = "\n".join((ui / n).read_text(encoding="utf-8") for n in ["app.js", *(f"{f}.js" for f in FEATURE_UI)])
     return html.replace("/*__CSS__*/", _inline_safe(css)).replace("/*__JS__*/", _inline_safe(js))
 
 
@@ -340,6 +509,7 @@ def _startup_cleanup() -> None:
 
 def _shutdown() -> None:
     clipboard_win.stop("app_closed")
+    campaign_log.FOLLOWER.stop()
     evaluator.POOL.close_all()
 
 
@@ -409,7 +579,7 @@ def self_test(report: Path, timeout: float = 30.0) -> int:
                 time.sleep(0.1)
             # Every other screen opens without a script error and leaves its loading text.
             views: dict[str, Any] = {}
-            for name in ("character", "stash", "optimize", "tree", "guide", "settings"):
+            for name in ("character", "stash", "optimize", "campaign", "tree", "guide", "settings"):
                 window.evaluate_js(f"document.querySelector('.nav nav button[data-view=\"{name}\"]').click()")
                 shown = ""
                 end = time.monotonic() + 15

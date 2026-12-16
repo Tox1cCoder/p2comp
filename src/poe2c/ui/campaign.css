@@ -1,0 +1,81 @@
+/* Tiến độ screen styles, scoped under .campaign (variables from style.css). */
+.campaign .camp-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 14px; }
+.campaign .camp-bar select { max-width: 240px; }
+.campaign .camp-spacer { flex: 1; }
+.campaign .camp-intro { margin-bottom: 14px; display: flex; flex-direction: column; gap: 6px; }
+.campaign .camp-create { margin-bottom: 14px; }
+.campaign .camp-create input[type=text] { min-width: 200px; }
+.campaign .camp-tabs { margin-bottom: 14px; }
+.campaign .camp-line { margin-top: 6px; }
+.campaign .camp-gap-left { margin-left: 10px; }
+.campaign .camp-loading { padding: 8px 0; }
+.campaign .camp-subhead { font-weight: 600; font-size: 13px; margin-bottom: 4px; }
+.campaign .camp-sub { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); }
+
+/* dashboard */
+.campaign .camp-stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; margin-bottom: 8px; }
+.campaign .camp-stats .stat .v { font-size: 16px; overflow-wrap: anywhere; }
+.campaign .camp-denom { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.campaign .camp-denom .progress { min-width: 90px; max-width: 160px; }
+.campaign .camp-acts { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; }
+.campaign .camp-act-card { text-align: left; cursor: pointer; display: flex; flex-direction: column; gap: 6px; color: var(--text); }
+.campaign .camp-act-card:hover { border-color: var(--accent-dim); }
+.campaign .camp-act-name { font-weight: 600; }
+.campaign .camp-flags { display: flex; flex-wrap: wrap; gap: 4px; }
+.campaign .camp-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 0 18px; }
+.campaign .camp-rec { margin-bottom: 8px; display: flex; flex-direction: column; gap: 3px; }
+.campaign .camp-rec.camp-gap { border-left: 3px solid var(--bad); }
+.campaign .camp-rec.camp-check { border-left: 3px solid var(--warn); }
+.campaign .camp-rec.camp-todo { border-left: 3px solid var(--info); }
+.campaign .camp-name { font-weight: 600; text-align: left; }
+.campaign .camp-totals td:not(:first-child), .campaign .camp-totals th:not(:first-child) { text-align: right; font-variant-numeric: tabular-nums; }
+.campaign .camp-pob { margin-top: 10px; line-height: 1.6; }
+.campaign .camp-ok { color: var(--ok); }
+
+/* act drilldown */
+.campaign .camp-act-summary { margin-bottom: 10px; }
+.campaign .camp-filters { margin-bottom: 10px; }
+.campaign .camp-filters .toolbar { margin-top: 2px; }
+.campaign .camp-cov { margin-right: 10px; white-space: nowrap; }
+.campaign .camp-cov-complete { color: var(--ok); }
+.campaign .camp-cov-partial { color: var(--warn); }
+.campaign .camp-main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(320px, 400px); gap: 16px; align-items: start; }
+.campaign .camp-list { min-width: 0; }
+.campaign .camp-detail { position: sticky; top: 0; }
+.campaign .camp-title { font-size: 16px; font-weight: 600; }
+.campaign .camp-detail-card .row { align-items: flex-start; }
+.campaign .camp-detail-card input[type=text] { flex: 1; min-width: 140px; }
+.campaign .camp-detail-card select { max-width: 100%; }
+.campaign table.camp-table tr.camp-row { cursor: pointer; }
+.campaign table.camp-table tr.camp-row:hover td { background: var(--panel); }
+.campaign table.camp-table tr.sel td { background: var(--panel-2); }
+.campaign table.camp-table tr.sel td:first-child { box-shadow: inset 2px 0 0 var(--accent); }
+.campaign table.camp-table td { vertical-align: top; }
+.campaign .camp-ev td { vertical-align: top; }
+.campaign tr.camp-revoked td { text-decoration: line-through; opacity: .6; }
+.campaign tr.camp-revoked .camp-undone { text-decoration: none; }
+.campaign .camp-undone { display: inline-block; margin-left: 4px; font-size: 11px; color: var(--warn); text-decoration: none; }
+.campaign .camp-src { margin-bottom: 3px; }
+.campaign .camp-more { margin-top: 10px; }
+.campaign .camp-paged { min-height: 24px; }
+
+/* log */
+.campaign .camp-explain { margin-bottom: 18px; display: flex; flex-direction: column; gap: 4px; line-height: 1.5; }
+.campaign .camp-hint { margin: 0 4px 4px 0; }
+.campaign .camp-hint-me { border-color: var(--accent-dim); color: var(--accent); }
+
+/* screenshots and manual entry */
+.campaign .camp-shot { display: flex; gap: 14px; align-items: flex-start; margin-top: 12px; }
+.campaign .camp-shot img { max-width: 320px; max-height: 200px; border: 1px solid var(--line); border-radius: 4px; object-fit: contain; background: #000; }
+.campaign .camp-preview { margin-top: 12px; }
+.campaign .camp-preview select { max-width: 240px; display: block; margin-bottom: 4px; }
+.campaign .camp-preview input[type=text] { width: 120px; }
+.campaign tr.camp-need td { background: color-mix(in srgb, var(--warn) 10%, transparent); }
+.campaign tr.camp-need td:first-child { box-shadow: inset 3px 0 0 var(--warn); }
+.campaign .camp-manual input[type=text] { min-width: 280px; }
+.campaign .camp-results { display: flex; flex-direction: column; gap: 2px; margin-top: 6px; max-height: 260px; overflow-y: auto; }
+.campaign .camp-pick {
+  text-align: left; background: none; border: 1px solid transparent; border-radius: 6px; padding: 5px 8px; cursor: pointer; color: var(--text);
+}
+.campaign .camp-pick:hover { background: var(--panel-2); border-color: var(--line); }
+.campaign .camp-pick.on { border-color: var(--accent); }
