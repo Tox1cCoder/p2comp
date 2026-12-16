@@ -2,7 +2,7 @@
   --bg: #101113;
   --panel: #17191c;
   --panel-2: #1d2024;
-  --line: #2a2e33;
+  --line: #363c44;  /* borders must stay visible on --bg and --panel */
   --text: #e4e1da;
   --muted: #9a968d;
   --faint: #6b6861;
@@ -284,6 +284,8 @@ table.list td { padding: 7px 10px; border-bottom: 1px solid var(--line); }
 .toolbar select { max-width: 170px; }
 .stash-main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(340px, 430px); gap: 18px; align-items: start; margin-bottom: 24px; }
 .stash-list { min-width: 0; }
+.stash-list, .stash-detail { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 14px; }
+.stash-detail .card { background: var(--panel-2); }
 .list-meta { margin-bottom: 4px; }
 .stash-table tr.clickable { cursor: pointer; }
 .stash-table tr.clickable:hover td { background: var(--panel); }

@@ -27,6 +27,11 @@ function h(tag, props, ...kids) {
 
 const $ = (sel) => document.querySelector(sel);
 
+// replaceChildren() inserts null as the text "null"; like h(), skip empty kids (and flatten arrays).
+function setChildren(el, ...kids) {
+  el.replaceChildren(...kids.flat(Infinity).filter((k) => k !== null && k !== undefined && k !== false));
+}
+
 async function api(name, ...args) {
   const res = await window.pywebview.api[name](...args);
   if (res && typeof res === "object" && !Array.isArray(res) && res.error) throw new Error(res.error);
@@ -347,7 +352,7 @@ function equipmentPanel(items, guideGear, mode) {
     const parts = [h("div", { class: "equip-slot-name", text: label })];
     if (mode !== "guide") parts.push(it ? itemTooltip(it, mode === "compare" ? "Đang mặc" : null) : h("div", { class: "muted", text: "Ô trống." }));
     if (mode !== "char") parts.push(...(g.length ? guideTooltip(g) : [h("div", { class: "muted small", text: mode === "compare" ? "Guide không gợi ý ô này ở level này." : "Guide không gợi ý ô này." })]));
-    detail.replaceChildren(...parts);
+    setChildren(detail, parts);
   };
 
   const draw = () => {
@@ -495,7 +500,7 @@ function renderTree() {
     try {
       if (!treeState.layout) treeState.layout = prepareLayout(await api("tree_layout"));
       const plan = await api("passive_plan", treeState.stage, state.buildId);
-      root.replaceChildren(...treeBody(plan));
+      setChildren(root, treeBody(plan));
     } catch (e) {
       root.replaceChildren(empty(e.message));
     }
@@ -758,7 +763,7 @@ function renderGuide() {
   const lv = levelOf(stage);
   const calls = [api("stage", lv, build.id)];
   if (idx > 0) calls.push(api("stage_changes", levelOf(build.stages[idx - 1]), lv, build.id));
-  Promise.all(calls).then(([st, ch2]) => body.replaceChildren(...guideStageBody(st, ch2))).catch((e) => body.replaceChildren(h("div", { class: "error", text: e.message })));
+  Promise.all(calls).then(([st, ch2]) => setChildren(body, guideStageBody(st, ch2))).catch((e) => body.replaceChildren(h("div", { class: "error", text: e.message })));
   return root;
 }
 
@@ -792,7 +797,7 @@ function guideStageBody(st, changes) {
 
 function renderSettings() {
   const root = h("div", { class: "view-inner" }, h("div", { class: "muted", text: "Đang tải…" }));
-  api("settings").then((s) => root.replaceChildren(...settingsBody(s))).catch((e) => root.replaceChildren(h("div", { class: "error", text: e.message })));
+  api("settings").then((s) => setChildren(root, settingsBody(s))).catch((e) => root.replaceChildren(h("div", { class: "error", text: e.message })));
   return root;
 }
 
@@ -955,7 +960,7 @@ async function loadStash(root) {
     stashState.ov = ov;
     if (!ov.scope) { root.replaceChildren(stashNoLeague(ov)); return; }
     stashState.scopeId = ov.scope.scope_id;
-    root.replaceChildren(...stashBody(ov));
+    setChildren(root, stashBody(ov));
     loadStashList(true);
     if (ov.scan && ov.scan.running) pollScan();
   } catch (e) {
@@ -1205,7 +1210,7 @@ function drawDetail() {
     parts.push(h("div", { class: "muted small", text: "Đang mặc ở ô tương ứng:" }),
       ...d.equipped.map((e) => itemTooltip(e, `Đang mặc · ${slotName(e.slot)}`)));
   }
-  el.replaceChildren(...parts);
+  setChildren(el, parts);
 }
 
 async function refreshCountsQuiet() {
@@ -1533,7 +1538,7 @@ function drawRun(r) {
     return;
   }
   const res = r.result || {};
-  el.replaceChildren(...(r.kind === "upgrades" ? upgradesView(res, r) : r.kind === "optimize" ? optimizeView(res, r) : buildsView(res, r)));
+  setChildren(el, (r.kind === "upgrades" ? upgradesView(res, r) : r.kind === "optimize" ? optimizeView(res, r) : buildsView(res, r)));
 }
 
 function resultMeta(res, r) {

@@ -16,6 +16,14 @@ def test_page_inlines_css_and_js():
     assert html.count("</script>") == 1
 
 
+def test_page_never_spreads_lists_into_replace_children():
+    # replaceChildren(...list) writes a null entry as the text "null" (seen in Kho đồ with no recent
+    # changes); setChildren() drops empty entries like h() does.
+    js = desktop.page_html()
+    spreads = re.findall(r"\.(?:replaceChildren|append)\(\.\.\.(?!kids\.flat|campBody\(\)\.flat)", js)
+    assert spreads == []
+
+
 def test_inline_safe_escapes_closing_tags():
     assert desktop._inline_safe('x = "</script>"; y = "</style>"') == 'x = "<\\/script>"; y = "<\\/style>"'
 
