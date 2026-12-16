@@ -110,7 +110,8 @@ async function loadOverview(sync = true) {
     state.busy = false;
   }
   renderTopbar(false);
-  render();
+  // A PoB sync on window focus must not discard an open objective or its unsaved note.
+  if (!$("#view dialog[open]")) render();
 }
 
 /* ================================================================ top bar */
