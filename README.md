@@ -88,6 +88,22 @@ The window has eight screens:
 The window looks for new PoB saves each time it gets focus. **Mở PoB** opens Path of Building; after
 *Import* and *Save* there, the window picks up the new save.
 
+### Shared slots and guide notes
+
+In **Nhân vật → Trang bị → Dùng chung**, choose the main hand, off hand or both. Tick the skills
+you also use in set II. Companion remembers these choices by character and league across imports.
+If either identifier is missing, they apply only to the current snapshot. An occupied set II slot
+always keeps its own item. The skill choices apply while at least one slot is shared.
+
+Comparisons and simulations use a private copy. The original PoB save and its displayed saved stats
+stay unchanged. **Lấy mã PoB** gives you a code to import the adjusted copy into Path of Building.
+
+In **Guide**, select a level range and choose **+ Giai đoạn này** or **+ Ghi chú chung**. Paste text
+from the guide or choose a saved HTML, TXT or Markdown file. Review the text before saving. HTML
+import only reads text present in the file. If the page loads tips dynamically, copy those paragraphs
+from the browser. Notes appear in Guide and So sánh guide and survive a guide update with the same
+level ranges. Saving an empty note removes it.
+
 ### Stash scanning
 
 Press **Bắt đầu quét**, then in PoE2 hover an item and press Ctrl+C.

@@ -69,6 +69,14 @@ CREATE TABLE IF NOT EXISTS build_stages(
     PRIMARY KEY(build_id, idx)
 ) WITHOUT ROWID;
 
+-- Guide updates replace build_stages. Keep user notes outside that table, by stable level range.
+CREATE TABLE IF NOT EXISTS guide_notes(
+    build_id INTEGER NOT NULL REFERENCES builds(id) ON DELETE CASCADE,
+    levels   TEXT NOT NULL,  -- empty for notes common to all stages
+    body     TEXT NOT NULL,
+    PRIMARY KEY(build_id, levels)
+) WITHOUT ROWID;
+
 -- Character snapshots read from Path of Building saves or PoB codes. Identical content is stored once.
 CREATE TABLE IF NOT EXISTS character_snapshots(
     id           INTEGER PRIMARY KEY,
@@ -196,8 +204,8 @@ CREATE TABLE IF NOT EXISTS calc_cache(
 ) WITHOUT ROWID;
 """
 
-# PRAGMA user_version: 0 = before the stash tables, 1 = stash, optimizer and calculation cache.
-SCHEMA_VERSION = 1
+# PRAGMA user_version: 0 = before stash, 1 = stash/optimizer/cache, 2 = local guide notes.
+SCHEMA_VERSION = 2
 
 
 def data_dir() -> Path:

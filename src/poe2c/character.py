@@ -515,6 +515,7 @@ def compare(conn: sqlite3.Connection, build: str | int | None = None, level: int
         "character": row["character"], "character_level": snap.get("level"), "compared_at_level": lvl,
         "build": b["title"],
         "shared_slots": sharing["applied"],
+        "guide_notes": builds.guide_notes(conn, b["id"], stage),
         "stage": {"name": stage["name"], "levels": f"{stage['level_min']}-{stage['level_max']}"},
         "note": "the guide stage lists everything planned up to its last level, so some passives and "
                 "gear may be missing simply because the character is early in the stage",

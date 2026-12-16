@@ -279,6 +279,30 @@ def _passive_summary(res: Resolver, passives: list[dict[str, Any]]) -> dict[str,
     }
 
 
+def guide_notes(conn: sqlite3.Connection, build_id: int, stage: sqlite3.Row) -> dict[str, str]:
+    levels = f"{stage['level_min']}-{stage['level_max']}"
+    rows = dict(conn.execute("SELECT levels, body FROM guide_notes WHERE build_id=? AND levels IN ('', ?)",
+                             (build_id, levels)))
+    return {"common": rows.get("", ""), "stage": rows.get(levels, "")}
+
+
+def save_guide_note(conn: sqlite3.Connection, build_id: int, levels: str, text: str) -> dict[str, str]:
+    if not isinstance(text, str) or len(text) > 100_000:
+        raise ValueError("Ghi chú tối đa 100.000 ký tự.")
+    ranges = {f"{a}-{b}" for a, b in conn.execute(
+        "SELECT level_min, level_max FROM build_stages WHERE build_id=?", (build_id,))}
+    if not ranges or (levels != "" and levels not in ranges):
+        raise ValueError("Giai đoạn này không còn tồn tại. Hãy mở lại guide.")
+    body = text.strip()
+    with conn:
+        if body:
+            conn.execute("INSERT INTO guide_notes(build_id, levels, body) VALUES(?,?,?) "
+                         "ON CONFLICT(build_id, levels) DO UPDATE SET body=excluded.body", (build_id, levels, body))
+        else:
+            conn.execute("DELETE FROM guide_notes WHERE build_id=? AND levels=?", (build_id, levels))
+    return {"body": body}
+
+
 def stage_view(conn: sqlite3.Connection, level: int, build: str | int | None = None) -> dict[str, Any]:
     b = find_build(conn, build)
     stage, stages = _stage_for_level(conn, b["id"], level)
@@ -312,6 +336,7 @@ def stage_view(conn: sqlite3.Connection, level: int, build: str | int | None = N
         "passives": _passive_summary(res, data["passives"]),
         "gear": gear,
         "notes": data.get("warnings") or [],
+        "guide_notes": guide_notes(conn, b["id"], stage),
         "unresolved_ids": sorted(res.unresolved),
         "source": {"file": b["source_name"], "imported_at": b["imported_at"],
                    "names_from_game_data": res.has_data},

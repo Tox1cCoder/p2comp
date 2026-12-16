@@ -21,7 +21,7 @@ from importlib import resources
 from pathlib import Path
 from typing import Any, Callable
 
-from . import (builds, campaign, campaign_log, character, cleanup, clipboard_win, compare, db, evaluator, gamedata,
+from . import (builds, campaign, campaign_log, character, cleanup, clipboard_win, compare, db, evaluator, gamedata, guidehtml,
                itemtext, optimizer, passivemap, pobapp, pobfile, stash)
 
 APP_TITLE = "PoE2 Companion"
@@ -78,6 +78,15 @@ class Api:
 
     def stage(self, level: int, build: str | int | None = None) -> dict[str, Any]:
         return _call(builds.stage_view, int(level), build or None)
+
+    def guide_html_preview(self, html: str) -> dict[str, str]:
+        try:
+            return {"text": guidehtml.extract(html)}
+        except (ValueError, AssertionError) as exc:
+            return {"error": str(exc) or "Không đọc được HTML."}
+
+    def save_guide_note(self, build_id: int, levels: str, text: str) -> dict[str, Any]:
+        return _call(builds.save_guide_note, build_id, levels, text)
 
     def stage_changes(self, from_level: int, to_level: int, build: str | int | None = None) -> dict[str, Any]:
         return _call(builds.stage_changes, int(from_level), int(to_level), build or None)

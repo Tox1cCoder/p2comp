@@ -152,6 +152,12 @@ textarea { width: 100%; min-height: 70px; resize: vertical; font-family: Consola
 .edit-dialog label { cursor: pointer; }
 .edit-dialog .edit-actions { justify-content: flex-end; }
 .edit-dialog textarea { width: 100%; font: inherit; resize: vertical; }
+.edit-dialog textarea:not([readonly]) { max-height: 40vh; }
+.card > .tag + .gem { margin-left: 8px; }
+.guide-notes { margin-bottom: 18px; line-height: 1.55; }
+.guide-notes summary { cursor: pointer; color: var(--accent); margin-top: 8px; }
+.guide-note-body { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 280px; overflow-y: auto; margin-top: 6px; }
+.stage-bar select { max-width: 100%; }
 .edit-checks { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 10px 0; }
 .doll-top { display: flex; align-items: center; gap: 12px; min-height: 30px; margin-bottom: 8px; flex-wrap: wrap; }
 .doll {

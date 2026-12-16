@@ -518,6 +518,7 @@ function renderCompare() {
       h("label", { class: "row muted" }, "So ở level", levelInput),
       state.levelOverride ? h("button", { class: "link", onclick: () => { state.levelOverride = null; loadOverview(false); }, text: "dùng level nhân vật" }) : null),
     c.warning ? h("div", { class: "card error", style: "margin-bottom:16px", text: c.warning }) : null,
+    guideNotes(c),
 
     section("Skill & support", `${counts.ok} đúng · ${counts.supports_differ} khác support · ${counts.missing} chưa có`,
       h("div", { class: "grid cols-2" }, sk.guide_skills.map(skillCard)),
@@ -823,6 +824,57 @@ function treeCanvas(plan) {
 
 /* ================================================================ guide view */
 
+function editGuideNote(st, common) {
+  const levels = common ? "" : st.stage.levels;
+  const field = h("textarea", { rows: 12, maxlength: 100000, autofocus: true,
+    "aria-label": "Nội dung ghi chú", placeholder: "Dán đoạn hướng dẫn từ Mobalytics hoặc nhập ghi chú của bạn…" });
+  field.value = common ? st.guide_notes.common : st.guide_notes.stage;
+  const status = h("div", { class: "muted small", role: "status" });
+  const file = h("input", { type: "file", hidden: true, accept: ".html,.htm,.txt,.md", onchange: async () => {
+    const selected = file.files[0];
+    if (!selected) return;
+    file.value = "";
+    field.readOnly = true;
+    file.disabled = true;
+    status.textContent = "Đang đọc file…";
+    try {
+      if (selected.size > 8000000) throw new Error("File tối đa 8 MB.");
+      const raw = await selected.text();
+      const body = /\.html?$/i.test(selected.name) ? (await api("guide_html_preview", raw)).text : raw.trim();
+      if (!body) throw new Error("File trống.");
+      const next = [field.value.trim(), body].filter(Boolean).join("\n\n");
+      if (next.length > 100000) throw new Error("Nội dung quá dài. Hãy dán riêng phần bạn cần.");
+      field.value = next;
+      status.textContent = "Đã thêm vào cuối ghi chú. Kiểm tra và sửa nội dung trước khi lưu.";
+    } catch (e) { status.textContent = e.message; }
+    finally { field.readOnly = false; file.disabled = false; }
+  } });
+  editDialog(common ? "Ghi chú chung cho cả guide" : `Ghi chú cấp ${levels}`, "Lưu ghi chú", async () => {
+    if (field.readOnly) throw new Error("Đang đọc file, vui lòng đợi.");
+    await api("save_guide_note", st.build.id, levels, field.value);
+    return () => loadOverview(false);
+  }, h("div", { class: "row" },
+    h("button", { class: "btn small", onclick: () => file.click() }, "Thêm từ HTML hoặc file chữ…"), file,
+    st.build.link ? h("button", { class: "link", onclick: () => api("open_url", st.build.link).catch((e) => { status.textContent = e.message; }) }, "Mở guide ↗") : null),
+  field, status, h("div", { class: "small muted", text: "Chỉ lưu chữ trên máy. Để trống rồi lưu nếu muốn xóa ghi chú này." }));
+}
+
+function guideNotes(st, editable = false) {
+  const notes = st.guide_notes || {};
+  if (!editable && !notes.common && !notes.stage) return null;
+  const entry = (common) => {
+    const body = common ? notes.common : notes.stage;
+    const label = common ? "Cả guide" : `Cấp ${st.stage.levels}`;
+    return body ? h("details", { open: !common },
+      h("summary", { text: label }), h("div", { class: "guide-note-body", text: body })) : null;
+  };
+  return h("div", { class: "card guide-notes" },
+    h("div", { class: "row" }, h("b", { text: "Ghi chú" }),
+      editable ? [false, true].map((common) => h("button", { class: "btn small", onclick: () => editGuideNote(st, common) },
+        common ? (notes.common ? "Sửa ghi chú chung" : "+ Ghi chú chung") : (notes.stage ? "Sửa giai đoạn này" : "+ Giai đoạn này"))) : null),
+    entry(false), entry(true));
+}
+
 function renderGuide() {
   const ov = state.overview;
   if (!ov || !ov.builds || !ov.builds.length) return empty("Chưa có build guide nào.", "Vào Cài đặt → Import build.");
@@ -840,7 +892,12 @@ function renderGuide() {
   const body = h("div", {}, h("div", { class: "muted", text: "Đang tải…" }));
   const root = h("div", { class: "view-inner" },
     h("div", { class: "stage-bar" },
-      h("div", { class: "stage-title", text: build.title }),
+      ov.builds.length > 1 ? h("select", { "aria-label": "Chọn guide", onchange: (e) => {
+        state.buildId = e.target.value;
+        state.guideStage = null;
+        loadOverview(false);
+      } }, ov.builds.map((b) => h("option", { value: b.id, text: b.title, selected: b.id === build.id })))
+        : h("div", { class: "stage-title", text: build.title }),
       h("span", { class: "muted", text: [build.author, build.ascendancy].filter(Boolean).join(" · ") }),
       build.link ? h("button", { class: "link", onclick: () => api("open_url", build.link).catch((e) => toast(e.message, true)), text: "Mở guide ↗" }) : null),
     h("div", { class: "tabs" }, build.stages.map((s, i) => h("button", {
@@ -857,7 +914,7 @@ function renderGuide() {
 
 function guideStageBody(st, changes) {
   const p = st.passives;
-  const out = [];
+  const out = [guideNotes(st, true)];
   if (changes) {
     const items = [];
     if (changes.skills_added.length) items.push(["Skill mới", changes.skills_added.map((s) => s.name + (s.from_level ? ` (lv ${s.from_level})` : "")).join(", ")]);
