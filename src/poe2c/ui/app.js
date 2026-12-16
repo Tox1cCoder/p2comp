@@ -1,9 +1,14 @@
 "use strict";
 
-// Uncaught errors are kept for `--self-test` (and are visible with `poe2c app --debug`).
+// Uncaught errors are kept for `--self-test` and shown, so that a failed action never looks like
+// nothing happened (most handlers report their own errors; these are the ones that slipped through).
 window.__errors = [];
-window.addEventListener("error", (e) => window.__errors.push(String(e.message)));
-window.addEventListener("unhandledrejection", (e) => window.__errors.push(String(e.reason)));
+function uncaught(message) {
+  window.__errors.push(message);
+  if (document.getElementById("toast")) toast(`Lỗi: ${message}`, true);
+}
+window.addEventListener("error", (e) => uncaught(String(e.message)));
+window.addEventListener("unhandledrejection", (e) => uncaught(String((e.reason && e.reason.message) || e.reason)));
 
 /* ================================================================ helpers */
 
