@@ -1676,7 +1676,7 @@ function stashEvents(events, sc) {
 
 const OBJECTIVE_VI = { dps: "Tối đa DPS", balanced: "Cân bằng", survival: "Sống sót" };
 const PHASE_VI = { starting: "Đang khởi động PoB…", baseline: "Tính bộ đồ hiện tại", singles: "Thử từng món", exhaustive: "Thử mọi tổ hợp", pairs: "Thử cặp đồ bổ trợ", beam: "Mở rộng các bộ tốt nhất", done: "Xong", cancelled: "Đã huỷ", failed: "Lỗi" };
-const optState = { setup: null, run: null, timer: null, snapshots: null, buildSel: new Set(), guideSel: new Set() };
+const optState = { run: null, stopRun: null, buildRun: null, stopBuildRun: null, buildSel: new Set(), guideSel: new Set() };
 
 function optPrefs() {
   state.prefs.opt = Object.assign({ objective: "balanced", min_life: "", res: { fire: "", cold: "", lightning: "", chaos: "" }, locked: [], excluded: [], budget: 1500, max_changes: "" }, state.prefs.opt || {});
@@ -1699,7 +1699,7 @@ function renderOptimize() {
   const runEl = h("div", {});
   optState.runEl = runEl;
   root.append(setupEl, optForm(), runEl, buildCompareSection());
-  api("calc_setup", calcRequest()).then((s) => { optState.setup = s; setupEl.replaceChildren(setupCard(s)); })
+  api("calc_setup", calcRequest()).then((s) => setupEl.replaceChildren(setupCard(s)))
     .catch((e) => {
       const bad = /socket group|active skill/.test(e.message);
       setupEl.replaceChildren(h("div", { class: "card error" }, `Không tính được: ${e.message}`,
@@ -1785,21 +1785,36 @@ function optForm() {
       h("button", { class: "btn primary", onclick: start("optimize") }, "Tối ưu cả bộ"))));
 }
 
-function watchRun(runId, first) {
-  clearInterval(optState.timer);
-  optState.run = first || { run_id: runId, state: "running", progress: { phase: "starting" } };
-  drawRun(optState.run);
-  const tick = async () => {
+// Poll a run until it ends, one request at a time: each bridge call runs on its own thread, so with a
+// fixed interval a late "running" reply could arrive after the final result and replace it.
+// onUpdate(run) or onUpdate(null, error); returns a function that stops polling.
+function pollRun(runId, delay, onUpdate) {
+  let stopped = false, timer = 0;
+  const step = async () => {
     try {
       const r = await api("run_get", runId, false);
-      if (r.state === "running") { optState.run = r; drawRun(r); return; }
-      clearInterval(optState.timer);
-      optState.run = await api("run_get", runId, true);
-      drawRun(optState.run);
-    } catch (e) { clearInterval(optState.timer); toast(e.message, true); }
+      if (stopped) return;
+      if (r.state === "running") { onUpdate(r); timer = setTimeout(step, delay); return; }
+      const done = await api("run_get", runId, true);
+      if (!stopped) onUpdate(done);
+    } catch (e) {
+      if (!stopped) onUpdate(null, e);
+    }
   };
-  if (!first || first.state === "running") optState.timer = setInterval(tick, 700);
-  else drawRun(first);
+  timer = setTimeout(step, delay);
+  return () => { stopped = true; clearTimeout(timer); };
+}
+
+function watchRun(runId, first) {
+  if (optState.stopRun) optState.stopRun();
+  optState.run = first || { run_id: runId, state: "running", progress: { phase: "starting" } };
+  drawRun(optState.run);
+  if (first && first.state !== "running") return;
+  optState.stopRun = pollRun(runId, 700, (r, err) => {
+    if (err) { toast(err.message, true); return; }
+    optState.run = r;
+    drawRun(r);
+  });
 }
 
 function drawRun(r) {
@@ -1947,7 +1962,6 @@ function buildCompareSection() {
   optState.buildRunEl = h("div", {});
   const ov = state.overview || {};
   Promise.all([api("snapshots")]).then(([snaps]) => {
-    optState.snapshots = snaps;
     if (snaps.length < 2 && !(ov.builds || []).length) {
       body.replaceChildren(h("div", { class: "muted small", text: "Cần ít nhất 2 bản Save PoB (vd. import thêm PoB code của build khác trong Cài đặt)." }));
       return;
@@ -1982,19 +1996,15 @@ function buildCompareSection() {
 }
 
 function watchBuildRun(first) {
-  clearInterval(optState.buildTimer);
-  const id = first.run_id;
+  if (optState.stopBuildRun) optState.stopBuildRun();
   optState.buildRun = { ...first, kind: "compare_builds" };
   drawRun(optState.buildRun);
   if (first.state !== "running") return;
-  optState.buildTimer = setInterval(async () => {
-    try {
-      const r = await api("run_get", id, false);
-      if (r.state !== "running") { clearInterval(optState.buildTimer); optState.buildRun = await api("run_get", id, true); }
-      else optState.buildRun = r;
-      drawRun(optState.buildRun);
-    } catch (e) { clearInterval(optState.buildTimer); }
-  }, 900);
+  optState.stopBuildRun = pollRun(first.run_id, 900, (r, err) => {
+    if (err) { toast(err.message, true); return; }
+    optState.buildRun = r;
+    drawRun(r);
+  });
 }
 
 function buildsView(res, r) {
