@@ -243,8 +243,9 @@ def compare_to_build(build: str | None = None, level: int | None = None) -> dict
 @server.tool(annotations=SYNCING)
 def get_passive_path(stage: int | None = None, build: str | None = None) -> dict[str, Any]:
     """The order to allocate the guide's passives from what the character already has: steps of
-    small nodes leading to each notable / keystone, nearest branch first. Every step is reachable
-    from already allocated nodes.
+    small nodes leading to each notable / keystone, nearest branch first. Unreachable nodes come last.
+    Step counts refer to nodes (weapon_set 0 = shared). points_to_take is the normal point cost of
+    adding missing nodes, before refunds or set changes.
 
     Args:
         stage: guide stage index (0 = first, see list_builds); defaults to the stage for the character's level.
@@ -252,9 +253,11 @@ def get_passive_path(stage: int | None = None, build: str | None = None) -> dict
     """
     def run(conn: sqlite3.Connection) -> dict[str, Any]:
         plan = passivemap.plan(conn, stage, build, sync=True)
-        keep = ("build", "stage", "character", "steps", "unresolved_ids")
-        return {**{k: plan[k] for k in keep}, "points_allocated": len(plan["allocated"]),
-                "points_to_take": len(plan["order"]), "allocated_not_in_guide": len(plan["extra"])}
+        keep = ("build", "stage", "character", "steps", "unresolved_ids", "points", "points_to_take")
+        return {**{k: plan[k] for k in keep}, "points_allocated": plan["points"]["yours"]["normal"],
+                "nodes_to_take": len(plan["order"]), "allocated_not_in_guide": len(plan["extra"]),
+                "weapon_set_mismatch": [{"skill": n, "yours": plan["owners"]["yours"][n],
+                                         "guide": plan["owners"]["guide"][n]} for n in plan["mismatch"]]}
     return _guard(run)
 
 

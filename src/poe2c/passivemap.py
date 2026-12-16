@@ -85,8 +85,14 @@ def layout(conn: sqlite3.Connection) -> dict[str, Any]:
     return db.unpack(row["data"])
 
 
+def _can_follow(owners: dict[int, int], source: int, target: int) -> bool:
+    # Shared nodes must remain connected when switching sets.
+    return not owners.get(source) or owners[source] == owners.get(target)
+
+
 def allocation_order(adjacent: dict[int, set[int]], have: set[int], targets: set[int],
-                     big: set[int] = frozenset(), seeds: set[int] = frozenset()) -> list[int]:
+                     big: set[int] = frozenset(), seeds: set[int] = frozenset(),
+                     owners: dict[int, int] | None = None) -> list[int]:
     """Targets in an order that can be allocated one by one (each step touches an allocated node),
     grouped by branch: repeatedly walk the shortest path, through target nodes only, to the nearest
     remaining notable / keystone / jewel (`big`), then take the remaining small nodes.
@@ -94,6 +100,7 @@ def allocation_order(adjacent: dict[int, set[int]], have: set[int], targets: set
     Targets that cannot be reached that way (the guide routes through nodes the character skipped)
     come last.
     """
+    owners = owners or {}
     reached = set(have) | set(seeds)
     left = set(targets) - reached
     order: list[int] = []
@@ -107,7 +114,7 @@ def allocation_order(adjacent: dict[int, set[int]], have: set[int], targets: set
 
     def nearest(goals: set[int]) -> list[int] | None:
         """Shortest path from the reached set to any goal, stepping only on remaining targets."""
-        start = sorted(t for t in left if adjacent.get(t, set()) & reached)
+        start = sorted(t for t in left if any(_can_follow(owners, n, t) for n in adjacent.get(t, set()) & reached))
         prev: dict[int, int | None] = {t: None for t in start}
         queue = deque(start)
         while queue:
@@ -118,7 +125,7 @@ def allocation_order(adjacent: dict[int, set[int]], have: set[int], targets: set
                     path.append(prev[path[-1]])
                 return path[::-1]
             for m in sorted(adjacent.get(n, ())):
-                if m in left and m not in prev:
+                if m in left and m not in prev and _can_follow(owners, n, m):
                     prev[m] = n
                     queue.append(m)
         return None
@@ -152,17 +159,14 @@ def plan(conn: sqlite3.Connection, stage: int | None = None, build: str | int | 
         adjacent.setdefault(a, set()).add(b)
         adjacent.setdefault(b, set()).add(a)
 
-    have: set[int] = set()
+    yours: dict[int, int] = {}
     char_info: dict[str, Any] | None = None
     try:
         if sync:
             charmod.refresh(conn)
         row = charmod._latest(conn, character)
         snap = charmod.load_snapshot(row)
-        tree = snap.get("tree") or {}
-        have = set(tree.get("nodes") or [])
-        for nodes in (tree.get("weapon_sets") or {}).values():
-            have |= set(nodes)
+        yours = {n: ws for n, ws in charmod._node_sets(snap.get("tree") or {}).items() if n in main}
         char_info = {"character": row["character"], "level": snap.get("level"), "saved_at": row["saved_at"]}
     except LookupError:
         pass
@@ -178,35 +182,41 @@ def plan(conn: sqlite3.Connection, stage: int | None = None, build: str | int | 
         raise LookupError(f"the guide has no stage {stage}")
 
     res = Resolver(conn)
-    guide: set[int] = set()
+    planned: dict[int, int] = {}
     unresolved = []
     for p in db.unpack(st["data"])["passives"]:
         row = res.passives.get(p["id"])
         if row is None:
             unresolved.append(p["id"])
         elif row["skill"] in main:
-            guide.add(row["skill"])
+            planned[row["skill"]] = int(p.get("weapon_set") or 0)
 
-    have_main = have & set(main)
-    targets = guide - have_main
-    starts = {s for s in guide if main[s][3] == KIND_CODES["class_start"]}
+    have_main, guide = set(yours), set(planned)
+    owners = planned | yours
+    starts = {n for n in owners if main[n][3] == KIND_CODES["class_start"]}
+    seeds = (have_main & starts) or starts
+    targets = guide - have_main - starts
     big = {n for n in targets if main[n][3] in (KIND_CODES["notable"], KIND_CODES["keystone"], KIND_CODES["jewel"])}
-    order = allocation_order(adjacent, have_main, targets, big, seeds=starts if not have_main else set())
-    step = {n: i + 1 for i, n in enumerate(order)}
+    order = allocation_order(adjacent, have_main, targets, big, seeds=seeds, owners=owners)
+    reached = have_main | seeds
+    reachable_now = [n for n in order if any(_can_follow(owners, a, n) for a in adjacent.get(n, set()) & reached)]
 
-    # The order as readable steps: runs of small nodes ending at a notable / keystone / jewel.
-    steps, run = [], []
-    for n in order:
+    # Keep each run within one set, even where the path switches at a small node.
+    steps = []
+    start = 1
+    for i, n in enumerate(order, 1):
+        if n not in big and i < len(order) and planned[n] == planned[order[i]]:
+            continue
         node = main[n]
-        run.append(n)
-        if node[3] in (KIND_CODES["notable"], KIND_CODES["keystone"], KIND_CODES["jewel"]):
-            steps.append({"to": node[7], "kind": node[3], "skill": n, "points": len(run),
-                          "from_step": step[run[0]], "to_step": step[n], "stats": node[8].split("\n") if node[8] else []})
-            run = []
-    if run:
-        steps.append({"to": None, "points": len(run), "from_step": step[run[0]], "to_step": step[run[-1]], "skill": run[-1]})
+        steps.append({"to": node[7] if n in big else None, "kind": node[3], "skill": n,
+                      "weapon_set": planned[n], "points": i - start + 1, "from_step": start, "to_step": i,
+                      "stats": node[8].splitlines()})
+        start = i + 1
 
-    reachable_now = [n for n in order if adjacent.get(n, set()) & (have_main | starts)]
+    def points(nodes: dict[int, int]) -> dict[str, Any]:
+        return charmod._point_totals(ws for n, ws in nodes.items() if n not in starts)
+
+    spent = points(yours)
     return {
         "build": {"id": b["id"], "title": b["title"]},
         "stages": [{"idx": s["idx"], "name": s["name"], "levels": f"{s['level_min']}-{s['level_max']}"} for s in stages],
@@ -214,9 +224,13 @@ def plan(conn: sqlite3.Connection, stage: int | None = None, build: str | int | 
         "character": char_info,
         "allocated": sorted(have_main),
         "guide": sorted(guide),
+        "owners": {"yours": yours, "guide": planned},
+        "points": {"yours": spent, "guide": points(planned)},
+        "points_to_take": points(owners)["normal"] - spent["normal"],
+        "mismatch": sorted(n for n in (have_main & guide) - starts if yours[n] != planned[n]),
         "order": order,
         "next": reachable_now,
-        "extra": sorted(have_main - guide - starts - {n for n in have_main if main[n][3] == KIND_CODES["class_start"]}),
+        "extra": sorted(have_main - guide - starts),
         "steps": steps,
         "unresolved_ids": unresolved,
     }

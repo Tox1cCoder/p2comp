@@ -15,6 +15,8 @@ import re
 import sqlite3
 import urllib.request
 import zlib
+from collections import Counter
+from collections.abc import Iterable
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -282,13 +284,20 @@ def _gem_view(res: Resolver, gem: dict[str, Any]) -> dict[str, Any]:
     return out
 
 
+def _node_sets(tree: dict[str, Any]) -> dict[int, int]:
+    """PoB's nodes list includes set-specific nodes. Zero denotes a shared node."""
+    owners = dict.fromkeys(tree.get("nodes") or [], 0)
+    for ws, nodes in (tree.get("weapon_sets") or {}).items():
+        owners.update(dict.fromkeys(nodes, int(ws)))
+    return owners
+
+
 def _snapshot_passives(res: Resolver, tree: dict[str, Any]) -> list[dict[str, Any]]:
-    set_of = {n: int(ws) for ws, nodes in (tree.get("weapon_sets") or {}).items() for n in nodes}
     out = []
-    for n in tree.get("nodes") or []:
+    for n, owner in _node_sets(tree).items():
         entry: dict[str, Any] = {"id": res.string_id(n)}
-        if n in set_of:
-            entry["weapon_set"] = set_of[n]
+        if owner:
+            entry["weapon_set"] = owner
         out.append(entry)
     return out
 
@@ -433,16 +442,21 @@ def _passive_name(res: Resolver, string_id: str) -> str:
     return (row["name"] if row else None) or string_id
 
 
-def _points(res: Resolver, passives: list[dict[str, Any]]) -> dict[str, Any]:
+def _point_totals(owners: Iterable[int]) -> dict[str, Any]:
     """Points spent, counted as Path of Building shows them (Build.lua EstimatePlayerProgress).
 
     Each weapon set has its own counter. PoB treats one point as paying for a node in every set, so
     only the most used set adds to the normal passive points.
     """
-    by_set = _passive_summary(res, passives)["by_weapon_set"]
-    shared = by_set.pop("shared", 0)
-    sets = {k.removeprefix("weapon_set_"): v for k, v in by_set.items()}
-    return {"normal": shared + max(sets.values(), default=0), "weapon_sets": sets}
+    counts = Counter(owners)
+    shared = counts.pop(0, 0)
+    return {"normal": shared + max(counts.values(), default=0), "shared": shared,
+            "weapon_sets": {str(k): v for k, v in counts.items()}}
+
+
+def _points(res: Resolver, passives: list[dict[str, Any]]) -> dict[str, Any]:
+    return _point_totals(int(p.get("weapon_set") or 0) for p in passives
+                         if (row := res.passives.get(p["id"])) is None or row["kind"] not in builds.START_KINDS)
 
 
 def _compare_passives(res: Resolver, guide: list[dict[str, Any]], snap_tree: dict[str, Any],
@@ -463,6 +477,7 @@ def _compare_passives(res: Resolver, guide: list[dict[str, Any]], snap_tree: dic
     out = {
         "your_points": yours["normal"],
         "guide_stage_points": planned["normal"],
+        "shared_points": {"yours": yours["shared"], "guide": planned["shared"]},
         "weapon_set_points": {s: {"yours": yours["weapon_sets"].get(s, 0), "guide": planned["weapon_sets"].get(s, 0)}
                               for s in sorted(yours["weapon_sets"].keys() | planned["weapon_sets"].keys())},
         "weapon_set_mismatch": [{"name": _passive_name(res, p["id"]), "yours": p.get("weapon_set"),
