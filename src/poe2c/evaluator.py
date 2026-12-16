@@ -38,7 +38,9 @@ from . import cleanup, db
 START_TIMEOUT = 90.0
 REQUEST_TIMEOUT = 60.0
 IDLE_SECONDS = 120.0  # the worker holds about 550 MB of PoB data while it lives
-CACHE_ROWS = 20000
+# Rows are keyed by the PoB save, so each new save leaves the earlier ones unused; oldest go first.
+# 5,000 rows is about 1.7 MB, a few optimisation runs (20,000 was about 9 MB, 6x the rest of the data).
+CACHE_ROWS = 5000
 REQUIRED_FILES = ("Launch.lua", "lua51.dll", "Modules/Calcs.lua", "Modules/Main.lua", "lua/dkjson.lua")
 
 # Stats shown and compared, as (key, PoB output name, label, higher is better).
