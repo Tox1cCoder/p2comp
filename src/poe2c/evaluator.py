@@ -333,26 +333,40 @@ class Worker:
 
 
 class _Pool:
-    """At most one idle worker per PoB folder in this process, closed after IDLE_SECONDS unused."""
+    """At most one idle worker per PoB folder in this process, closed after IDLE_SECONDS unused.
+    Workers handed out are tracked too, so that `shutdown` can stop one in the middle of a run."""
 
     def __init__(self) -> None:
         self._lock = threading.Lock()
         self._idle: dict[str, tuple[Worker, float]] = {}
+        self._busy: set[Worker] = set()
         self._timer: threading.Timer | None = None
 
     def take(self, pob_dir: Path) -> Worker:
         key = str(pob_dir)
         with self._lock:
             entry = self._idle.pop(key, None)
-        if entry:
-            if entry[0].alive:
-                return entry[0]
+        if entry and not entry[0].alive:
             entry[0].close()
-        w = Worker(pob_dir)
-        w.start()
+            entry = None
+        if entry:
+            w = entry[0]
+        else:
+            w = Worker(pob_dir)
+            w.start()
+        with self._lock:
+            self._busy.add(w)
         return w
 
+    def drop(self, worker: Worker) -> None:
+        """A worker that failed in use: killed, not kept."""
+        with self._lock:
+            self._busy.discard(worker)
+        worker.kill()
+
     def give_back(self, worker: Worker) -> None:
+        with self._lock:
+            self._busy.discard(worker)
         if not worker.alive:
             worker.close()
             return
@@ -388,6 +402,16 @@ class _Pool:
         for w in workers:
             w.close()
 
+    def shutdown(self) -> None:
+        """Process exit: close idle workers and kill those still calculating (their runs are marked
+        interrupted on the next start)."""
+        with self._lock:
+            busy = list(self._busy)
+            self._busy.clear()
+        self.close_all()
+        for w in busy:
+            w.kill()
+
 
 POOL = _Pool()
 
@@ -399,7 +423,7 @@ def acquire(pob_dir: Path) -> Iterator[Worker]:
     try:
         yield worker
     except BaseException:
-        worker.kill()
+        POOL.drop(worker)
         raise
     POOL.give_back(worker)
 

@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import base64
 import functools
+import hashlib
 import json
 import os
 import sqlite3
@@ -28,6 +29,13 @@ from . import (builds, campaign, campaign_log, character, cleanup, clipboard_win
 
 APP_TITLE = "PoE2 Companion"
 BUILD_FILE_TYPES = ("Build guide (*.zip;*.build)", "All files (*.*)")
+
+# calc_setup results by (PoB XML as calculated, calculation options, engine). The Tối ưu đồ screen asks
+# on every render, including after each window focus; without this every ask after the idle worker
+# was closed (2 min) starts Path of Building again (about 2 s and 300 MB) to repeat the same answer.
+_SETUP_CACHE: dict[tuple[str, str, str], dict[str, Any]] = {}
+_SETUP_CACHE_SIZE = 8
+_setup_lock = threading.Lock()
 
 
 def _call(fn: Callable[..., Any], *args: Any, **kwargs: Any) -> Any:
@@ -261,12 +269,20 @@ class Api:
             ctx = compare.Context(conn, None, calc)
             if not ctx.engine.get("available"):
                 return {"available": False, "reason": ctx.engine.get("reason"), "snapshot": ctx.snapshot_info()}
-            with evaluator.acquire(ctx.pob_dir()) as worker:
-                session = ctx.session(worker)
-                base = session.evaluate([[]])[0]
-                return {"available": True, "snapshot": ctx.snapshot_info(), "setup": evaluator.describe_setup(session.info, ctx.cfg),
-                        "metrics": base.get("metrics"), "engine_version": ctx.engine.get("engine_version"),
-                        "verified": ctx.engine.get("verified")}
+            key = (hashlib.sha256(ctx.xml.encode("utf-8")).hexdigest(), ctx.cfg.key(), str(ctx.engine.get("engine_version")))
+            with _setup_lock:
+                known = _SETUP_CACHE.get(key)
+            if known is None:
+                with evaluator.acquire(ctx.pob_dir()) as worker:
+                    session = ctx.session(worker)
+                    base = session.evaluate([[]])[0]
+                    known = {"setup": evaluator.describe_setup(session.info, ctx.cfg), "metrics": base.get("metrics")}
+                with _setup_lock:
+                    _SETUP_CACHE[key] = known
+                    while len(_SETUP_CACHE) > _SETUP_CACHE_SIZE:
+                        _SETUP_CACHE.pop(next(iter(_SETUP_CACHE)))
+            return {"available": True, "snapshot": ctx.snapshot_info(), **known,
+                    "engine_version": ctx.engine.get("engine_version"), "verified": ctx.engine.get("verified")}
         return _call(run)
 
     def compare_item(self, item_id: int | None = None, text: str | None = None, slot: str | None = None,
@@ -544,7 +560,7 @@ def _browser_profile() -> str:
 def _shutdown() -> None:
     clipboard_win.stop("app_closed")
     campaign_log.FOLLOWER.stop()
-    evaluator.POOL.close_all()
+    evaluator.POOL.shutdown()
 
 
 def main(debug: bool = False) -> None:

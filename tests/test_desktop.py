@@ -193,6 +193,27 @@ def test_worker_dying_fails_the_run_truthfully(shop):
     assert retry["state"] == "done" and retry["result"]["proposals"]
 
 
+def test_calc_setup_starts_the_engine_once_per_save_and_options(shop, conn, monkeypatch):
+    api, _, _ = shop
+    monkeypatch.setattr(desktop, "_SETUP_CACHE", {})
+    taken = []
+    fake_acquire = evaluator.acquire
+
+    def counting(pob_dir):
+        taken.append(pob_dir)
+        return fake_acquire(pob_dir)
+
+    monkeypatch.setattr(evaluator, "acquire", counting)
+    first = api.calc_setup()
+    assert first["available"] and first["metrics"]
+    assert api.calc_setup() == first and len(taken) == 1  # re-render after a window focus
+    api.calc_setup({"config": {"resistancePenalty": 0}})
+    assert len(taken) == 2
+    character.import_source(conn, to_code(pob_xml(level=40)))  # a new PoB save
+    api.calc_setup()
+    assert len(taken) == 3
+
+
 def test_without_path_of_building(conn, monkeypatch):
     monkeypatch.setattr(evaluator, "find_pob_dir", lambda conn: None)
     character.import_source(conn, str(FIX / "minimal_pob.xml"))
