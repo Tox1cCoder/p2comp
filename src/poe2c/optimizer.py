@@ -34,6 +34,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Any, Callable
 
 from . import builds, character, compare, db, evaluator, itemtext, pobfile, stash
+from .cleanup import pid_alive
 from .compare import GEAR_SLOTS, SWAP_SLOTS, check_constraints, score
 
 DEFAULT_BUDGET = 1500
@@ -793,33 +794,12 @@ def mark_interrupted(conn: sqlite3.Connection) -> int:
             with _active_lock:
                 alive = r["id"] in _active
         else:
-            alive = (r["heartbeat_at"] or "") >= cutoff and _pid_alive(r["owner_pid"])
+            alive = (r["heartbeat_at"] or "") >= cutoff and pid_alive(r["owner_pid"])
         if not alive:
             with conn:
                 n += conn.execute("UPDATE optimization_runs SET state='interrupted', finished_at=? WHERE id=? AND state='running'",
                                   (_now(), r["id"])).rowcount
     return n
-
-
-def _pid_alive(pid: int | None) -> bool:
-    if not pid:
-        return False
-    if os.name == "nt":
-        import ctypes
-        k32 = ctypes.windll.kernel32
-        h = k32.OpenProcess(0x1000, False, int(pid))  # PROCESS_QUERY_LIMITED_INFORMATION
-        if not h:
-            return False
-        try:
-            code = ctypes.c_ulong()
-            return bool(k32.GetExitCodeProcess(h, ctypes.byref(code))) and code.value == 259  # STILL_ACTIVE
-        finally:
-            k32.CloseHandle(h)
-    try:
-        os.kill(int(pid), 0)
-        return True
-    except OSError:
-        return False
 
 
 def get_run(conn: sqlite3.Connection, run_id: int, include_result: bool = True) -> dict[str, Any]:

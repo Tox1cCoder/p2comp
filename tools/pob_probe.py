@@ -34,7 +34,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-from poe2c import db, evaluator, itemtext, pobfile  # noqa: E402
+from poe2c import cleanup, db, evaluator, itemtext, pobfile  # noqa: E402
 
 TOLERANCE_REL = 1e-9
 DPS_EHP_REL = 0.005  # plan: at most 0.5 % on unrounded DPS / EHP
@@ -130,7 +130,7 @@ def main() -> int:
     args = ap.parse_args()
 
     pob = args.pob.resolve()
-    work = Path(tempfile.mkdtemp(prefix="poe2c-probe-"))
+    work = Path(tempfile.mkdtemp(prefix=cleanup.temp_prefix("probe")))
     atexit.register(shutil.rmtree, work, True)  # also when a check raises
     build_copy = work / "build.xml"
     shutil.copyfile(args.build, build_copy)

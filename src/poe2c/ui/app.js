@@ -1058,15 +1058,20 @@ function settingsBody(s) {
       h("div", { class: "row" },
         btn("Xem trước", async () => {
           const r = await api("clean", true, null);
-          cleanOut.textContent = r.would_remove.length ? `Sẽ xoá ${r.would_remove.length} mục (${fmt(r.bytes_to_free / 1024)} KB):\n${r.would_remove.join("\n")}` : "Không có gì để xoá.";
+          cleanOut.textContent = r.would_remove.length ? `Sẽ xoá ${r.would_remove.length} mục (${fmt(r.bytes_to_free / 1024)} KB):\n${r.would_remove.join("\n")}` : "Không có file tạm nào để xoá. Database vẫn được nén khi bấm Dọn.";
           cleanOut.className = "small muted pre";
         }),
         btn("Dọn", async () => {
           const r = await api("clean", false, null);
-          cleanOut.textContent = `Đã xoá ${r.removed.length} mục (${fmt(r.bytes_freed / 1024)} KB). Database: ${fmt(r.database.bytes_before / 1024)} → ${fmt(r.database.bytes_after / 1024)} KB.`;
+          const d = r.database;
+          setChildren(cleanOut,
+            h("div", { text: `Đã xoá ${r.removed.length} mục (${fmt(r.bytes_freed / 1024)} KB).` }),
+            d.bytes_after != null ? h("div", { text: `Database: ${fmt(d.bytes_before / 1024)} → ${fmt(d.bytes_after / 1024)} KB.` }) : null,
+            d.error ? h("div", { class: "warntext", text: `Chưa nén được database (có thể app khác đang dùng): ${d.error}` }) : null,
+            r.errors.length ? h("div", { class: "warntext pre", text: `Không xoá được ${r.errors.length} mục (đang được dùng?):\n${r.errors.map((e) => `${e.path}: ${e.error}`).join("\n")}` }) : null);
           cleanOut.className = "small muted";
         }),
-        h("span", { class: "faint small", text: "Cache Python, file tạm của test, nén database. Không xoá snapshot." })),
+        h("span", { class: "faint small", text: "File tạm còn sót khi app bị tắt đột ngột (PoB, ảnh đang đọc, trình duyệt của cửa sổ) và cache khi chạy từ mã nguồn; nén database. Không xoá snapshot." })),
       cleanOut,
       h("div", { class: "field", style: "margin-top:8px" }, h("label", { text: "Database" }), h("div", { class: "path", text: s.database })))),
   ];

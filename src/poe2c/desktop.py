@@ -13,6 +13,8 @@ import functools
 import json
 import os
 import sqlite3
+import tempfile
+import threading
 import time
 import webbrowser
 import zlib
@@ -521,13 +523,22 @@ def _open_window(**kwargs: Any):
 
 
 def _startup_cleanup() -> None:
-    """Scan sessions and runs left open by an app that was closed abruptly are marked as such."""
+    """Scan sessions and runs left open by an app that was closed abruptly are marked as such, and
+    temporary files such an app left behind are removed (in the background: a browser profile can
+    take a moment to delete)."""
     try:
         with closing(db.connect()) as conn:
             stash.close_stale_sessions(conn)
             optimizer.mark_interrupted(conn)
     except Exception:  # never block the window on housekeeping
         pass
+    threading.Thread(target=cleanup.remove_stale_temp, daemon=True, name="temp-sweep").start()
+
+
+def _browser_profile() -> str:
+    """WebView2's profile folder. private_mode deletes it on a normal close; named after this
+    process so that `cleanup` can remove it after a crash or a forced shutdown."""
+    return tempfile.mkdtemp(prefix=cleanup.temp_prefix("webview"))
 
 
 def _shutdown() -> None:
@@ -541,7 +552,7 @@ def main(debug: bool = False) -> None:
     webview, _ = _open_window()
     # private_mode: WebView2's profile folder is deleted on exit; UI preferences live in the database.
     try:
-        webview.start(debug=debug, private_mode=True, icon=_icon())
+        webview.start(debug=debug, private_mode=True, storage_path=_browser_profile(), icon=_icon())
     finally:
         _shutdown()
 
@@ -624,7 +635,7 @@ def self_test(report: Path, timeout: float = 30.0) -> int:
         finally:
             window.destroy()
 
-    webview.start(check, private_mode=True)
+    webview.start(check, private_mode=True, storage_path=_browser_profile())
     report.parent.mkdir(parents=True, exist_ok=True)
     report.write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
     return 0 if result["ok"] else 1

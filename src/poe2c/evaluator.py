@@ -33,7 +33,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Iterator
 
-from . import db
+from . import cleanup, db
 
 START_TIMEOUT = 90.0
 REQUEST_TIMEOUT = 60.0
@@ -192,9 +192,6 @@ def record_verification(conn: sqlite3.Connection, report: dict[str, Any]) -> dic
 # ---------------------------------------------------------------- worker process
 
 
-TEMP_PREFIX = "poe2c-pob-"  # the worker's private PoB user folder; `poe2c clean` sweeps forgotten ones
-
-
 def worker_command(pob_dir: Path, user_dir: Path | None = None) -> list[str]:
     extra = [str(user_dir)] if user_dir else []
     if getattr(sys, "frozen", False):  # both packaged exes understand this switch (packaging/*.py)
@@ -231,7 +228,7 @@ class Worker:
         if problem:
             raise EngineUnavailable(problem)
         flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
-        self.user_dir = Path(tempfile.mkdtemp(prefix=TEMP_PREFIX))
+        self.user_dir = Path(tempfile.mkdtemp(prefix=cleanup.temp_prefix("pob")))  # swept if this process dies
         try:
             self.proc = subprocess.Popen(
                 worker_command(self.pob_dir, self.user_dir), stdin=subprocess.PIPE, stdout=subprocess.PIPE,

@@ -35,7 +35,7 @@ from functools import cache
 from pathlib import Path
 from typing import Any, Callable, Iterable, TypedDict
 
-from . import campaign, db
+from . import campaign, cleanup, db
 from .campaign_contracts import CONFIDENCE
 
 SCREENS = ("auto", "campaign_map", "quest_journal", "rewards", "battle_result")
@@ -627,7 +627,7 @@ def _preview(preview_id: str, screen: str, engine: str | None, lines: int, field
 
 
 def _read_lines(data: bytes, ext: str) -> list[OcrLine]:
-    fd, name = tempfile.mkstemp(prefix="poe2c-screen-", suffix=f".{ext}")
+    fd, name = tempfile.mkstemp(prefix=cleanup.temp_prefix("screen"), suffix=f".{ext}")
     try:
         with os.fdopen(fd, "wb") as fh:
             fh.write(data)
@@ -635,7 +635,7 @@ def _read_lines(data: bytes, ext: str) -> list[OcrLine]:
     finally:
         try:
             os.unlink(name)
-        except FileNotFoundError:
+        except OSError:  # still locked by PowerShell: cleanup.remove_stale_temp takes it after this process ends
             pass
 
 

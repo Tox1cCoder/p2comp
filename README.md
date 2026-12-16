@@ -206,6 +206,10 @@ actions stay in the window.
 - **Screenshots:** read on your PC and deleted after recognition unless you choose to keep them.
 - **Display:** the WebView2 profile is temporary. GPU acceleration is off to save memory; set
   `POE2C_GPU=1` to turn it on.
+- **Temporary files:** the PoB worker folder, a screenshot being read and the WebView2 profile go to
+  the system temp folder as `poe2c-<kind>-<process id>-*` and are deleted when they are done with. If
+  the app is killed or Windows shuts down with it open, the next start of the window (or
+  `poe2c clean`) removes the ones whose process has ended.
 
 ## Architecture
 
@@ -241,7 +245,9 @@ uv run pytest -q -rs        # 347 passed, 17 skipped on a clean checkout
 - **Skipped tests:** tests that need the third-party sample guide (see `samples/README.md`) or a local
   PoB install in `POB\` are skipped when those are missing. The rest use a stand-in engine
   (`tests/fakepob.py`) and synthetic campaign data (`tests/campaign_fixtures.py`).
-- **Test isolation:** tests run against a temporary `POE2C_HOME` and never touch your data.
+- **Test isolation:** tests run against a temporary `POE2C_HOME` and never touch your data. pytest
+  keeps its temp folders only after a run with failures (`pyproject.toml`): the PoB tests copy
+  about 80 MB.
 - **Icon:** `tools\make_icon.py` redraws `src\poe2c\ui\app.ico`.
 
 ## Documentation
