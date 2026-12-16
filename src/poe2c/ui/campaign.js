@@ -306,6 +306,15 @@ function campRedraw() {
   else render();
 }
 
+// Window focus with no new PoB save: new Client.txt events arrive in the background only while
+// "Theo dõi" is on. Reload the data then, keeping session selections and drafts.
+function campFocusRefresh() {
+  if (state.view !== "campaign" || campState.loading || !campState.ov?.log?.follow?.running) return;
+  campState.lists = {};
+  campState.actCache = null;
+  campLoad();
+}
+
 // After any change every cached list may be stale.
 async function campChanged(msg) {
   campInvalidate();

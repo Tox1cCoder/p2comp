@@ -91,6 +91,7 @@ const state = {
   gearSel: null,      // selected equipment slot (PoB slot name)
   weaponSet: 1,
   busy: false,
+  renderAfterDialog: false, // a sync skipped drawing while a dialog was open
 };
 
 const PENALTIES = [
@@ -100,9 +101,25 @@ const PENALTIES = [
 
 /* ================================================================ data loading */
 
-async function loadOverview(sync = true) {
-  if (state.busy) return;
+// What the screens draw from the overview. The sync report is shown as a toast, not on the page.
+function overviewSig(ov) {
+  if (!ov) return "";
+  return JSON.stringify({ ...ov, character: ov.character && { ...ov.character, sync: undefined } });
+}
+
+let overviewPending = null; // {sync, quiet} of loads asked for while one was running
+
+// quiet: the window-focus sync. It redraws the screen only when the overview changed, so that
+// returning from the game does not wipe text being typed, selections or the scroll position.
+async function loadOverview(sync = true, quiet = false) {
+  if (state.busy) {
+    // A changed build, level or character must not be lost: load again when this one ends.
+    overviewPending = { sync: sync || Boolean(overviewPending && overviewPending.sync),
+                        quiet: quiet && (!overviewPending || overviewPending.quiet) };
+    return;
+  }
   state.busy = true;
+  const before = overviewSig(state.overview);
   renderTopbar(true);
   try {
     state.overview = await api("overview", state.levelOverride, state.buildId, sync);
@@ -115,9 +132,26 @@ async function loadOverview(sync = true) {
     state.busy = false;
   }
   renderTopbar(false);
-  // A PoB sync on window focus must not discard an open dialog or unsaved edits.
-  if (!$("#view dialog[open]")) render();
+  if (overviewPending) {
+    const next = overviewPending;
+    overviewPending = null;
+    // Still quiet only if nothing changed so far: the next load compares with this result.
+    return loadOverview(next.sync, quiet && next.quiet && overviewSig(state.overview) === before);
+  }
+  if (quiet && overviewSig(state.overview) === before) {
+    if (state.view === "campaign") campFocusRefresh();
+    return;
+  }
+  // A PoB sync on window focus must not discard an open dialog: draw when it closes.
+  if ($("#view dialog[open]")) state.renderAfterDialog = true;
+  else render();
 }
+
+document.addEventListener("close", (e) => { // dialog "close" does not bubble: listen while capturing
+  if (!(e.target instanceof HTMLDialogElement) || !state.renderAfterDialog || $("#view dialog[open]")) return;
+  state.renderAfterDialog = false;
+  render();
+}, true);
 
 /* ================================================================ top bar */
 
@@ -1960,7 +1994,7 @@ let lastFocusSync = 0;
 window.addEventListener("focus", () => {
   if (Date.now() - lastFocusSync < 5000) return;
   lastFocusSync = Date.now();
-  loadOverview(true);
+  loadOverview(true, true);
 });
 
 async function boot() {
