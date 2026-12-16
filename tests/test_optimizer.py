@@ -5,6 +5,7 @@ The real Path of Building engine is covered by tests/test_evaluator.py when POB/
 
 import itertools
 import os
+import sqlite3
 import threading
 import time
 from pathlib import Path
@@ -384,3 +385,18 @@ def test_failed_and_interrupted_runs(env):
     assert {r["state"] for r in optimizer.list_runs(conn)} == {"failed", "interrupted"}
     with pytest.raises(ValueError):
         optimizer.start_run("teleport", {})
+
+
+def test_run_whose_thread_cannot_open_the_database_is_not_left_running(env, monkeypatch):
+    conn, *_ = env
+    real_connect = optimizer.db.connect
+
+    def connect_but_not_in_run_threads(*args, **kwargs):
+        if threading.current_thread().name.startswith("poe2c-run-"):
+            raise sqlite3.OperationalError("database is locked")
+        return real_connect(*args, **kwargs)
+
+    monkeypatch.setattr(optimizer.db, "connect", connect_but_not_in_run_threads)
+    started = optimizer.start_run("optimize", {"objective": "survival"}, reuse=False)
+    optimizer.wait(started["run_id"], 30)
+    assert optimizer.get_run(conn, started["run_id"])["state"] == "interrupted"

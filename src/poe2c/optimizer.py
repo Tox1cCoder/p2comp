@@ -736,6 +736,20 @@ def start_run(kind: str, request: dict[str, Any], reuse: bool = True) -> dict[st
 
 
 def _execute(run_id: int, kind: str, request: dict[str, Any]) -> None:
+    """Thread body. Whatever happens (even no database connection), the run stops counting as active
+    in this process, so that mark_interrupted can close a row this thread could not finish."""
+    try:
+        _run(run_id, kind, request)
+    except (sqlite3.Error, OSError):
+        # No database to record the error in (locked past the timeout, disk error). The row is
+        # shown as interrupted on its next read, which is what the player sees.
+        pass
+    finally:
+        with _active_lock:
+            _active.pop(run_id, None)
+
+
+def _run(run_id: int, kind: str, request: dict[str, Any]) -> None:
     cancel = threading.Event()
     last = [0.0]
     conn = db.connect()
@@ -772,8 +786,6 @@ def _execute(run_id: int, kind: str, request: dict[str, Any]) -> None:
                           db.pack({"phase": state, **({"error": error} if error else {})}), run_id))
     finally:
         conn.close()
-        with _active_lock:
-            _active.pop(run_id, None)
 
 
 def wait(run_id: int, seconds: float) -> None:
