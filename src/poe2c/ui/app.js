@@ -168,6 +168,11 @@ function statusPill(status) {
 }
 
 const ROMAN = ["", "I", "II", "III"];
+const SET_COLORS = ["#edc371", "#53c4ff", "#cb94ff", "#71e0ac"];
+const setColor = (ws) => SET_COLORS[ws] || "#e5e7eb";
+function treeSetLabel(ws) {
+  return h("span", { class: "tree-set", style: `color:${setColor(ws)}`, text: ws ? `Bộ ${ROMAN[ws] || ws}` : "Dùng chung" });
+}
 const setNames = (sets) => sets.map((n) => ROMAN[n] || n).join(", ");
 
 function skillCard(s) {
@@ -203,8 +208,10 @@ function passiveBlock(p) {
     h("div", { class: "row", style: "margin-bottom:14px" },
       h("div", { class: "progress" }, h("div", { style: `width:${pct}%` })),
       h("span", { text: `${p.your_points} / ${p.guide_stage_points} điểm thường` }),
+      p.shared_points && Object.keys(p.weapon_set_points).length ? h("span", { class: "chip" },
+        treeSetLabel(0), h("b", { text: `${p.shared_points.yours} / ${p.shared_points.guide}` })) : null,
       Object.entries(p.weapon_set_points || {}).map(([set, n]) => h("span", { class: "chip" },
-        `Bộ vũ khí ${ROMAN[set] || set} `, h("b", { text: `${n.yours} / ${n.guide}` }))),
+        treeSetLabel(Number(set)), h("b", { text: `${n.yours} / ${n.guide}` }))),
       h("span", { class: "faint small", text: "(tính như PoB, tới cuối giai đoạn, chưa gồm ascendancy)" })),
   ];
   if ((p.weapon_set_mismatch || []).length) {
@@ -600,56 +607,80 @@ function renderTree() {
 function treeBody(plan) {
   const L = treeState.layout;
   const charStage = plan.character ? plan.stages.filter((s) => parseInt(s.levels, 10) <= plan.character.level).pop() : null;
-  const left = plan.order.length;
   const pick = (idx) => { treeState.stage = idx; treeState.view = null; render(); };
   const map = treeCanvas(plan);
-  const steps = plan.steps.map((s, i) => {
+  const { yours, guide } = plan.points;
+  const sets = [...new Set([0, 1, 2, ...Object.keys({ ...yours.weapon_sets, ...guide.weapon_sets }).map(Number)])].sort((a, b) => a - b);
+  const count = (p, ws) => ws ? p.weapon_sets[ws] || 0 : p.shared;
+  function select(ws) {
+    rows.forEach((row, i) => row.setAttribute("aria-pressed", String(ws === sets[i])));
+    map.select(ws);
+  }
+  const rows = sets.map((ws) => h("button", {
+    class: "tree-count", "aria-pressed": "false", title: "Bấm để làm nổi bật trên cây · Bấm lần nữa để xem tất cả",
+    onclick: (e) => select(e.currentTarget.getAttribute("aria-pressed") === "true" ? null : ws),
+  }, treeSetLabel(ws), h("b", { text: plan.character ? count(yours, ws) : "—" }), h("b", { text: count(guide, ws) })));
+  const summary = h("div", { class: "tree-summary" },
+    h("div", { class: "tree-count muted small" }, "Phân bổ điểm", h("span", { text: "Bạn" }), h("span", { text: "Guide" })),
+    rows,
+    h("div", { class: "tree-count total" }, "Điểm thường", h("b", { text: plan.character ? yours.normal : "—" }), h("b", { text: guide.normal })),
+    h("div", { class: "muted small", text: "Điểm chung + bộ dùng nhiều điểm nhất" }));
+  const changes = plan.mismatch.map((id) => h("button", {
+    class: "tree-step", onclick: () => { select(null); map.focus(L.byId.get(id)); },
+  }, h("span", { class: "t" }, L.byId.get(id).name,
+    h("div", { class: "small" }, treeSetLabel(plan.owners.yours[id]), " → ", treeSetLabel(plan.owners.guide[id])))));
+  const steps = plan.steps.map((s) => {
     const node = L.byId.get(s.skill);
     return h("button", {
-      class: "tree-step" + (i === 0 ? " first" : ""),
-      onclick: () => map.focus(node),
+      class: "tree-step",
+      onclick: () => { select(null); map.focus(node); },
       onmouseenter: () => map.highlight(s.from_step, s.to_step),
       onmouseleave: () => map.highlight(null),
     },
-      h("span", { class: "n", text: s.from_step === s.to_step ? `${s.to_step}` : `${s.from_step}–${s.to_step}` }),
-      h("span", { class: "t" }, s.to ? h("b", { text: s.to }) : h("span", { class: "muted", text: "Node nhỏ còn lại" }),
-        h("span", { class: "faint small", text: `  ${s.points} điểm` }),
-        i === 0 ? h("span", { class: "pill info", text: "tiếp theo" }) : null));
+      h("span", { class: "n", text: s.from_step === s.to_step ? s.to_step : `${s.from_step}–${s.to_step}` }),
+      h("span", { class: "t" }, h("b", { text: s.to || node.name || "Node nhỏ" }),
+        h("div", { class: "muted small" }, treeSetLabel(s.weapon_set), ` · ${s.points} node`)));
   });
-
+  const legend = (cls, text) => h("span", {}, h("i", { class: "dot " + cls }), text);
   return [
     h("div", { class: "tabs" }, plan.stages.map((s) => h("button", {
       class: s.idx === plan.stage.idx ? "active" : "", onclick: () => pick(s.idx),
     }, `lv ${s.levels}`, charStage && s.idx === charStage.idx ? h("span", { class: "cur", text: "●" }) : null))),
     h("div", { class: "tree-legend" },
-      h("span", {}, h("i", { class: "dot alloc" }), `Đã cộng ${plan.allocated.length}`),
-      h("span", {}, h("i", { class: "dot target" }), `Guide cần thêm ${left}`),
-      plan.extra.length ? h("span", {}, h("i", { class: "dot extra" }), `Ngoài guide ${plan.extra.length}`) : null,
-      h("span", {}, h("i", { class: "dot next" }), "Cộng được ngay"),
-      h("span", { class: "faint", text: "Kéo để di chuyển · lăn chuột để zoom · số trên node = thứ tự cộng" })),
+      legend("alloc", "Đã cộng"), legend("target", `Cần thêm ${plan.order.length} node`),
+      plan.next.length ? legend("next", "Cộng được ngay") : null,
+      changes.length ? legend("mismatch", `Khác bộ ${changes.length}`) : null,
+      plan.extra.length ? legend("extra", `Ngoài guide ${plan.extra.length}`) : null,
+      h("span", { text: "Bấm một dòng phân bổ để tô sáng" })),
     h("div", { class: "tree-main" },
       map.el,
       h("div", { class: "tree-side" },
-        h("div", { class: "section-head" }, h("h2", { text: "Thứ tự cộng" }),
-          h("span", { class: "meta", text: plan.character ? `từ ${plan.allocated.length} node của ${plan.character.character}` : "chưa có nhân vật" })),
-        steps.length ? steps : h("div", { class: "muted", text: "Đã cộng đủ passive của giai đoạn này." }),
-        plan.unresolved_ids.length ? h("div", { class: "faint small", style: "margin-top:10px", text: `Không tra được: ${plan.unresolved_ids.join(", ")}` }) : null)),
+        summary,
+        changes.length ? [h("div", { class: "section-head" }, h("h2", { text: "Đổi bộ theo guide" })), changes] : null,
+        steps.length ? [h("div", { class: "section-head" }, h("h2", { text: "Thứ tự cộng" }),
+          !changes.length && !plan.extra.length ? h("span", { class: "meta", text: `+${plan.points_to_take} điểm thường` }) : null), steps] : null,
+        !steps.length && !changes.length && !plan.unresolved_ids.length ? h("div", { class: "muted", text: "Đã cộng đủ passive của giai đoạn này." }) : null,
+        plan.unresolved_ids.length ? h("div", { class: "muted small", text: `Không tra được: ${plan.unresolved_ids.join(", ")}` }) : null)),
   ];
 }
 
 function treeCanvas(plan) {
   const L = treeState.layout;
-  const alloc = new Set(plan.allocated), guide = new Set(plan.guide), extra = new Set(plan.extra), next = new Set(plan.next);
+  const alloc = new Set(plan.allocated), extra = new Set(plan.extra), next = new Set(plan.next);
+  const mismatch = new Set(plan.mismatch);
+  const owners = { ...plan.owners.guide, ...plan.owners.yours };
   const step = new Map(plan.order.map((n, i) => [n, i + 1]));
-  const isTarget = (id) => step.has(id);
-  const edgeGroups = { dim: [], alloc: [], path: [] };
+  const edges = new Map();
   for (const e of L.edges) {
-    const [a, b] = e;
-    if (alloc.has(a) && alloc.has(b)) edgeGroups.alloc.push(e);
-    else if ((alloc.has(a) || guide.has(a)) && (alloc.has(b) || guide.has(b)) && (isTarget(a) || isTarget(b))) edgeGroups.path.push(e);
-    else edgeGroups.dim.push(e);
+    const [a, b] = e, x = owners[a], y = owners[b];
+    if (x == null || y == null || (x && y && x !== y)) continue;
+    if (!edges.has(x || y)) edges.set(x || y, { taken: [], path: [] });
+    const group = edges.get(x || y);
+    if (alloc.has(a) && alloc.has(b)) group.taken.push(e);
+    else if (step.has(a) || step.has(b)) group.path.push(e);
   }
-  let band = null; // [from, to] steps highlighted from the list
+  let selected = null, band = null;
+  const opacity = (ws) => selected == null || selected === ws ? 1 : ws === 0 ? 0.45 : 0.14;
 
   const canvas = h("canvas", {});
   const tip = h("div", { class: "tree-tip", hidden: true });
@@ -663,14 +694,14 @@ function treeCanvas(plan) {
 
   const sx = (x) => (x - v.cx) * v.scale + W / 2;
   const sy = (y) => (y - v.cy) * v.scale + H / 2;
-  const radius = (n) => Math.max(NODE_MIN_PX[n.k] || 1.2, (NODE_R[n.k] || 20) * v.scale);
+  const radius = (n) => Math.max((NODE_MIN_PX[n.k] || 1.2) + (owners[n.id] != null ? 2 : 0), (NODE_R[n.k] || 20) * v.scale);
 
   function fit() {
     let pts = [...plan.allocated, ...plan.guide].map((id) => L.byId.get(id)).filter(Boolean);
     if (!pts.length) pts = L.nodes;
     const xs = pts.map((n) => n.x), ys = pts.map((n) => n.y), pad = 500;
     const minx = Math.min(...xs) - pad, maxx = Math.max(...xs) + pad, miny = Math.min(...ys) - pad, maxy = Math.max(...ys) + pad;
-    v = treeState.view = { cx: (minx + maxx) / 2, cy: (miny + maxy) / 2, scale: Math.min(W / (maxx - minx), H / (maxy - miny)) };
+    v = treeState.view = { auto: true, cx: (minx + maxx) / 2, cy: (miny + maxy) / 2, scale: Math.min(W / (maxx - minx), H / (maxy - miny)) };
   }
 
   function edgePath(list) {
@@ -694,14 +725,14 @@ function treeCanvas(plan) {
     ctx.stroke();
   }
 
-  function nodeFill(n) {
-    if (alloc.has(n.id)) return extra.has(n.id) ? "#d9634f" : "#d4af5f";
-    if (isTarget(n.id)) {
-      const s = step.get(n.id);
-      if (band && (s < band[0] || s > band[1])) return "#1d5560";
-      return "#33c2d6";
+  function circle(x, y, r, color, width = 0) {
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    if (width) {
+      ctx.lineWidth = width; ctx.strokeStyle = color; ctx.stroke();
+    } else {
+      ctx.fillStyle = color; ctx.fill();
     }
-    return n.k === KIND.notable || n.k === KIND.keystone ? "#4b4d53" : "#34363b";
   }
 
   function draw() {
@@ -710,47 +741,56 @@ function treeCanvas(plan) {
     ctx.clearRect(0, 0, W, H);
     const lw = Math.max(1, Math.min(4, 9 * v.scale));
     ctx.lineCap = "round";
-    ctx.strokeStyle = "#25272b"; ctx.lineWidth = lw; edgePath(edgeGroups.dim);
-    ctx.strokeStyle = "#2a8fa0"; ctx.lineWidth = lw * 1.6; edgePath(edgeGroups.path);
-    ctx.strokeStyle = "#b8923f"; ctx.lineWidth = lw * 1.8; edgePath(edgeGroups.alloc);
-
-    const byColour = new Map();
-    for (const n of L.nodes) {
-      const x = sx(n.x), y = sy(n.y);
-      if (x < -20 || x > W + 20 || y < -20 || y > H + 20) continue;
-      const col = nodeFill(n);
-      if (!byColour.has(col)) byColour.set(col, []);
-      byColour.get(col).push([x, y, radius(n), n]);
-    }
-    for (const [col, list] of byColour) {
-      ctx.fillStyle = col;
-      ctx.beginPath();
-      for (const [x, y, r] of list) { ctx.moveTo(x + r, y); ctx.arc(x, y, r, 0, 2 * Math.PI); }
-      ctx.fill();
-    }
-    // Frames: notables / keystones get a ring, nodes that can be taken now a white one.
-    ctx.lineWidth = 1.2;
-    for (const list of byColour.values()) for (const [x, y, r, n] of list) {
-      if (next.has(n.id)) { ctx.strokeStyle = "#ffffff"; ctx.beginPath(); ctx.arc(x, y, r + 3, 0, 2 * Math.PI); ctx.stroke(); }
-      else if (n.k === KIND.notable || n.k === KIND.keystone) { ctx.strokeStyle = "rgba(0,0,0,.55)"; ctx.beginPath(); ctx.arc(x, y, r, 0, 2 * Math.PI); ctx.stroke(); }
-    }
-    // Step numbers and names once there is room for them.
+    ctx.strokeStyle = "#25272b"; ctx.lineWidth = lw; edgePath(L.edges);
+    edges.forEach(({ path, taken }, ws) => {
+      ctx.strokeStyle = setColor(ws);
+      ctx.globalAlpha = opacity(ws) * 0.7;
+      ctx.lineWidth = lw * 1.8;
+      edgePath(taken);
+      ctx.setLineDash([3, 4]);
+      edgePath(path);
+      ctx.setLineDash([]);
+    });
+    ctx.globalAlpha = 1;
     ctx.textAlign = "center"; ctx.textBaseline = "middle";
-    for (const list of byColour.values()) for (const [x, y, r, n] of list) {
-      const s = step.get(n.id);
+    for (const n of L.nodes) {
+      const x = sx(n.x), y = sy(n.y), id = n.id;
+      if (x < -60 || x > W + 60 || y < -60 || y > H + 60) continue;
       const big = n.k === KIND.notable || n.k === KIND.keystone || n.k === KIND.jewel;
-      if (s && r >= 6) { ctx.font = `600 ${Math.min(13, r * 1.1)}px Segoe UI`; ctx.fillStyle = "#06222a"; ctx.fillText(String(s), x, y + 0.5); }
-      else if (s && big) { ctx.font = "600 10px Segoe UI"; ctx.fillStyle = "#7fe3f0"; ctx.fillText(String(s), x, y - r - 7); }
-      if (big && (alloc.has(n.id) || s) && v.scale > 0.09) {
-        ctx.font = "11px Segoe UI";
-        ctx.fillStyle = alloc.has(n.id) ? "#e9d39a" : "#9fe6f0";
-        ctx.fillText(n.name, x, y + r + 9);
+      const ws = owners[id], r = radius(n);
+      if (ws == null) {
+        circle(x, y, r, big ? "#4b4d53" : "#34363b");
+        continue;
       }
+      const s = step.get(id), color = setColor(ws);
+      ctx.globalAlpha = opacity(ws) * (s && band && (s < band[0] || s > band[1]) ? 0.2 : 1);
+      circle(x, y, r + 1, "#0c0e12");
+      if (s) circle(x, y, r, color, 1.7);
+      else circle(x, y, r, color);
+      if (next.has(id)) circle(x, y, r + 3, "#fff", 1.2);
+      if (extra.has(id)) circle(x, y, r + 2, "#ff7669", 1.6);
+      if (mismatch.has(id)) circle(x, y, r + 3, setColor(plan.owners.guide[id]), 2);
+
+      if (s && r >= (s < 10 ? 6 : 8)) {
+        ctx.font = `600 ${Math.min(13, r * 1.1)}px Segoe UI`;
+        ctx.fillStyle = color;
+        ctx.fillText(String(s), x, y + 0.5);
+      }
+      if (big && v.scale > 0.2) {
+        ctx.font = "11px Segoe UI";
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = "#0b0c0e";
+        ctx.strokeText(n.name, x, y + r + 11);
+        ctx.fillStyle = color;
+        ctx.fillText(n.name, x, y + r + 11);
+      }
+      ctx.globalAlpha = 1;
     }
   }
 
   function zoomAt(f, px, py) {
     if (!v) return; // not laid out yet
+    v.auto = false;
     const wx = (px - W / 2) / v.scale + v.cx, wy = (py - H / 2) / v.scale + v.cy;
     v.scale = Math.max(0.01, Math.min(1.2, v.scale * f));
     v.cx = wx - (px - W / 2) / v.scale; v.cy = wy - (py - H / 2) / v.scale;
@@ -772,12 +812,15 @@ function treeCanvas(plan) {
     const s = step.get(n.id);
     const status = alloc.has(n.id) ? (extra.has(n.id) ? "Đã cộng · không có trong guide giai đoạn này" : "Đã cộng")
       : s ? `Guide cần · bước ${s}${next.has(n.id) ? " · cộng được ngay" : ""}` : "Chưa cộng";
-    tip.replaceChildren(h("div", { class: "nm", text: n.name || "?" }), h("div", { class: "kd", text: `${KIND_NAME[n.k] || ""} · ${status}` }),
+    setChildren(tip, h("div", { class: "nm", text: n.name || "?" }), h("div", { class: "kd", text: `${KIND_NAME[n.k] || ""} · ${status}` }),
+      n.k === KIND.start ? "Không tốn điểm" : [
+        alloc.has(n.id) ? h("div", {}, "Bạn · ", treeSetLabel(plan.owners.yours[n.id])) : null,
+        plan.owners.guide[n.id] != null ? h("div", {}, "Guide · ", treeSetLabel(plan.owners.guide[n.id])) : null],
       n.stats ? h("div", { class: "st" }, n.stats.split("\n").map((l) => h("div", { text: l }))) : null);
     tip.hidden = false;
     const tw = tip.offsetWidth, th = tip.offsetHeight;
-    tip.style.left = `${Math.min(px + 14, W - tw - 6)}px`;
-    tip.style.top = `${Math.min(py + 14, H - th - 6)}px`;
+    tip.style.left = `${Math.max(4, Math.min(px + 14, W - tw - 6))}px`;
+    tip.style.top = `${Math.max(4, Math.min(py + 14, H - th - 6))}px`;
   }
 
   let drag = null;
@@ -786,6 +829,7 @@ function treeCanvas(plan) {
   canvas.addEventListener("pointermove", (e) => {
     const r = canvas.getBoundingClientRect();
     if (drag) {
+      v.auto = false;
       v.cx -= (e.clientX - drag.x) / v.scale; v.cy -= (e.clientY - drag.y) / v.scale;
       drag.x = e.clientX; drag.y = e.clientY;
       tip.hidden = true;
@@ -810,14 +854,15 @@ function treeCanvas(plan) {
     W = w; H = hgt;
     canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
     canvas.style.width = `${W}px`; canvas.style.height = `${H}px`;
-    if (!v) fit();
+    if (!v || v.auto) fit();
     draw();
   });
   treeState.observer.observe(wrap);
 
   return {
     el: wrap,
-    focus(n) { if (!n || !v) return; v.cx = n.x; v.cy = n.y; v.scale = Math.max(v.scale, 0.22); draw(); },
+    select(ws) { selected = ws; draw(); },
+    focus(n) { if (!n || !v) return; v.auto = false; v.cx = n.x; v.cy = n.y; v.scale = Math.max(v.scale, 0.42); draw(); },
     highlight(from, to) { band = from == null ? null : [from, to]; draw(); },
   };
 }

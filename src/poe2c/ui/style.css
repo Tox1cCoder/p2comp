@@ -261,10 +261,11 @@ table.list td { padding: 7px 10px; border-bottom: 1px solid var(--line); }
 .tree-page .tabs { margin-bottom: 10px; }
 .tree-legend { display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: center; font-size: 12px; color: var(--muted); margin-bottom: 10px; }
 .tree-legend .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: -1px; }
-.dot.alloc { background: #d4af5f; }
-.dot.target { background: #33c2d6; }
-.dot.extra { background: #d9634f; }
-.dot.next { background: transparent; border: 1.5px solid #fff; }
+.dot.alloc { background: #ccc; }
+.dot.target { border: 2px solid #ccc; }
+.dot.extra { background: #ccc; box-shadow: 0 0 0 2px #ff7669; }
+.dot.next { border: 1px solid #ccc; box-shadow: 0 0 0 1px var(--bg), 0 0 0 2px white; }
+.dot.mismatch { background: #53c4ff; box-shadow: 0 0 0 2px #cb94ff; }
 .tree-main { display: flex; gap: 14px; height: calc(100vh - 64px - 150px); min-height: 420px; }
 .tree-wrap {
   position: relative; flex: 1; min-width: 0; overflow: hidden; cursor: grab; touch-action: none;
@@ -278,18 +279,41 @@ table.list td { padding: 7px 10px; border-bottom: 1px solid var(--line); }
   border: 1px solid #3a3326; border-radius: 3px; font-size: 12px; line-height: 1.45;
 }
 .tree-tip .nm { font-family: "Palatino Linotype", Georgia, serif; font-size: 15px; font-variant: small-caps; color: #e9d39a; }
-.tree-tip .kd { color: var(--faint); margin-bottom: 4px; }
-.tree-tip .st { color: #8888ff; }
+.tree-tip .kd { color: var(--muted); margin-bottom: 4px; }
+.tree-tip .st { color: #a6aeff; margin-top: 4px; }
 .tree-side { width: 290px; flex: none; overflow-y: auto; }
+.tree-summary { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 8px; margin-bottom: 16px; }
+.tree-summary > .small:last-child { padding: 2px 6px; }
+.tree-count {
+  display: grid; grid-template-columns: 1fr 48px 48px; align-items: center; width: 100%; text-align: left;
+  padding: 5px 6px; background: none; border: 0; font-variant-numeric: tabular-nums;
+}
+.tree-count > :nth-last-child(-n+2) { text-align: center; }
+button.tree-count { cursor: pointer; border-radius: 5px; }
+button.tree-count:hover { background: var(--panel-2); }
+.tree-count[aria-pressed="true"] { background: #292d33; box-shadow: inset 0 0 0 1px var(--muted); }
+.tree-count.total { margin-top: 4px; border-top: 1px solid var(--line); font-weight: 600; }
+.tree-set { font-weight: 600; white-space: nowrap; }
+.tree-set::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: currentColor; margin-right: 6px; }
 .tree-step {
   display: flex; gap: 10px; align-items: baseline; width: 100%; text-align: left; padding: 7px 8px; margin-bottom: 2px;
   background: none; border: 1px solid transparent; border-radius: 6px; cursor: pointer; color: var(--text);
 }
 .tree-step:hover { background: var(--panel); border-color: var(--line); }
-.tree-step.first { border-color: #2a6f7a; }
-.tree-step .n { min-width: 44px; color: #7fe3f0; font-size: 12px; font-variant-numeric: tabular-nums; }
+.tree-step .n { min-width: 40px; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
 .tree-step .t { flex: 1; }
-.tree-step .pill { margin-left: 6px; }
+.tree-step .small { margin-top: 3px; }
+@media (max-width: 960px) {
+  .tree-side { width: 224px; }
+  .tree-count { grid-template-columns: 1fr 42px 42px; padding: 4px; }
+  .tree-step .n { min-width: 32px; }
+  .tree-main { min-height: 350px; }
+}
+@media (max-width: 800px) {
+  .tree-main { height: auto; flex-direction: column; }
+  .tree-wrap { flex: none; height: 52vh; min-height: 300px; }
+  .tree-side { width: auto; }
+}
 
 /* ------------------------------------------------------------ stash (Kho đồ) */
 .view-inner.wide { max-width: 1280px; }
