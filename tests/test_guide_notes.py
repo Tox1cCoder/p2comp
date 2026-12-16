@@ -43,9 +43,40 @@ def test_html_preview_extracts_visible_text_only():
       <p>Use <img src="https://example.com/x" alt="Ice Shot"> &amp; <strong>support</strong>.</p>
       <p>Level 14<br>Ghi chú</p><footer>Other</footer></main></html>"""
     result = api.guide_html_preview(html)
-    assert result["text"] == "Build Overview\nUse Ice Shot & support.\nLevel 14\nGhi chú"
+    assert result == {"text": "■ Tổng quan\nUse Ice Shot & support.\nLevel 14\nGhi chú", "variant": None}
+    assert api.guide_html_preview("<p>Menu</p><p>My own notes</p>") == {"text": "Menu\nMy own notes", "variant": None}
     assert "error" in api.guide_html_preview("<script>hidden()</script>")
     assert "error" in api.guide_html_preview("x" * 8_000_001)
+
+
+def test_mobalytics_page_keeps_guide_text_and_selected_stage():
+    def tabs(selected):
+        return "".join(f'<div role="tab" aria-selected="{str(t == selected).lower()}"><span>{t}</span></div>'
+                       for t in ("1-14/act 1", "lvl 22-30"))
+    html = f"""<nav>Builds Tier list</nav><main><h2>Build Overview</h2><p>Vendor regex: "movem"</p>
+      <h2>Build Variants</h2>{tabs("lvl 22-30")}<h2>Equipment</h2>{tabs("lvl 22-30")}<p>Set 1</p><p>1</p><p>5</p>
+      <h2>Equipment Priority</h2><p>Bow: make a Recurve Bow.</p><p>Equipment</p>
+      <h2>Skill Gems</h2>{tabs("lvl 22-30")}<p>1</p><p>Ice Shot</p><p>ice-bite-i</p><p>Ice Bite I</p>
+      <p>To pick up a draggable item, press the space bar.</p>
+      <h2>Gem Priority</h2><p>Snipe first.</p>
+      <h2>Passive Tree</h2>{tabs("lvl 22-30")}<p>main:</p><p>45</p><p>123</p><p>set 1:</p><p>10</p>
+      <p>Ascendancy order:</p><p>Point blank -> Endless Munitions</p>
+      <h2>Quest Rewards</h2><p>Check which quests you’ve completed on your character</p><p>Choices</p><p>All</p>
+      <p>Valley of the Titans — Medallion</p><p>30% increased Charm Charges gained</p><p>+1 Charm Slot</p>
+      <p>Halls of the Dead — Tawhoa's Test</p><p>+5 to Dexterity</p>
+      <h2>How it Plays</h2><p>Freeze, then Snipe.</p>
+      <h2>Comments</h2><p>nice build</p><p>Featured Builds</p><p>Advertisement</p></main>"""
+    result = desktop.Api().guide_html_preview(html)
+    assert result["variant"] == "lvl 22-30"
+    assert result["text"] == "\n\n".join([
+        '■ Tổng quan\nVendor regex: "movem"',
+        "■ Trang bị\nBow: make a Recurve Bow.\nEquipment",
+        "■ Gem\nSnipe first.",
+        "■ Cây passive\nAscendancy order:\nPoint blank -> Endless Munitions",
+        "■ Phần thưởng quest guide chọn\n- Valley of the Titans — Medallion: 30% increased Charm Charges gained;"
+        " +1 Charm Slot\n- Halls of the Dead — Tawhoa's Test: +5 to Dexterity",
+        "■ Cách chơi\nFreeze, then Snipe.",
+    ])
 
 
 def test_migration_keeps_v1_data_and_makes_backup(tmp_path):

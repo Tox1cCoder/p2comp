@@ -89,9 +89,10 @@ class Api:
     def stage(self, level: int, build: str | int | None = None) -> dict[str, Any]:
         return _call(builds.stage_view, int(level), build or None)
 
-    def guide_html_preview(self, html: str) -> dict[str, str]:
+    def guide_html_preview(self, html: str) -> dict[str, Any]:
         try:
-            return {"text": guidehtml.extract(html)}
+            found = guidehtml.guide_sections(html)
+            return {"text": guidehtml.format_sections(found["sections"]), "variant": found["variant"]}
         except (ValueError, AssertionError) as exc:
             return {"error": str(exc) or "Không đọc được HTML."}
 

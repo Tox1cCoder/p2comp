@@ -961,12 +961,18 @@ function editGuideNote(st, common) {
     try {
       if (selected.size > 8000000) throw new Error("File tối đa 8 MB.");
       const raw = await selected.text();
-      const body = /\.html?$/i.test(selected.name) ? (await api("guide_html_preview", raw)).text : raw.trim();
+      const page = /\.html?$/i.test(selected.name) ? await api("guide_html_preview", raw) : { text: raw.trim() };
+      const body = page.text;
       if (!body) throw new Error("File trống.");
       const next = [field.value.trim(), body].filter(Boolean).join("\n\n");
       if (next.length > 100000) throw new Error("Nội dung quá dài. Hãy dán riêng phần bạn cần.");
       field.value = next;
-      status.textContent = "Đã thêm vào cuối ghi chú. Kiểm tra và sửa nội dung trước khi lưu.";
+      // A saved page shows the stage tab that was open: warn when it is not the stage being edited.
+      const tabLevel = page.variant && page.variant.match(/\d+/);
+      const mismatch = !common && tabLevel && parseInt(tabLevel[0], 10) !== parseInt(levels, 10);
+      status.textContent = mismatch
+        ? `Chú ý: trang này lưu ở tab “${page.variant}”, không phải cấp ${levels}. Kiểm tra lại trước khi lưu.`
+        : "Đã thêm vào cuối ghi chú" + (page.variant ? ` (tab “${page.variant}”)` : "") + ". Kiểm tra và sửa nội dung trước khi lưu.";
     } catch (e) { status.textContent = e.message; }
     finally { field.readOnly = false; file.disabled = false; }
   } });

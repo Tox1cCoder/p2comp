@@ -1,6 +1,29 @@
 """Convert a saved guide page to editable plain text without loading web resources."""
 
+import re
 from html.parser import HTMLParser
+
+# Section headings of a Mobalytics build page, in page order, with the label shown in a note.
+# Sections labelled None hold data the app already reads from the .build files, or site widgets.
+MOBALYTICS_SECTIONS = {
+    "Build Overview": "Tổng quan",
+    "Build Variants": None,
+    "Equipment": None,
+    "Equipment Priority": "Trang bị",
+    "Skill Gems": None,
+    "Gem Priority": "Gem",
+    "Passive Tree": "Cây passive",
+    "Quest Rewards": "Phần thưởng quest guide chọn",
+    "How it Plays": "Cách chơi",
+    "Comments": None,  # everything after it is comments, featured builds and ads
+}
+_SITE_LINES = {
+    "Check which quests you’ve completed on your character", "Choices", "Skill Points", "Character Upgrades",
+    "All", "ChoicesSkill PointsCharacter UpgradesAll", "To pick up a draggable item, press the space bar.",
+    "While dragging, use the arrow keys to move the item.",
+    "Press space again to drop the item in its new position, or press escape to cancel.",
+}
+_TREE_COUNTER = re.compile(r"(main|set \d+):|\d+")
 
 
 class _GuideText(HTMLParser):
@@ -11,15 +34,20 @@ class _GuideText(HTMLParser):
         super().__init__()
         self.parts: list[str] = []
         self.ignored: list[str] = []
+        self.variant: str | None = None
+        self._in_selected_tab = False
 
     def handle_starttag(self, tag, attrs):
+        a = dict(attrs)
+        if self.variant is None and a.get("role") == "tab" and a.get("aria-selected") == "true":
+            self._in_selected_tab = True
         if tag in self.skip:
             self.ignored.append(tag)
         elif not self.ignored:
             if tag in self.blocks:
                 self.parts.append("\n")
             elif tag == "img":
-                alt = dict(attrs).get("alt")
+                alt = a.get("alt")
                 if alt and alt.lower() not in ("item", "image", "icon"):
                     self.parts.append(f" {alt} ")
 
@@ -31,21 +59,70 @@ class _GuideText(HTMLParser):
             self.parts.append("\n")
 
     def handle_data(self, data):
+        if self._in_selected_tab and data.strip():
+            self.variant = " ".join(data.split())
+            self._in_selected_tab = False
         if not self.ignored:
             self.parts.append(data)
 
 
-def extract(html: str) -> str:
+def _sections(lines: list[str]) -> list[tuple[str, list[str]]] | None:
+    """Split a Mobalytics page by its section headings, or None for any other page."""
+    names = list(MOBALYTICS_SECTIONS)
+    out: list[tuple[str, list[str]]] = []
+    for line in lines:
+        # Headings come in a fixed order: a later prose line equal to an earlier heading stays prose.
+        later = names[names.index(out[-1][0]) + 1:] if out else names
+        if line in later:
+            out.append((line, []))
+        elif out:
+            out[-1][1].append(line)
+    return out if out and out[0][0] == "Build Overview" else None
+
+
+def _quest_rewards(lines: list[str]) -> list[str]:
+    out: list[str] = []
+    for line in lines:
+        if " — " in line:
+            out.append(f"- {line}:")
+        elif out:
+            out[-1] += ("" if out[-1].endswith(":") else ";") + f" {line}"
+        else:
+            out.append(line)
+    return out
+
+
+def guide_sections(html: str) -> dict:
+    """The guide's text as labelled sections, and the build variant tab the page was saved on."""
     if not isinstance(html, str) or len(html) > 8_000_000:
         raise ValueError("File HTML tối đa 8 MB.")
     parser = _GuideText()
     parser.feed(html)
     parser.close()
     lines = [" ".join(line.split()) for line in "".join(parser.parts).splitlines() if line.strip()]
-    # A saved Mobalytics page can contain the site menu before the actual guide.
-    if "Build Overview" in lines:
-        lines = lines[lines.index("Build Overview"):]
-    text = "\n".join(lines)
-    if not text:
+    found = _sections(lines)
+    if found is None:
+        sections = [("", lines)] if lines else []
+    else:
+        tabs = set(dict(found).get("Build Variants", []))
+        sections = []
+        for name, body in found:
+            label = MOBALYTICS_SECTIONS[name]
+            body = [l for l in body if l not in tabs and l not in _SITE_LINES]
+            if name == "Passive Tree":
+                body = [l for l in body if not _TREE_COUNTER.fullmatch(l)]
+            elif name == "Quest Rewards":
+                body = _quest_rewards(body)
+            if label and body:
+                sections.append((label, body))
+    if not sections:
         raise ValueError("Không thấy nội dung trong HTML. Hãy dán phần chữ đã chọn trên trang guide.")
-    return text
+    return {"variant": parser.variant if found is not None else None, "sections": sections}
+
+
+def format_sections(sections: list[tuple[str, list[str]]]) -> str:
+    return "\n\n".join("\n".join(([f"■ {label}"] if label else []) + body) for label, body in sections if body)
+
+
+def extract(html: str) -> str:
+    return format_sections(guide_sections(html)["sections"])
