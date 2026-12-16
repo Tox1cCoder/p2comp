@@ -133,7 +133,8 @@ const CAMP_PARENT = { missed: "overview", troops: "battles", timeline: "record" 
 const CAMP_IMAGE_MAX = 20 * 1024 * 1024;  // campaign_ocr.MAX_IMAGE_BYTES
 
 const campState = {
-  scopeId: null, ov: null, error: null, loading: null, root: null, creating: false,
+  // scopeId: the progress shown; scopePicked: one the player chose (else the followed character's)
+  scopeId: null, scopePicked: null, ov: null, error: null, loading: null, root: null, creating: false,
   tab: "overview", act: null,
   actFilters: { categories: [], state: "", mandatory: "", query: "" },
   actCache: null, actListEl: null,
@@ -274,13 +275,15 @@ function campInvalidate() {
 }
 
 async function campLoad() {
-  const pending = campState.loading = api("campaign_overview", campState.scopeId);
+  const pending = campState.loading = api("campaign_overview", campState.scopePicked);
   try {
     const ov = await pending;
     if (campState.loading !== pending) return;
+    const id = ov.overview ? ov.overview.scope.id : null;
+    if (campState.scopeId !== null && id !== campState.scopeId) campForgetDrafts(); // another character is followed
     campState.ov = ov;
     campState.error = null;
-    campState.scopeId = ov.overview ? ov.overview.scope.id : null;
+    campState.scopeId = id;
   } catch (e) {
     if (campState.loading !== pending) return;
     campState.error = e;
@@ -449,7 +452,14 @@ function campScopeCreate(ov, first) {
 }
 
 function campSwitchScope(id) {
-  // Do not let drafts or a pending session selection follow a different character.
+  campForgetDrafts();
+  campState.scopePicked = campState.scopeId = id;
+  campRedraw();
+  campLoad();
+}
+
+// Do not let drafts or a pending session selection follow a different character.
+function campForgetDrafts() {
   campState.creating = false;
   campState.shot = null;
   campState.shotEl = null;
@@ -462,9 +472,6 @@ function campSwitchScope(id) {
   campState.ov = null;
   campState.error = null;
   campState.objIdx = null;
-  campState.scopeId = id;
-  campRedraw();
-  campLoad();
 }
 
 function campScopeBar(ov) {

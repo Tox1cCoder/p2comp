@@ -1177,7 +1177,8 @@ const ADD_VI = { added: "Đã thêm", review: "Cần xem lại", already: "Đã 
 const EVENT_VI = { add: "Thêm", update: "Sửa", archive: "Cất", restore: "Khôi phục", resolve: "Xử lý" };
 
 const stashState = {
-  scopeId: null, ov: null, filters: { status: "", q: "", category: "", slot: "", tab: "", rarity: "", max_level: "" },
+  // scopeId: the stash shown; scopePicked: one the player chose (else the current league's follows the character)
+  scopeId: null, scopePicked: null, pendingSel: null, ov: null, filters: { status: "", q: "", category: "", slot: "", tab: "", rarity: "", max_level: "" },
   items: [], next: null, total: 0, sel: null, detail: null, raw: false, cmp: null, scanTimer: null, lastAdded: -1,
   panel: null, // "paste" | "pob" | null
 };
@@ -1228,12 +1229,17 @@ function renderStash() {
 
 async function loadStash(root) {
   try {
-    const ov = await api("stash_overview", stashState.scopeId);
+    const ov = await api("stash_overview", stashState.scopePicked);
     stashState.ov = ov;
     if (!ov.scope) { root.replaceChildren(stashNoLeague(ov)); return; }
     stashState.scopeId = ov.scope.scope_id;
     setChildren(root, stashBody(ov));
     loadStashList(true);
+    if (stashState.pendingSel != null) { // opened from another screen (openInStash)
+      const id = stashState.pendingSel;
+      stashState.pendingSel = null;
+      selectItem(id);
+    }
     if (ov.scan && ov.scan.running) pollScan();
   } catch (e) {
     root.replaceChildren(h("div", { class: "card error", text: `Không mở được kho đồ: ${e.message}` }));
@@ -1255,18 +1261,17 @@ function stashNoLeague(ov) {
 function stashBody(ov) {
   const sc = ov.scope;
   const leagueSel = ov.scopes.length > 1 ? h("select", {
-    onchange: (e) => { stashState.scopeId = Number(e.target.value); stashState.sel = null; render(); },
+    onchange: (e) => { stashState.scopePicked = stashState.scopeId = Number(e.target.value); stashState.sel = null; render(); },
   }, ov.scopes.map((s) => { const o = h("option", { value: s.scope_id, text: s.league }); if (s.scope_id === sc.scope_id) o.selected = true; return o; })) : null;
   const confirmBtn = h("button", {
     class: "btn small", title: "Bấm khi danh sách đã khớp với kho trong game. Thời điểm này hiện cạnh mọi kết quả tối ưu.",
     onclick: async () => { try { await api("stash_confirm", sc.scope_id); toast("Đã ghi nhận kho đồ đầy đủ"); render(); } catch (e) { toast(e.message, true); } },
   }, "Kho đã đủ");
+  stashState.countsEl = h("span", { class: "row", style: "gap:6px" }, stashCounts(sc.counts));
   const head = h("div", { class: "stage-bar" },
     h("div", { class: "stage-title" }, "Kho đồ ", h("span", { class: "levels", text: sc.league })),
     leagueSel,
-    h("span", { class: "chip" }, "Có sẵn ", h("b", { text: String(sc.counts.available) })),
-    sc.counts.pending ? h("span", { class: "chip warnchip" }, "Chờ xem lại ", h("b", { text: String(sc.counts.pending) })) : null,
-    h("span", { class: "chip" }, "Đã cất ", h("b", { text: String(sc.counts.archived) })),
+    stashState.countsEl,
     h("span", { class: "spacer", style: "flex:1" }),
     h("span", { class: "faint small", text: sc.confirmed_at ? `xác nhận đủ ${ago(sc.confirmed_at)}` : "chưa xác nhận kho đủ" }),
     confirmBtn);
@@ -1485,10 +1490,17 @@ function drawDetail() {
   setChildren(el, parts);
 }
 
+function stashCounts(c) {
+  return [h("span", { class: "chip" }, "Có sẵn ", h("b", { text: String(c.available) })),
+    c.pending ? h("span", { class: "chip warnchip" }, "Chờ xem lại ", h("b", { text: String(c.pending) })) : null,
+    h("span", { class: "chip" }, "Đã cất ", h("b", { text: String(c.archived) }))];
+}
+
 async function refreshCountsQuiet() {
   try {
     const ov = await api("stash_overview", stashState.scopeId);
     stashState.ov = ov;
+    if (ov.scope && stashState.countsEl) setChildren(stashState.countsEl, stashCounts(ov.scope.counts));
   } catch (e) { /* the list stays usable */ }
 }
 
@@ -1924,8 +1936,8 @@ function optimizeView(res, r) {
 
 async function openInStash(itemId) {
   state.view = "stash";
+  stashState.pendingSel = itemId; // selected once loadStash has drawn the list
   render();
-  setTimeout(() => selectItem(itemId), 50);
 }
 
 /* ---------------- build comparison */
