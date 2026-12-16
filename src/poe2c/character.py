@@ -115,6 +115,58 @@ def load_snapshot(row: sqlite3.Row) -> dict[str, Any]:
     return pobfile.parse_xml(text)
 
 
+def _sharing_key(row: sqlite3.Row, snap: dict) -> str:
+    imp = snap.get("import") or {}
+    who = imp.get("lastCharacterHash") or (name_hash(row["character"]) if row["character"] else None)
+    league = imp.get("lastLeague")
+    if not who or not league:
+        return f"shared_slots:snapshot:{row['id']}"
+    return "shared_slots:" + json.dumps([who.lower(), league])
+
+
+def set_sharing(conn: sqlite3.Connection, snapshot_id: int, slots: list[str], skills: list[str]) -> dict:
+    row = get_snapshot_row(conn, snapshot_id)
+    snap = load_snapshot(row)
+    key = _sharing_key(row, snap)
+    # An imported character can temporarily be missing a previously selected gem.
+    allowed = set(json.loads(db.get_meta(conn, key) or "{}").get("skills", []))
+    allowed.update(g["gems"][0].get("id") for g in snap.get("skills", []) if not g.get("source") and g.get("gems"))
+    if not isinstance(slots, list) or any(s not in ("Weapon 1", "Weapon 2") for s in slots):
+        raise ValueError("Ô dùng chung không hợp lệ.")
+    if not isinstance(skills, list) or any(not isinstance(k, str) or k not in allowed for k in skills):
+        raise ValueError("Skill không có trong bản lưu này.")
+    if snapshot_xml(row) is None:
+        raise ValueError("Cần nhập lại bản lưu XML từ PoB.")
+    value = {"slots": sorted(set(slots)), "skills": sorted(set(skills)) if slots else []}
+    with conn:
+        db.set_meta(conn, key, json.dumps(value))
+    return value
+
+
+def effective_snapshot(conn: sqlite3.Connection, row: sqlite3.Row) -> tuple[dict, str | None, dict]:
+    """Project the player's choices on a private XML copy. The stored snapshot stays verbatim."""
+    snap, xml = load_snapshot(row), snapshot_xml(row)
+    key = _sharing_key(row, snap)
+    prefs = json.loads(db.get_meta(conn, key) or '{"slots":[],"skills":[]}')
+    choices = {}
+    for g in snap.get("skills", []):
+        if g.get("source") or not g.get("gems"):
+            continue
+        gem = g["gems"][0]
+        if gem.get("id") and 1 in g.get("weapon_sets", []) and 2 not in g["weapon_sets"]:
+            choices[gem["id"]] = gem.get("name") or gem["id"]
+    applied = []
+    if xml and prefs["slots"]:
+        xml, applied = pobfile.share_slots(xml, prefs["slots"], prefs["skills"])
+        if applied:
+            snap = pobfile.parse_xml(xml)
+            for item in snap["items"]:
+                if item["slot"].removesuffix(" Swap") in applied and item["slot"].endswith(" Swap"):
+                    item["shared_from"] = item["slot"].removesuffix(" Swap")
+    return snap, xml, {**prefs, "applied": applied, "choices": choices, "available": xml is not None,
+                       "snapshot_only": key.startswith("shared_slots:snapshot:")}
+
+
 def get_snapshot_row(conn: sqlite3.Connection, snapshot_id: int | None = None,
                      character: str | None = None) -> sqlite3.Row:
     """A snapshot by id, or the latest one of the character (configured one by default)."""
@@ -282,7 +334,7 @@ def _source(row: sqlite3.Row, refresh_info: dict[str, Any] | None) -> dict[str, 
 def character_view(conn: sqlite3.Connection, character: str | None = None, sync: bool = True) -> dict[str, Any]:
     refresh_info = refresh(conn) if sync else None
     row = _latest(conn, character)
-    snap = load_snapshot(row)
+    snap, _, sharing = effective_snapshot(conn, row)
     res = Resolver(conn)
     set_count = _weapon_set_count(snap)
     return {
@@ -292,6 +344,7 @@ def character_view(conn: sqlite3.Connection, character: str | None = None, sync:
         "ascendancy": snap.get("ascendancy"),
         "league": (snap.get("import") or {}).get("lastLeague"),
         "active_weapon_set": snap.get("active_weapon_set", 1),
+        "sharing": sharing,
         "skills": [{"label": g.get("label") or g.get("slot"), "enabled": g["enabled"],
                     **({"granted_by": g["source"]} if g.get("source") else {}),
                     **_restricted_sets(g, set_count),
@@ -451,7 +504,7 @@ def compare(conn: sqlite3.Connection, build: str | int | None = None, level: int
             character: str | None = None, sync: bool = True) -> dict[str, Any]:
     refresh_info = refresh(conn) if sync else None
     row = _latest(conn, character)
-    snap = load_snapshot(row)
+    snap, _, sharing = effective_snapshot(conn, row)
     lvl = level or snap.get("level") or 1
     b = builds.find_build(conn, build)
     stage, stages = builds._stage_for_level(conn, b["id"], lvl)
@@ -461,6 +514,7 @@ def compare(conn: sqlite3.Connection, build: str | int | None = None, level: int
     out = {
         "character": row["character"], "character_level": snap.get("level"), "compared_at_level": lvl,
         "build": b["title"],
+        "shared_slots": sharing["applied"],
         "stage": {"name": stage["name"], "levels": f"{stage['level_min']}-{stage['level_max']}"},
         "note": "the guide stage lists everything planned up to its last level, so some passives and "
                 "gear may be missing simply because the character is early in the stage",

@@ -194,3 +194,20 @@ def test_optimise_with_real_engine(conn, pob_copy):
     assert best["diff"]["dps"]["after"] > best["diff"]["dps"]["before"]
     assert {c["slot"] for c in best["changes"]} >= {"Weapon 2"}
     evaluator.POOL.close_all()
+
+
+def test_shared_sets_use_same_item_in_engine_and_replacements(conn, worker):
+    xml = XML.replace('name="Weapon 1 Swap" itemId="4"', 'name="Weapon 1 Swap" itemId="0"')
+    xml = xml.replace('weaponSet="1"', 'weaponSet="2"').replace('<Skill enabled=', '<Skill set2="false" enabled=')
+    sid = character.import_source(conn, xml, "Test")["snapshot_id"]
+    character.set_sharing(conn, sid, ["Weapon 1", "Weapon 2"], ["SkillGemIceShot"])
+    ctx = compare.Context(conn, sid)
+    assert ctx.by_slot["Weapon 2 Swap"] is ctx.by_slot["Weapon 2"]
+    assert len(ctx.worn_for(["Weapon 2 Swap"])) == len(ctx.equipped) == 3
+    session = ctx.session(worker)
+    equipped = {i["slot"]: i["item_id"] for i in session.info["equipped"]}
+    for slot in ["Weapon 1", "Weapon 2"]:
+        assert equipped[slot] == equipped[slot + " Swap"]
+    both = session.evaluate([[{"slot": s, "text": QUIVER}] for s in ("Weapon 2", "Weapon 2 Swap")])
+    assert all(r["ok"] for r in both)
+    assert both[0]["metrics"] == both[1]["metrics"]

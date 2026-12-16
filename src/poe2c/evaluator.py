@@ -496,6 +496,7 @@ class Session:
 
     def __init__(self, worker: Worker, xml: str, cfg: CalcConfig, conn: sqlite3.Connection | None = None):
         self.worker, self.xml, self.cfg, self.conn = worker, xml, cfg, conn
+        self.shared: dict[str, str] = {}
         self.xml_digest = xml_hash(xml)
         self.engine = engine_version(worker.pob_dir)
         self.info = self._load()
@@ -529,6 +530,10 @@ class Session:
     def evaluate(self, sets: list[list[dict[str, Any]]], chunk: int = 25,
                  cancel: threading.Event | None = None) -> list[dict[str, Any]]:
         """One result per replacement list ({slot, text} or {slot, empty: True}); [] = the build as saved."""
+        if self.shared:
+            pairs = {**self.shared, **{b: a for a, b in self.shared.items()}}
+            sets = [changes + [{**c, "slot": pairs[c["slot"]]} for c in changes if c["slot"] in pairs]
+                    for changes in sets]
         results: list[dict[str, Any] | None] = [None] * len(sets)
         keys = [calc_key(self.engine, self.xml_digest, self.cfg, s) for s in sets]
         if self.worker.loaded_key != self.key:  # another session used the worker since

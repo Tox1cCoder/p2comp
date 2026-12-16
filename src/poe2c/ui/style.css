@@ -140,7 +140,19 @@ textarea { width: 100%; min-height: 70px; resize: vertical; font-family: Consola
 .r-unique { --rc: #af6025; --rh: #34200e; }
 
 .equip { display: flex; gap: 20px; align-items: flex-start; flex-wrap: wrap; }
-.equip-left { flex: none; }
+.equip-left { flex: none; max-width: min(100%, 460px); }
+.edit-dialog {
+  width: min(580px, 90vw); max-height: 90vh; border: 1px solid var(--line); border-radius: var(--radius);
+  padding: 20px; color: var(--text); background: var(--panel); line-height: 1.5; color-scheme: dark;
+}
+.edit-dialog::backdrop { background: #000b; }
+.edit-dialog > * + * { margin-top: 12px; }
+.edit-dialog fieldset { border: 1px solid var(--line); border-radius: 6px; }
+.edit-dialog input { accent-color: var(--accent); }
+.edit-dialog label { cursor: pointer; }
+.edit-dialog .edit-actions { justify-content: flex-end; }
+.edit-dialog textarea { width: 100%; font: inherit; resize: vertical; }
+.edit-checks { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 10px 0; }
 .doll-top { display: flex; align-items: center; gap: 12px; min-height: 30px; margin-bottom: 8px; flex-wrap: wrap; }
 .doll {
   display: grid; grid-template-columns: repeat(8, 50px); grid-template-rows: repeat(6, 50px) 10px repeat(2, 50px);

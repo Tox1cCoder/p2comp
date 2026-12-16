@@ -278,6 +278,55 @@ def _root(text: str) -> ET.Element:
 SWAP_SLOTS = {"Weapon 1 Swap", "Weapon 2 Swap"}
 
 
+def share_slots(xml: str, slots: list[str], skills: list[str]) -> tuple[str, list[str]]:
+    """Link empty slots in the active set only. Reuse item IDs so stash ownership stays unchanged."""
+    root = _root(xml)
+    items = root.find("Items")
+    if items is None:
+        return xml, []
+    parent = _active_child(items, "ItemSet", "activeItemSet")
+    if parent is None:
+        parent = items
+    by_name = {s.get("name"): s for s in parent.findall("Slot")}
+    ids = {i.get("id") for i in items.findall("Item")}
+    applied = []
+    for name in slots:
+        target = name + " Swap"
+        if target not in SWAP_SLOTS or name not in by_name:
+            continue
+        src = by_name[name]
+        item = src.get("itemId")
+        if not item or item == "0" or item not in ids:
+            continue
+        dst = by_name.get(target)
+        if dst is None:
+            dst = ET.SubElement(parent, "Slot", name=target)
+        elif dst.get("itemId") not in (None, "", "0"):
+            continue  # explicit equipment always wins
+        dst.set("itemId", item)
+        if src.get("active") is not None:
+            dst.set("active", src.attrib["active"])
+        applied.append(name)
+    if not applied:
+        return xml, []
+    groups = root.find("Skills")
+    active = _active_child(groups, "SkillSet", "activeSkillSet")
+    if active is not None:
+        groups = active
+    if groups is not None and skills:
+        for group in groups.findall("Skill"):
+            if group.get("source") or _bool(group.get("removed"), False):
+                continue
+            key = group.find("Gem")
+            sets = _skill_weapon_sets(group.attrib)
+            if (key is not None and key.get("gemId") and gem_key(key.attrib["gemId"]) in skills
+                    and 1 in sets and 2 not in sets):
+                group.set("set2", "true")
+                if 3 not in sets:
+                    group.set("set3", "false")
+    return ET.tostring(root, encoding="unicode"), applied
+
+
 def list_items(text: str) -> list[dict[str, Any]]:
     """Every item in a PoB save and where the save uses it.
 

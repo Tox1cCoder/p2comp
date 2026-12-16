@@ -110,7 +110,7 @@ async function loadOverview(sync = true) {
     state.busy = false;
   }
   renderTopbar(false);
-  // A PoB sync on window focus must not discard an open objective or its unsaved note.
+  // A PoB sync on window focus must not discard an open dialog or unsaved edits.
   if (!$("#view dialog[open]")) render();
 }
 
@@ -318,13 +318,79 @@ function guideTooltip(entries) {
   });
 }
 
+function editDialog(title, action, save, ...children) {
+  const error = h("div", { class: "error", role: "alert" });
+  const close = h("button", { class: "btn", onclick: () => dialog.close() }, save ? "Hủy" : "Đóng");
+  const submit = save ? h("button", { class: "btn primary", onclick: async () => {
+    submit.disabled = true;
+    try {
+      const afterSave = await save();
+      dialog.close();
+      if (afterSave) afterSave();
+    } catch (e) { error.textContent = e.message; }
+    finally { submit.disabled = false; }
+  } }, action) : null;
+  const dialog = h("dialog", { class: "edit-dialog", "aria-label": title },
+    h("div", { class: "stage-title", text: title }), children, error,
+    h("div", { class: "row edit-actions" }, close, submit));
+  $("#view").append(dialog);
+  dialog.addEventListener("close", () => dialog.remove(), { once: true });
+  dialog.showModal();
+}
+
+function editSharing(ch) {
+  const pref = ch.sharing;
+  const boxes = (pairs, selected) => pairs.map(([value, label]) =>
+    h("label", { class: "row" }, h("input", { type: "checkbox", value, checked: selected.includes(value) }), label));
+  const picked = (labels) => labels.map((l) => l.firstChild).filter((box) => box.checked).map((box) => box.value);
+  const slots = boxes(Object.keys(SWAP).map((k, i) => {
+    const item = ch.items.find((it) => it.slot === k);
+    const occupied = ch.items.some((it) => it.slot === SWAP[k] && !it.shared_from);
+    return [k, [i ? "Tay phụ" : "Tay chính", item?.name || "Trống", occupied ? "Bộ II đã có đồ riêng" : ""].filter(Boolean).join(" · ")];
+  }), pref.slots);
+  const skills = boxes(Object.entries(pref.choices), pref.skills);
+  const all = h("input", { type: "checkbox", onchange: () => {
+    skills.forEach((l) => { l.firstChild.checked = all.checked; });
+  } });
+  const skillBox = h("fieldset", {}, h("legend", { text: "Cho phép dùng thêm ở bộ II" }),
+    h("label", { class: "row" }, all, "Tất cả skill bên dưới"), h("div", { class: "edit-checks" }, skills));
+  const update = () => {
+    skillBox.disabled = !picked(slots).length;
+    all.checked = picked(skills).length === skills.length;
+    all.indeterminate = !all.checked && picked(skills).length > 0;
+  };
+  all.addEventListener("change", update);
+  for (const label of [...slots, ...skills]) label.addEventListener("change", update);
+  update();
+  editDialog("Dùng chung giữa bộ I và II", "Áp dụng", async () => {
+    const ids = [...picked(skills), ...pref.skills.filter((id) => !Object.hasOwn(pref.choices, id))];
+    await api("set_sharing", ch.snapshot_id, picked(slots), ids);
+    return () => loadOverview(false);
+  }, h("div", { class: "muted", text: pref.snapshot_only ? "Chỉ lưu cho bản PoB này vì thiếu nhân vật hoặc league."
+    : `Lưu cho ${ch.character || "nhân vật này"} · ${ch.league}, kể cả khi nhập lại từ PoB.` }),
+  slots, skills.length ? skillBox : null,
+  h("div", { class: "muted small", text: "Chỉ dùng chung khi ô bộ II trống. Companion áp dụng cho so sánh và mô phỏng. File và chỉ số đã lưu trong PoB vẫn giữ nguyên." }));
+}
+
+async function showSharedCode(ch) {
+  try {
+    const { code } = await api("shared_pob_code", ch.snapshot_id);
+    const field = h("textarea", { readonly: true, rows: 4, "aria-label": "Mã PoB" });
+    field.value = code;
+    editDialog("Mã PoB dùng chung hai bộ", null, null,
+      h("div", { text: "Bấm Ctrl+C, sau đó nhập mã vào một build mới trong PoB để tính lại chỉ số." }), field);
+    field.select();
+  } catch (e) { toast(e.message, true); }
+}
+
 // mode: "char" (what you wear), "compare" (what you wear + the guide), "guide" (the guide only).
 // guideGear: [{slot_key, slot, text, from_level}].
 function equipmentPanel(items, guideGear, mode) {
+  const ch = mode === "guide" ? null : state.overview.character;
   const bySlot = Object.fromEntries((items || []).map((it) => [it.slot, it]));
   const guide = {};
   (guideGear || []).forEach((g) => (guide[g.slot_key] = guide[g.slot_key] || []).push(g));
-  const hasSwap = ["Weapon 1 Swap", "Weapon 2 Swap"].some((k) => bySlot[k] || guide[k]);
+  const hasSwap = ch?.sharing?.available || Object.values(SWAP).some((k) => bySlot[k] || guide[k]);
   if (!hasSwap) state.weaponSet = 1;
   const keyFor = (k) => (state.weaponSet === 2 && SWAP[k]) || k;
   const filled = (k) => bySlot[k] || guide[k];
@@ -361,7 +427,7 @@ function equipmentPanel(items, guideGear, mode) {
     const key = preview || state.gearSel;
     const it = bySlot[key], g = guide[key] || [];
     const label = (SLOT_SHORT[key] || key) + (SWAP["Weapon 1"] === key || SWAP["Weapon 2"] === key ? " (bộ II)" : "");
-    const parts = [h("div", { class: "equip-slot-name", text: label })];
+    const parts = [h("div", { class: "equip-slot-name", text: label + (it?.shared_from ? " · dùng chung với bộ I" : "") })];
     if (mode !== "guide") parts.push(it ? itemTooltip(it, mode === "compare" ? "Đang mặc" : null) : h("div", { class: "muted", text: "Ô trống." }));
     if (mode !== "char") parts.push(...(g.length ? guideTooltip(g) : [h("div", { class: "muted small", text: mode === "compare" ? "Guide không gợi ý ô này ở level này." : "Guide không gợi ý ô này." })]));
     setChildren(detail, parts);
@@ -373,8 +439,17 @@ function equipmentPanel(items, guideGear, mode) {
       h("div", { class: "charms" }, CHARMS.map((k) => cell(k))));
     const top = h("div", { class: "doll-top" },
       hasSwap ? h("div", { class: "seg" }, [1, 2].map((n) => h("button", {
-        class: state.weaponSet === n ? "active" : "", onclick: () => { state.weaponSet = n; draw(); }, text: n === 1 ? "Bộ vũ khí I" : "Bộ vũ khí II",
+        class: state.weaponSet === n ? "active" : "", onclick: () => {
+          const base = Object.keys(SWAP).find((k) => [k, SWAP[k]].includes(state.gearSel));
+          state.weaponSet = n;
+          if (base) state.gearSel = keyFor(base);
+          preview = null;
+          draw();
+        }, text: n === 1 ? "Bộ I" : "Bộ II",
       }))) : null,
+      ch?.sharing?.available ? h("button", { class: "btn small", onclick: () => editSharing(ch) },
+        ch.sharing.slots.length ? `Dùng chung (${ch.sharing.applied.length}/${ch.sharing.slots.length})` : "Dùng chung…") : null,
+      ch?.sharing?.applied.length ? h("button", { class: "link small", onclick: () => showSharedCode(ch) }, "Lấy mã PoB") : null,
       mode === "compare" ? h("span", { class: "faint small" }, h("span", { class: "accent", text: "◆" }), " guide có gợi ý  ·  viền đứt: ô trống mà guide cần") : null,
       mode === "guide" ? h("span", { class: "faint small", text: "Gợi ý của tác giả, không phải item thật. Bấm vào ô để xem." }) : null);
     root.replaceChildren(h("div", { class: "equip-left" }, top, doll), detail);
@@ -470,9 +545,10 @@ function renderCharacter() {
         stat("Life", ks.Life), stat("Energy Shield", ks.EnergyShield), stat("Mana", ks.Mana), stat("Spirit", ks.Spirit),
         stat("Evasion", ks.Evasion), stat("Armour", ks.Armour), stat("DPS (skill chính)", ks.CombinedDPS ?? ks.TotalDPS, 1),
         stat("EHP", ks.TotalEHP))),
-    section("Skill", null,
+    section("Skill", ch.sharing?.applied.length ? "Đang áp dụng thiết lập dùng chung" : null,
       h("div", { class: "grid cols-2" }, ch.skills.map((g) => h("div", { class: "card" },
         g.granted_by ? h("div", { class: "faint small", style: "margin-bottom:6px", text: g.granted_by }) : null,
+        h("span", { class: "tag", text: g.weapon_sets ? `Bộ ${setNames(g.weapon_sets)}` : "Mọi bộ" }),
         g.gems.map((gem) => h("span", { class: `gem ${gem.support ? "support" : "active"}${gem.enabled === false ? " off" : ""}` },
           gem.name, gem.level ? h("span", { class: "lv", text: `${gem.level}${gem.quality ? "/" + gem.quality + "%" : ""}` }) : null)))))),
     section("Passive", `${p.total_points} điểm`,

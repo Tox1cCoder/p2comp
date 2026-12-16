@@ -5,7 +5,7 @@ import zlib
 
 import pytest
 
-from poe2c import builds, character, pobfile
+from poe2c import builds, character, desktop, optimizer, pobfile
 
 from conftest import needs_sample
 
@@ -221,3 +221,51 @@ def test_old_json_snapshots_still_load(conn, tmp_path):
 def test_no_snapshot(conn):
     with pytest.raises(LookupError):
         character.character_view(conn, sync=False)
+
+
+def test_sharing_is_opt_in_and_survives_refresh_without_touching_source(conn, tmp_path):
+    api = desktop.Api()
+    character.configure(conn, "xarcstark", tmp_path)
+    path = tmp_path / "hero.xml"
+    path.write_text(pob_xml(), encoding="utf8")
+    view = character.character_view(conn)
+    before = optimizer._fingerprint(conn, {})
+    assert view["sharing"]["choices"] == {"SkillGemIceShot": "Ice Shot"}
+    assert view["sharing"]["applied"] == []
+    sid = view["snapshot_id"]
+    assert "error" in api.set_sharing(sid, ["Helmet"], [])
+    assert "error" in api.set_sharing(sid, ["Weapon 1"], ["SkillGemPlayerDefaultBow"])
+    api.set_sharing(sid, ["Weapon 1"], ["SkillGemIceShot"])
+    assert optimizer._fingerprint(conn, {}) != before
+    adjusted = pobfile.parse_xml(pobfile.decode_code(api.shared_pob_code(sid)["code"]))
+    assert adjusted["skills"][0]["weapon_sets"] == [1, 2]
+    assert character.load_snapshot(character.get_snapshot_row(conn, sid)) == pobfile.parse_xml(pob_xml())
+    assert path.read_text(encoding="utf8") == pob_xml()
+
+    path.write_text(pob_xml(level=36).replace("Storm Thirst", "New item"), encoding="utf8")
+    os.utime(path, (path.stat().st_atime, path.stat().st_mtime + 10))
+    view = character.character_view(conn)
+    assert view["sharing"]["applied"] == ["Weapon 1"]
+    assert next(i for i in view["items"] if i["slot"] == "Weapon 1 Swap")["name"] == "New item"
+    assert "weapon_sets" not in view["skills"][0]
+    assert len(character.history(conn)) == 2
+    api.set_sharing(view["snapshot_id"], [], [])
+    assert character.character_view(conn)["skills"][0]["weapon_sets"] == [1]
+    assert "error" in api.shared_pob_code(sid)
+
+
+def test_sharing_respects_character_league_and_existing_slots(conn):
+    def add(xml, who="Hero"):
+        return character.import_source(conn, to_code(xml), who)["snapshot_id"]
+
+    sid = add(pob_xml(name="Hero"))
+    character.set_sharing(conn, sid, ["Weapon 1"], ["SkillGemIceShot"])
+    add(pob_xml(name="Other"), "Other")
+    assert not character.character_view(conn, "Other", sync=False)["sharing"]["slots"]
+    add(pob_xml(name="Hero").replace("Conquerors of Wraeclast", "Standard"))
+    assert not character.character_view(conn, "Hero", sync=False)["sharing"]["slots"]
+    add(pob_xml(name="Hero").replace('name="Gloves"', 'name="Weapon 1 Swap"'))
+    view = character.character_view(conn, "Hero", sync=False)
+    assert view["sharing"]["slots"] == ["Weapon 1"] and not view["sharing"]["applied"]
+    assert view["skills"][0]["weapon_sets"] == [1]
+    assert len(view["items"]) == 2 and not view["items"][1].get("shared_from")

@@ -300,7 +300,7 @@ def optimise_build(conn: sqlite3.Connection, request: dict[str, Any], progress: 
     if max_changes is not None and max_changes < 1:
         raise ValueError("max_changes must be positive")
 
-    worn = ctx.equipped
+    worn = ctx.worn_for(slots)
     base_overrides: list[dict[str, Any]] = []
     if owned is not None:
         mine = {e["slot"]: e for e in owned if e["slot"] in GEAR_SLOTS}
@@ -322,7 +322,7 @@ def optimise_build(conn: sqlite3.Connection, request: dict[str, Any], progress: 
         return {**info, "status": "engine_unavailable", "reason": ctx.engine.get("reason")}
 
     with evaluator.acquire(ctx.pob_dir()) as worker:
-        session = evaluator.Session(worker, ctx.xml, ctx.cfg, conn)
+        session = ctx.session(worker)
         info["setup"] = evaluator.describe_setup(session.info, ctx.cfg)
         wearing = compare.Wearing(session, worn)
         search = Search(session, wearing, worn_by_slot, base_overrides, objective, constraints, budget, progress, cancel)
@@ -692,7 +692,9 @@ def _fingerprint(conn: sqlite3.Connection, request: dict[str, Any]) -> dict[str,
     for sid in ids:
         try:
             row = character.get_snapshot_row(conn, sid)
-            snaps.append([row["id"], row["content_hash"]])
+            _, xml, sharing = character.effective_snapshot(conn, row)
+            digest = evaluator.xml_hash(xml) if sharing["applied"] else row["content_hash"]
+            snaps.append([row["id"], digest])
         except LookupError:
             snaps.append([sid, None])
     eng = evaluator.engine_status(conn)
@@ -842,7 +844,7 @@ def get_run(conn: sqlite3.Connection, run_id: int, include_result: bool = True) 
     if row["revision"] is not None and now_fp["revision"] is not None and now_fp["revision"] != row["revision"]:
         reasons.append("the stash changed since this run")
     if row["snapshot_hash"] and now_fp["snapshots"] and now_fp["snapshots"][0][1] != row["snapshot_hash"]:
-        reasons.append("a newer PoB save is used now")
+        reasons.append("the PoB save or shared slot settings changed")
     if row["engine_version"] and now_fp["engine"] and now_fp["engine"] != row["engine_version"]:
         reasons.append("Path of Building or the calculation adapter changed")
     if reasons:

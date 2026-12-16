@@ -133,11 +133,13 @@ class Context:
     def __init__(self, conn: sqlite3.Connection, snapshot_id: int | None = None, calc: dict[str, Any] | None = None):
         self.conn = conn
         self.row = character.get_snapshot_row(conn, snapshot_id)
-        self.snap = character.load_snapshot(self.row)
-        self.xml = character.snapshot_xml(self.row)
+        self.snap, self.xml, sharing = character.effective_snapshot(conn, self.row)
+        self.shared = {s: SWAP_SLOTS[s] for s in sharing["applied"]}
         self.cfg = evaluator.CalcConfig.from_dict(calc)
         self.equipped, _ = stash.equipped_items(conn, self.row["id"])
         self.by_slot = {e["slot"]: e for e in self.equipped}
+        for src, dst in self.shared.items():
+            self.by_slot[dst] = self.by_slot[src]
         self.bases = itemtext.BaseTypes.load(conn)
         self.engine = evaluator.engine_status(conn)
         if self.xml is None:
@@ -145,8 +147,19 @@ class Context:
                            "reason": "this snapshot has no PoB XML (imported by an old version): save in PoB again"}
 
     def snapshot_info(self) -> dict[str, Any]:
-        return {"snapshot_id": self.row["id"], "character": self.row["character"], "level": self.snap.get("level"),
+        return {"snapshot_id": self.row["id"], "shared_slots": list(self.shared),
+                "character": self.row["character"], "level": self.snap.get("level"),
                 "saved_at": self.row["saved_at"], "source": self.row["source"]}
+
+    def session(self, worker):
+        session = evaluator.Session(worker, self.xml, self.cfg, self.conn)
+        session.shared = self.shared
+        return session
+
+    def worn_for(self, slots):
+        """Represent a shared item once, under the slot being compared."""
+        return [{**e, "slot": self.shared[e["slot"]]} if self.shared.get(e["slot"]) in slots else e
+                for e in self.equipped]
 
     def pob_dir(self):
         return evaluator.find_pob_dir(self.conn)
@@ -272,11 +285,11 @@ def compare_item(conn: sqlite3.Connection, item_id: int | None = None, text: str
         return out
     try:
         with evaluator.acquire(ctx.pob_dir()) as worker:
-            session = evaluator.Session(worker, ctx.xml, ctx.cfg, conn)
+            session = ctx.session(worker)
             sets = [[]] + [[{"slot": s, "text": raw}] for s in slots]
             results = session.evaluate(sets)
             parse_info = session.parse_items([raw])[0]
-            wearing = Wearing(session, ctx.equipped)
+            wearing = Wearing(session, ctx.worn_for(slots))
             setup = evaluator.describe_setup(session.info, ctx.cfg)
     except evaluator.EngineError as e:
         for entry in out["slots"]:
@@ -421,12 +434,12 @@ def find_upgrades(conn: sqlite3.Connection, request: dict[str, Any], progress: C
                            for c, s in trials[:50]]
         return out
     with evaluator.acquire(ctx.pob_dir()) as worker:
-        session = evaluator.Session(worker, ctx.xml, ctx.cfg, conn)
+        session = ctx.session(worker)
         out["setup"] = evaluator.describe_setup(session.info, ctx.cfg)
         base = session.evaluate([[]])[0]
         if not base.get("ok"):
             raise evaluator.EngineError(base.get("error") or "baseline calculation failed")
-        wearing = Wearing(session, ctx.equipped)
+        wearing = Wearing(session, ctx.worn_for(slots))
         wearing.set_baseline(base["metrics"])
         reqs = {c["item_id"]: requirements_of(i) for c, i in zip(usable, session.parse_items([c["raw"] for c in usable]))} if usable else {}
         results = []

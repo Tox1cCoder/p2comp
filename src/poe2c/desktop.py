@@ -8,12 +8,14 @@ when the window closes.
 
 from __future__ import annotations
 
+import base64
 import functools
 import json
 import os
 import sqlite3
 import time
 import webbrowser
+import zlib
 from contextlib import closing
 from importlib import resources
 from pathlib import Path
@@ -82,6 +84,18 @@ class Api:
 
     def history(self) -> Any:
         return _call(character.history)
+
+    def set_sharing(self, snapshot_id: int, slots: list[str], skills: list[str]) -> dict[str, Any]:
+        return _call(character.set_sharing, snapshot_id, slots, skills)
+
+    def shared_pob_code(self, snapshot_id: int) -> dict[str, Any]:
+        def run(conn):
+            row = character.get_snapshot_row(conn, snapshot_id)
+            _, xml, sharing = character.effective_snapshot(conn, row)
+            if not xml or not sharing["applied"]:
+                raise ValueError("Không có ô dùng chung trong bản lưu này.")
+            return {"code": base64.urlsafe_b64encode(zlib.compress(xml.encode())).decode("ascii")}
+        return _call(run)
 
     # ------------------------------------------------------------ passive tree map
 
@@ -237,7 +251,7 @@ class Api:
             if not ctx.engine.get("available"):
                 return {"available": False, "reason": ctx.engine.get("reason"), "snapshot": ctx.snapshot_info()}
             with evaluator.acquire(ctx.pob_dir()) as worker:
-                session = evaluator.Session(worker, ctx.xml, ctx.cfg, conn)
+                session = ctx.session(worker)
                 base = session.evaluate([[]])[0]
                 return {"available": True, "snapshot": ctx.snapshot_info(), "setup": evaluator.describe_setup(session.info, ctx.cfg),
                         "metrics": base.get("metrics"), "engine_version": ctx.engine.get("engine_version"),
