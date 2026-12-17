@@ -148,7 +148,8 @@ def get_missing_rewards(character: str | None = None, league: str | None = None,
                         limit: int = 25) -> dict[str, Any]:
     """Permanent campaign rewards (passive points, Spirit, resistances, attributes...) that are
     missing (`confirmed_gap: true`), done but not yet claimed (pending) or unknown, with totals by
-    type and the PoB corroboration hint (never proof that a reward was taken).
+    type and the enabled bonuses in the latest matching PoB save. PoB bonuses enter campaign
+    progress when the player records them in Tiến độ.
 
     Args:
         character / league / patch: as in get_campaign_progress.

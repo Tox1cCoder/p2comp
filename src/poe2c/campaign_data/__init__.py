@@ -253,13 +253,28 @@ def _check_coverage(cat: dict) -> list[str]:
     return errors
 
 
+def _check_pob_rewards(cat: dict) -> list[str]:
+    bindings = cat.get("pob_rewards", {})
+    if not isinstance(bindings, dict):
+        return ["pob_rewards must be an object"]
+    permanent = {r.get("id") for r in _rewards(cat) if r.get("permanent")}
+    errors = []
+    for key, binding in bindings.items():
+        variants = list(binding.values()) if isinstance(binding, dict) else [binding]
+        if not key.startswith("quest") or not variants or any(
+                not isinstance(ids, list) or not ids or any(not isinstance(rid, str) or rid not in permanent for rid in ids)
+                for ids in variants):
+            errors.append(f"pob_rewards {key!r}: expected permanent reward IDs for this input")
+    return errors
+
+
 def validate(cat: dict) -> list[str]:
     """Return every problem found in a catalog dict; an empty list means it is valid."""
     if not isinstance(cat, dict):
         return ["catalog must be a JSON object"]
     errors = _check_required(cat)
     for check in (_check_unique, _check_vocab, _check_references, _check_cycles, _check_choice_groups,
-                  _check_id_map, _check_patches, _check_coverage):
+                  _check_id_map, _check_patches, _check_coverage, _check_pob_rewards):
         errors += check(cat)
     return errors
 

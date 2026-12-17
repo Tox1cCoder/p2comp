@@ -115,7 +115,7 @@ const CAMP_ORIGIN_VI = {
 };
 const CAMP_ACTION_VI = {
   record: "Ghi nhận tay", correct: "Sửa trạng thái", assign_session: "Gán phiên log", unassign_session: "Bỏ gán phiên log",
-  screenshot: "Ghi nhận từ ảnh",
+  screenshot: "Ghi nhận từ ảnh", pob_rewards: "Ghi nhận từ PoB",
 };
 const CAMP_RESTART_VI = {
   replaced: "file đã được thay mới, đọc lại từ đầu", truncated: "file bị cắt ngắn, đọc lại từ đầu",
@@ -635,7 +635,7 @@ function campRewardTotals(totals) {
 
 function campPobHint(pob) {
   if (!pob) {
-    return h("div", { class: "faint small camp-line", text: "Chưa có bản Save PoB của nhân vật này để đối chiếu (không bắt buộc)." });
+    return h("div", { class: "faint small camp-line", text: "Chưa có bản Save PoB khớp nhân vật và league." });
   }
   const parts = [`lv ${pob.level ?? "?"}`, `${pob.passives_allocated ?? "?"} passive đã cộng`];
   if (pob.ascendancy_allocated !== null && pob.ascendancy_allocated !== undefined) parts.push(`${pob.ascendancy_allocated} điểm thăng hoa`);
@@ -643,9 +643,7 @@ function campPobHint(pob) {
     parts.push(`${pob.points_beyond_levels} điểm passive ngoài số điểm theo cấp`);
   }
   return h("div", { class: "card camp-pob small" },
-    h("span", { class: "pill muted", text: "Chỉ để đối chiếu" }), " ",
-    `Bản Save PoB ${ago(pob.saved_at)}: ${parts.join(" · ")}. `,
-    h("span", { class: "faint", text: "Số điểm từ PoB không bao giờ được dùng để đánh dấu phần thưởng đã nhận." }));
+    `Bản Save PoB ${ago(pob.saved_at)} · ${parts.join(" · ")}`);
 }
 
 function campWarnings(o) {
@@ -966,6 +964,41 @@ function campRewardSection(title, meta, rows) {
     h("tr", {}, ["Phần thưởng", "Nguồn", ""].map((t) => h("th", { text: t }))), rows.map(campRewardRow)));
 }
 
+function campPobRewards(pob) {
+  const rows = pob?.quest_rewards || [];
+  const enabled = rows.filter((r) => r.enabled === true);
+  const selected = new Set();
+  const scopeId = campState.scopeId;
+  const save = h("button", { class: "btn small", disabled: true, onclick: async (e) => {
+    const result = await campDo(e.currentTarget, () => api("campaign_import_pob_rewards", scopeId, pob.snapshot_id, [...selected]));
+    if (result) await campChanged(result.added ? `Đã ghi ${result.added} phần thưởng từ PoB` : "Phần thưởng đã được ghi trước đó");
+    save.disabled = !selected.size;
+  } }, "Ghi đã nhận");
+  const table = h("table", { class: "list camp-table" },
+    h("tr", {}, ["Ghi", "Phần thưởng", "Quest Rewards trong PoB"].map((text) => h("th", { text }))),
+    rows.map((r) => {
+      const claimed = r.tracker_state === "claimed";
+      const label = r.enabled === null ? "Giá trị chưa nhận diện" : r.enabled ? (r.explicit ? "Đang bật" : "Bật mặc định") : "Đang tắt";
+      return h("tr", {},
+        h("td", {}, claimed ? h("span", { class: "faint small", text: "Đã ghi" }) : r.enabled === true ? h("input", {
+          type: "checkbox", "aria-label": `Ghi ${campRewardText(r)} · ${r.objective_name}`, onchange: (e) => {
+            if (e.target.checked) selected.add(r.reward_id);
+            else selected.delete(r.reward_id);
+            save.disabled = !selected.size;
+          },
+        }) : null),
+        h("td", {}, h("div", { text: campRewardText(r) }),
+          h("button", { class: "link small", text: `Act ${r.act} · ${r.objective_name}`, onclick: () => campOpen(r.objective_id) })),
+        h("td", { class: "small", text: label }));
+    }));
+  return h("details", { class: "camp-totals-panel" },
+    h("summary", { text: `Quest Rewards trong PoB${rows.length ? ` · ${enabled.length} bonus đang bật` : ""}` }),
+    campPobHint(pob),
+    rows.length ? h("div", {}, h("div", { class: "row camp-line" },
+      h("span", { class: "muted small", text: "Chọn mục bạn đã nhận trong game." }), save), table)
+      : pob ? h("div", { class: "muted small camp-line", text: "Bản Save này chưa có Quest Rewards để đối chiếu." }) : null);
+}
+
 function campTabRewards() {
   const f = campState.filters.rewards;
   return h("div", {},
@@ -977,8 +1010,8 @@ function campTabRewards() {
         const gaps = c.items.filter((r) => r.confirmed_gap);
         return h("div", {},
           h("details", { class: "camp-totals-panel" },
-            h("summary", { text: "Tổng tất cả phần thưởng và đối chiếu PoB" }),
-            campRewardTotals(c.res.totals), campPobHint(c.res.pob)),
+            h("summary", { text: "Tổng tất cả phần thưởng" }), campRewardTotals(c.res.totals)),
+          campPobRewards(c.res.pob),
           campRewardSection("Còn thiếu (đã xác nhận)", `${gaps.length}`, gaps),
           campRewardSection("Nên kiểm tra · đã xong, chưa thấy nhận", null, rest.filter((r) => r.state === "pending")),
           campRewardSection("Chưa rõ đã nhận hay chưa", "Chọn một dòng để xác nhận", rest.filter((r) => r.state !== "pending")),

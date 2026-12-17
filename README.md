@@ -144,7 +144,7 @@ and category; percentages appear only where the catalog is complete.
 | **Client.txt**, read only when you press *Đọc log* or while *Theo dõi* is on | That an area loaded (shown as "seen, needs confirmation"), and the character level from level-up lines. It never proves that a boss, quest, battle or reward is done. |
 | **Screenshots**, pasted or picked; read with Windows OCR on your PC | Whatever fields you confirm. Every field can be edited, uncertain ones need a tick, and images are not kept unless you ask. |
 | **Your entries and corrections** | Anything. Each one can be undone. |
-| **PoB save** | Shown next to rewards for comparison only. |
+| **PoB save** | In **Tiến độ → Phần thưởng → Quest Rewards trong PoB**, review the active configuration of the matching character and league. Select the bonuses you have collected and record them together as one action you can undo. |
 
 The log is split into play sessions. **You assign each session to a character**; names from level-up lines
 appear as hints. Attempts, completion and reward claims are tracked separately, so a later defeat never

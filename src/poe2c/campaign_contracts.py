@@ -146,6 +146,7 @@ class Catalog(TypedDict, total=False):
     objectives: list[Objective]
     choice_groups: list[dict]   # {id, members: [objective or reward ids], pick: 1, note}
     id_map: dict[str, str]      # old objective/reward id -> current id (cross-patch)
+    pob_rewards: dict[str, list[str] | dict[str, list[str]]]  # PoB input -> rewards enabled by its value
     coverage: dict          # {"<act>": {"<category>": "complete" | "partial" | "unknown"}}
 
 

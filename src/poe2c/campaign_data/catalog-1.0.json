@@ -1,5 +1,5 @@
 {
- "catalog_version": "2026.12.16-1",
+ "catalog_version": "2026.12.17-1",
  "patch": "1.0",
  "patch_label": "1.0 Full Release (1.0.0 / 1.0.0b), Conquerors of Wraeclast league, released 2026-12-11",
  "notes": [
@@ -8625,6 +8625,96 @@
    "note": "Pick Kaom's or Rakiata's Lesson."
   }
  ],
+ "pob_rewards": {
+  "questAct 1ClearfellBeira": [
+   "a1.reward.head_of_the_winter_wolf"
+  ],
+  "questAct 1FreythornKing In The Mists": [
+   "a1.reward.gembloom_skull"
+  ],
+  "questAct 1Ogham ManorCandlemass": [
+   "a1.reward.candlemass_essence"
+  ],
+  "questAct 2Valley of the TitansMedallion": {
+   "30% increased Charm Charges Gained +1 Charm Slot": [
+    "a2.reward.clan_relic_charm_slot",
+    "a2.reward.kabala_clan_relic"
+   ],
+   "30% increased Charm Effect Duration +1 Charm Slot": [
+    "a2.reward.clan_relic_charm_slot",
+    "a2.reward.sun_clan_relic"
+   ]
+  },
+  "questAct 2Spires of DesharSisters of Garukhan Shrine": [
+   "a2.reward.sisters_of_garukhan"
+  ],
+  "questAct 3Azak BogIgnagduk": [
+   "a3.reward.gemrot_skull"
+  ],
+  "questAct 3Venom CryptsVenom Draught": {
+   "25% increased Stun Threshold": [
+    "a3.reward.venom_draught_of_stone"
+   ],
+   "30% increased Elemental Ailment Threshold": [
+    "a3.reward.venom_draught_of_the_veil"
+   ],
+   "25% increased Mana Regeneration Rate": [
+    "a3.reward.venom_draught_of_clarity"
+   ]
+  },
+  "questAct 3Jiquani's MachinariumBlackjaw": [
+   "a3.reward.the_flame_core"
+  ],
+  "questAct 4Eye of HinekoraSilent Hall": [
+   "a4.reward.eye_of_hinekora"
+  ],
+  "questAct 4Eye of HinekoraTribal Medicine": {
+   "30% increased Global Armour, Evasion and Energy Shield": [
+    "a4.reward.kaoms_lesson"
+   ],
+   "+15% of Armour also applies to Elemental Damage Gain Deflection Rating equal to 12% of Evasion Rating 12% faster start of Energy Shield Recharge": [
+    "a4.reward.rakiatas_lesson"
+   ]
+  },
+  "questAct 4Halls Of The DeadTawhoa's Test": {
+   "+5 to Dexterity": [
+    "a4.reward.dexterity_tattoo_of_tawhoa"
+   ],
+   "+5% to Lightning Resistance": [
+    "a4.reward.lightning_tattoo_of_tawhoa"
+   ]
+  },
+  "questAct 4Halls Of The DeadTasalio's Test": {
+   "+5 to Intelligence": [
+    "a4.reward.intelligence_tattoo_of_tasalio"
+   ],
+   "+5% to Cold Resistance": [
+    "a4.reward.cold_tattoo_of_tasalio"
+   ]
+  },
+  "questAct 4Halls Of The DeadNgamahu's Test": {
+   "+5 to Strength": [
+    "a4.reward.strength_tattoo_of_ngamahu"
+   ],
+   "+5% to Fire Resistance": [
+    "a4.reward.fire_tattoo_of_ngamahu"
+   ]
+  },
+  "questAct 4Abandoned PrisonGoddess of Justice": {
+   "30% increased Life Recovery from Flasks": [
+    "a4.reward.goddess_of_justice_life"
+   ],
+   "30% increased Mana Recovery from Flasks": [
+    "a4.reward.goddess_of_justice_mana"
+   ]
+  },
+  "questInterlude 2Khari CrossingMolten Shrine": [
+   "a5.reward.mysterious_vial"
+  ],
+  "questInterlude 3Kriar VillageLythara": [
+   "a5.reward.gemcrust_skull"
+  ]
+ },
  "id_map": {},
  "coverage": {
   "1": {

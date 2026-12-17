@@ -5,7 +5,7 @@ scope's game patch (poe2c/campaign_data). Evidence comes from three places:
 - Client.txt events of the play sessions the player assigned to the scope (campaign_log). They only
   prove that an area loaded, plus level-up lines for the character level.
 - Observations the player confirmed: manual entries, corrections and screenshot results.
-- The PoB snapshot, for corroboration only (never to assign rewards).
+- The PoB quest configuration, when the player selects which enabled bonuses to record.
 campaign_progress turns the evidence into states, rewards and next actions; this module selects,
 filters and pages them. No result ever carries raw log lines, seeds or chat.
 """
@@ -235,15 +235,49 @@ def _all_evidence(conn: sqlite3.Connection, scope: sqlite3.Row, idx: dict[str, A
     return stored + logged, facts
 
 
-def _pob_corroboration(conn: sqlite3.Connection, scope: sqlite3.Row) -> dict[str, Any] | None:
-    """Level and passive counts of the character's latest PoB save: a hint next to rewards, never proof."""
-    try:
-        row = character.get_snapshot_row(conn, None, scope["character"])
-    except LookupError:
+def _campaign_snapshot(conn: sqlite3.Connection, scope: sqlite3.Row) -> tuple[sqlite3.Row, dict] | None:
+    wanted = character.name_hash(scope["character"])
+    rows = conn.execute("SELECT * FROM character_snapshots WHERE character=? ORDER BY saved_at DESC, id DESC",
+                        (scope["character"],))
+    for row in rows:
+        snap = character.load_snapshot(row)
+        data = snap.get("import") or {}
+        if data.get("lastLeague") == scope["league"] and (data.get("lastCharacterHash") or "").lower() == wanted:
+            return row, snap
+    return None
+
+
+def _pob_reward_rows(ev: Evaluation, inputs: dict) -> list[dict[str, Any]]:
+    states = {r["reward_id"]: r.get("member_state", r["state"]) for r in ev.result["rewards"]["items"]}
+    rows = []
+    for key, binding in ev.catalog.get("pob_rewards", {}).items():
+        explicit = key in inputs
+        if isinstance(binding, list):
+            value = inputs.get(key, True)  # PoB leaves its default checkbox value out of the XML.
+            ids = binding
+            enabled = set(ids if value is True else ()) if isinstance(value, bool) else None
+        else:
+            value = inputs.get(key, "None")
+            name = " ".join(value.lower().split()) if isinstance(value, str) else ""
+            options = {" ".join(option.lower().split()): rewards for option, rewards in binding.items()}
+            ids = list(dict.fromkeys(rid for option in options.values() for rid in option))
+            enabled = set(options.get(name, ())) if name == "none" or name in options else None
+        for rid in ids:
+            oid, reward = ev.idx["rewards"][rid]
+            objective = ev.idx["objectives"][oid]
+            rows.append({"reward_id": rid, "objective_id": oid, "objective_name": objective["name"],
+                         "act": objective.get("act"), "type": reward["type"], "detail": reward.get("detail"),
+                         "enabled": None if enabled is None else rid in enabled, "explicit": explicit,
+                         "tracker_state": states.get(rid, "unknown")})
+    return rows
+
+
+def _pob_corroboration(conn: sqlite3.Connection, ev: Evaluation) -> dict[str, Any] | None:
+    """Quest bonuses and passive counts in the latest save of this character and league."""
+    match = _campaign_snapshot(conn, ev.scope)
+    if match is None:
         return None
-    if row["character"] != scope["character"]:
-        return None
-    snap = character.load_snapshot(row)
+    row, snap = match
     nodes = (snap.get("tree") or {}).get("nodes") or []
     asc = None
     if nodes:
@@ -252,8 +286,8 @@ def _pob_corroboration(conn: sqlite3.Connection, scope: sqlite3.Row) -> dict[str
                            [int(n) for n in nodes if str(n).isdigit()]).fetchone()[0]
     level = snap.get("level")
     out = {"snapshot_id": row["id"], "saved_at": row["saved_at"], "level": level, "passives_allocated": len(nodes),
-           "ascendancy_allocated": asc,
-           "note": "PoB data corroborates rewards only; it never marks a reward as claimed."}
+           "ascendancy_allocated": asc, "quest_rewards": _pob_reward_rows(ev, snap["quest_inputs"])
+           if "quest_inputs" in snap else []}
     if level and asc is not None:
         out["points_beyond_levels"] = len(nodes) - asc - (int(level) - 1)
     return out
@@ -396,7 +430,7 @@ def overview(conn: sqlite3.Connection, scope_id: int | None = None, character_na
         "unknown_ids": res.get("unknown_ids") or [],
         "character_level": ev.facts["character_level"],
         "other_characters_in_sessions": ev.facts["other_characters"],
-        "pob": _pob_corroboration(conn, ev.scope),
+        "pob": _pob_corroboration(conn, ev),
         "freshness": ev.freshness(),
     }
 
@@ -509,7 +543,7 @@ def missing_rewards(conn: sqlite3.Connection, scope_id: int | None = None, *, re
                       "confirmed_gap": r.get("state") == "missing"})
     order = {"missing": 0, "pending": 1, "unknown": 2}
     items.sort(key=lambda r: (order[r["state"]], r.get("act") or 99))
-    return {**_list(ev, items, cursor, limit), "totals": rewards.get("totals"), "pob": _pob_corroboration(conn, ev.scope)}
+    return {**_list(ev, items, cursor, limit), "totals": rewards.get("totals"), "pob": _pob_corroboration(conn, ev)}
 
 
 def objectives_by_category(conn: sqlite3.Connection, scope_id: int | None, categories: Iterable[str], *,
@@ -600,6 +634,37 @@ def recommend(conn: sqlite3.Connection, scope_id: int | None = None, *, limit: i
 
 
 # ---------------------------------------------------------------- changes (each one is an undoable action)
+
+
+def import_pob_rewards(conn: sqlite3.Connection, scope_id: int, snapshot_id: int,
+                       reward_ids: list[str]) -> dict[str, Any]:
+    """Record the player's selection from one reviewed PoB save as an undoable action."""
+    _ready(conn)
+    if not isinstance(reward_ids, list) or not reward_ids or any(not isinstance(rid, str) for rid in reward_ids):
+        raise CampaignError("Chọn phần thưởng từ bản Save PoB để ghi.")
+    with conn:
+        conn.execute("BEGIN IMMEDIATE")
+        ev = evaluate(conn, scope_id)
+        match = _campaign_snapshot(conn, ev.scope)
+        if match is None or match[0]["id"] != snapshot_id:
+            raise CampaignError("Bản Save PoB đã thay đổi. Tải lại danh sách phần thưởng.")
+        row, snap = match
+        enabled = {r["reward_id"]: r for r in _pob_reward_rows(ev, snap["quest_inputs"])
+                   if r["enabled"] is True} if "quest_inputs" in snap else {}
+        if not enabled.keys() >= set(reward_ids):
+            raise CampaignError("Một phần thưởng đã chọn chưa bật trong bản Save PoB.")
+        recorded = {e["reward_id"] for e in ev.evidence if e["source"] == "pob" and e["kind"] == "reward_claimed"}
+        observations = [{"kind": "reward_claimed", "objective_id": enabled[rid]["objective_id"], "reward_id": rid,
+                         "observed_at": row["saved_at"], "tz_certain": True,
+                         "detail": {"snapshot_id": snapshot_id}, "catalog_version": ev.catalog["catalog_version"]}
+                        for rid in dict.fromkeys(reward_ids)
+                        if rid not in recorded and enabled[rid]["tracker_state"] != "claimed"]
+        if not observations:
+            return {"added": 0}
+        result = campaign_progress.record(conn, scope_id, observations, source="pob", kind="pob_rewards",
+                                          summary=f"{len(observations)} phần thưởng", payload={"snapshot_id": snapshot_id})
+    _touch(conn, scope_id)
+    return {**result, "added": len(observations)}
 
 
 def _check_ids(ev: Evaluation, obs: dict[str, Any]) -> dict[str, Any]:

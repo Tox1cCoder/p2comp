@@ -252,9 +252,17 @@ def parse_xml(text: str) -> dict[str, Any]:
     config_parent = config_set if config_set is not None else root.find("Config")
     penalty = None
     if config_parent is not None:
+        quest_inputs: dict[str, bool | str] = {}
         for inp in config_parent.findall("Input"):
-            if inp.get("name") == "resistancePenalty":
+            name = inp.get("name", "")
+            if name == "resistancePenalty":
                 penalty = _int(inp.get("number") or inp.get("string"))
+            elif name.startswith("quest"):
+                if inp.get("boolean") in ("true", "false"):
+                    quest_inputs[name] = inp.get("boolean") == "true"
+                elif "string" in inp.attrib:
+                    quest_inputs[name] = inp.attrib["string"]
+        snap["quest_inputs"] = quest_inputs
     # PoB's default for this option is the endgame penalty (Modules/ConfigOptions.lua).
     snap["config"] = {"resistance_penalty": DEFAULT_RESIST_PENALTY if penalty is None else penalty,
                       "resistance_penalty_is_default": penalty is None}

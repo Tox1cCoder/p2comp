@@ -359,6 +359,9 @@ class Api:
         return _call(lambda conn: campaign.missing_rewards(conn, int(scope_id), reward_type=reward_type or None,
                                                            cursor=cursor, limit=limit))
 
+    def campaign_import_pob_rewards(self, scope_id: int, snapshot_id: int, reward_ids: list[str]) -> dict[str, Any]:
+        return _call(campaign.import_pob_rewards, int(scope_id), int(snapshot_id), reward_ids)
+
     def campaign_battles(self, scope_id: int, cursor: str | None = None, limit: int = 50) -> dict[str, Any]:
         return _call(lambda conn: campaign.battle_history(conn, int(scope_id), cursor=cursor, limit=limit))
 
