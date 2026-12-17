@@ -6,6 +6,19 @@ Cập nhật 17/12/2026 · [Prompt triển khai](battlefield-agent-prompt.md) ·
 
 Tiến độ và đồng bộ quest reward PoB đã có tại `88be83e`. Dùng lại nhân vật, league, danh mục và lịch sử. Giữ nguyên xử lý log, quest reward và bộ tối ưu trang bị. Chỉ triển khai các bước 1–5 trong đợt này.
 
+## Tiến độ triển khai
+
+**17/12/2026 · Bước 1–5 đã xong** trên nhánh `feature/battle-optimizer`. Chi tiết, các ca kiểm thử và giới hạn ở [battlefield-progress.md](battlefield-progress.md).
+
+| Hạng mục | Trạng thái |
+|---|---|
+| Danh mục | `campaign_data/battlefield-1.0.json`: 22 trận (5/5/4/4/4), 77 loại quân từ PoE2DB, kiểm tra 17/12/2026, dùng offline. Tạo lại bằng `tools/make_battlefield_catalog.py`. |
+| Code | `battlefield_db.py`, `army.py`, `formation.py`, `battlefield.py`, `battlefield_mcp.py`, `ui/battlefield.js`, `ui/battlefield.css`, tab **Trận đánh**, nút *Chuẩn bị trận* trong Tiến độ. |
+| MCP | `get_army`, `get_battlefield`, `recommend_army_changes` (chỉ đọc, dùng chung service với desktop). |
+| Kiểm thử | Trước: 390 passed. Sau: 511 passed, 0 skipped. `build.ps1 -Test` với thư mục tạm: ok, `js_errors: []`. `poe2c.exe mcp` đóng gói trả đúng ca bắt buộc khi không có PoB. |
+| Chưa kiểm chứng | Cách game tính ngưỡng Attack, Supplies và số ô trên dữ liệu thật. Hai nguồn MetaRoad và Ninth Sky chưa được tải lại (`verified: null`). |
+| Đợt sau | Xếp vị trí, nhập từ ảnh, Atlas và tuyển quân (mục cuối tài liệu). |
+
 ## Nguồn quân và trận
 
 **Quân sở hữu.** PoB 0.26.0 gọi API nhân vật trong `POB/Classes/PoEAPI.lua`. [Schema Character của GGG](https://www.pathofexile.com/developer/docs/reference), phản hồi nhân vật và XML kiểm tra trên máy chưa có danh sách Your Army hoặc Reserve kèm số lượng. Dùng bộ chọn thủ công ngay. Nếu phiên bản sau có nguồn thật, kiểm tra riêng từng ngăn, loại, biến thể, số lượng và độ đầy đủ trước khi thêm chức năng nhập có xem trước. Không xóa quân cũ vì nguồn thiếu trường. Không đọc token hay phụ thuộc thư mục PoB.
@@ -43,34 +56,34 @@ Tiến độ và đồng bộ quest reward PoB đã có tại `88be83e`. Dùng l
 
 ## Bước 1 · Danh mục và chọn trận
 
-- [ ] Thêm dữ liệu có phiên bản dưới `src/poe2c/campaign_data/` và đọc trong `battlefield.py`. Lưu chỉ số tham khảo theo ID ở bảng trên. Lấy tên, Act, area ID và tiến độ từ dữ liệu campaign. Ghi nguồn và ngày kiểm tra. Đóng gói danh mục quân tìm kiếm được, gồm tên tiếng Anh, khóa biến thể và Power đơn vị khi xác minh được. Dùng offline.
-- [ ] Cho chọn Act → trận, tìm theo tên và mở từ Tiến độ với đúng nhân vật. Cho chọn lại trận đã thắng. Mục tùy chỉnh không ghi vào lịch sử campaign. Không tự đánh dấu thắng từ log tạo vùng hay thao tác tính.
-- [ ] Kiểm tra đủ 22 ID duy nhất, phân bố theo bảng. Loại khỏi bộ chọn năm quest Blood Basin gồm Forged in Blood, What Lies Sealed, Blood Among the Filth, Blood Behind Bars và Blood Beneath the Tombs. Giữ nguyên cả năm trong Tiến độ. Kiểm tra đổi Act, Act trống và trận tùy chỉnh.
+- [x] Thêm dữ liệu có phiên bản dưới `src/poe2c/campaign_data/` và đọc trong `battlefield.py`. Lưu chỉ số tham khảo theo ID ở bảng trên. Lấy tên, Act, area ID và tiến độ từ dữ liệu campaign. Ghi nguồn và ngày kiểm tra. Đóng gói danh mục quân tìm kiếm được, gồm tên tiếng Anh, khóa biến thể và Power đơn vị khi xác minh được. Dùng offline.
+- [x] Cho chọn Act → trận, tìm theo tên và mở từ Tiến độ với đúng nhân vật. Cho chọn lại trận đã thắng. Mục tùy chỉnh không ghi vào lịch sử campaign. Không tự đánh dấu thắng từ log tạo vùng hay thao tác tính.
+- [x] Kiểm tra đủ 22 ID duy nhất, phân bố theo bảng. Loại khỏi bộ chọn năm quest Blood Basin gồm Forged in Blood, What Lies Sealed, Blood Among the Filth, Blood Behind Bars và Blood Beneath the Tombs. Giữ nguyên cả năm trong Tiến độ. Kiểm tra đổi Act, Act trống và trận tùy chỉnh.
 
 ## Bước 2 · Nhập và lưu quân
 
-- [ ] Trong `army.py` và `battlefield_db.py`, dùng scope từ `campaign.get_scope`, hiển thị nhân vật và league trước khi lưu. Theo mẫu `campaign_db.ensure` với khóa `meta.battlefield_schema_version` riêng. Kiểm tra mở DB cũ hai lần, tách nhân vật và league, giữ nguyên stash và Tiến độ.
-- [ ] Tab **Trận đánh** có hai bảng **Your Army** và **Reserve Troops**. Mỗi dòng cho tìm loại quân, chọn biến thể, nhập số nguyên dương, chỉnh Power, khóa, chuyển ngăn hoặc xóa. Có tên tùy chỉnh khi thiếu loại. Thêm nhanh nhiều dòng bằng bàn phím. Cho mở bản gần nhất đúng scope, sửa số lượng và lưu bản mới. Phân biệt nhóm trống, chưa rõ và số đã nhập.
-- [ ] Lưu ID bản quân, patch, revision, thời điểm nhập, thời điểm quan sát nếu biết, nguồn, trạng thái xác nhận, `reserve_complete` và sức chứa đã xác nhận. Mỗi thẻ có `stack_id` riêng, `troop_key`, ngăn, số lượng, Power đơn vị và/hoặc Power nhóm. Tách hai thẻ trùng loại. Đổi số lượng phải tính lại hoặc bỏ xác nhận Power cũ. Cảnh báo nếu phép nhân lệch tooltip. Tách tổng từng ngăn, ghi rõ phần thiếu.
+- [x] Trong `army.py` và `battlefield_db.py`, dùng scope từ `campaign.get_scope`, hiển thị nhân vật và league trước khi lưu. Theo mẫu `campaign_db.ensure` với khóa `meta.battlefield_schema_version` riêng. Kiểm tra mở DB cũ hai lần, tách nhân vật và league, giữ nguyên stash và Tiến độ.
+- [x] Tab **Trận đánh** có hai bảng **Your Army** và **Reserve Troops**. Mỗi dòng cho tìm loại quân, chọn biến thể, nhập số nguyên dương, chỉnh Power, khóa, chuyển ngăn hoặc xóa. Có tên tùy chỉnh khi thiếu loại. Thêm nhanh nhiều dòng bằng bàn phím. Cho mở bản gần nhất đúng scope, sửa số lượng và lưu bản mới. Phân biệt nhóm trống, chưa rõ và số đã nhập.
+- [x] Lưu ID bản quân, patch, revision, thời điểm nhập, thời điểm quan sát nếu biết, nguồn, trạng thái xác nhận, `reserve_complete` và sức chứa đã xác nhận. Mỗi thẻ có `stack_id` riêng, `troop_key`, ngăn, số lượng, Power đơn vị và/hoặc Power nhóm. Tách hai thẻ trùng loại. Đổi số lượng phải tính lại hoặc bỏ xác nhận Power cũ. Cảnh báo nếu phép nhân lệch tooltip. Tách tổng từng ngăn, ghi rõ phần thiếu.
 
 ## Bước 3 · Điều kiện trước khi đặt quân
 
-- [ ] Trong `battlefield.py`, liên kết bản trận với bản quân sau xác nhận cùng scope và cùng lần chuẩn bị. Lưu ID, revision, `required_power`, `enemy_power`, `tray_power`, `deployed_power`, `supplies_required`, `supplies_available`, `requires_siege` và `siege_ready` riêng. Cho xác nhận sân trống bằng tay. Dùng null cho dữ liệu chưa biết.
-- [ ] Kiểm tra số thẻ, loại, số lượng và Power nếu có nguồn thứ hai. Tổng Power bằng nhau chưa đủ để ghép. Khi sân đã có quân, chưa rõ trạng thái sân hoặc dữ liệu mâu thuẫn, trả nháp kèm cách đối chiếu. Không cộng trùng quân. Enemy Power chỉ để so sánh.
-- [ ] Phân biệt `ready` khi phương án đã thỏa điều kiện đã xác nhận, `draft` khi còn thiếu bằng chứng và `blocked` khi chứng minh được trở ngại như thiếu Supplies hoặc bắt buộc Siege Weapon nhưng chưa có. Nêu trường cần bổ sung. “Đủ điều kiện Attack” không đảm bảo thắng.
+- [x] Trong `battlefield.py`, liên kết bản trận với bản quân sau xác nhận cùng scope và cùng lần chuẩn bị. Lưu ID, revision, `required_power`, `enemy_power`, `tray_power`, `deployed_power`, `supplies_required`, `supplies_available`, `requires_siege` và `siege_ready` riêng. Cho xác nhận sân trống bằng tay. Dùng null cho dữ liệu chưa biết.
+- [x] Kiểm tra số thẻ, loại, số lượng và Power nếu có nguồn thứ hai. Tổng Power bằng nhau chưa đủ để ghép. Khi sân đã có quân, chưa rõ trạng thái sân hoặc dữ liệu mâu thuẫn, trả nháp kèm cách đối chiếu. Không cộng trùng quân. Enemy Power chỉ để so sánh.
+- [x] Phân biệt `ready` khi phương án đã thỏa điều kiện đã xác nhận, `draft` khi còn thiếu bằng chứng và `blocked` khi chứng minh được trở ngại như thiếu Supplies hoặc bắt buộc Siege Weapon nhưng chưa có. Nêu trường cần bổ sung. “Đủ điều kiện Attack” không đảm bảo thắng.
 
 ## Bước 4 · Tìm phương án đổi nhóm
 
-- [ ] Viết hàm thuần trong `formation.py`. Xét đội hiện tại trước, rồi chọn các tập nhóm nguyên từ cả hai ngăn. Không tách, gộp hay nhân đôi. Tôn trọng sức chứa, khóa từng nhóm ở ngăn hiện tại và số quân tối thiểu giữ trong Reserve theo loại và biến thể. Bảo toàn từng thẻ và số quân.
-- [ ] Lọc theo ngưỡng Power bắt buộc và ràng buộc. Xếp tăng dần theo `(len(old_active ^ new_active), -verified_power, tuple(sorted(new_active)))` với tập ID. Một lần thay nhóm làm đổi ngăn hai thẻ. Giữ nguyên nếu đã đủ. Power chưa biết không được tính là 0. Tách kết luận đủ điều kiện của phương án khỏi mức bao phủ tìm kiếm.
-- [ ] Vét cạn mẫu nhỏ, kiểm tra độc lập bằng liệt kê tổ hợp. Với kho lớn, giới hạn số trạng thái, cho hủy, tránh chặn UI, báo số đã xét và lý do dừng. Thiếu Reserve, thiếu Power hoặc hết ngân sách tìm kiếm thì giới hạn kết luận trong phần đã kiểm tra. Không kết luận vô nghiệm toàn kho hay tối ưu tuyệt đối khi chưa chứng minh.
-- [ ] Trả các nhóm giữ, lấy ra và trả về kèm số lượng, Power trước/sau, phần thiếu so với ngưỡng, tồn Reserve dự kiến, lý do, nguồn và revision. Sửa quân, điều kiện hay khóa phải đánh dấu kết quả cũ. Tính toán không được ghi đè quân đã lưu.
+- [x] Viết hàm thuần trong `formation.py`. Xét đội hiện tại trước, rồi chọn các tập nhóm nguyên từ cả hai ngăn. Không tách, gộp hay nhân đôi. Tôn trọng sức chứa, khóa từng nhóm ở ngăn hiện tại và số quân tối thiểu giữ trong Reserve theo loại và biến thể. Bảo toàn từng thẻ và số quân.
+- [x] Lọc theo ngưỡng Power bắt buộc và ràng buộc. Xếp tăng dần theo `(len(old_active ^ new_active), -verified_power, tuple(sorted(new_active)))` với tập ID. Một lần thay nhóm làm đổi ngăn hai thẻ. Giữ nguyên nếu đã đủ. Power chưa biết không được tính là 0. Tách kết luận đủ điều kiện của phương án khỏi mức bao phủ tìm kiếm.
+- [x] Vét cạn mẫu nhỏ, kiểm tra độc lập bằng liệt kê tổ hợp. Với kho lớn, giới hạn số trạng thái, cho hủy, tránh chặn UI, báo số đã xét và lý do dừng. Thiếu Reserve, thiếu Power hoặc hết ngân sách tìm kiếm thì giới hạn kết luận trong phần đã kiểm tra. Không kết luận vô nghiệm toàn kho hay tối ưu tuyệt đối khi chưa chứng minh.
+- [x] Trả các nhóm giữ, lấy ra và trả về kèm số lượng, Power trước/sau, phần thiếu so với ngưỡng, tồn Reserve dự kiến, lý do, nguồn và revision. Sửa quân, điều kiện hay khóa phải đánh dấu kết quả cũ. Tính toán không được ghi đè quân đã lưu.
 
 ## Bước 5 · Tích hợp và nghiệm thu
 
-- [ ] Nối `desktop.Api`, `desktop.FEATURE_UI`, `ui/index.html`, `ui/battlefield.js` và `ui/battlefield.css`. Giữ CSP và cách đóng gói hiện hành. Đăng ký `battlefield_mcp.py` tại `mcp_server.py`. Ba công cụ chỉ đọc `get_army`, `get_battlefield`, `recommend_army_changes` dùng cùng service với desktop.
-- [ ] Trong `tests/test_battlefield*.py` và `tests/test_formation.py`, kiểm tra các ca dưới, cả hủy, kết quả cũ, thứ tự ổn định, DB tạm, UI và MCP trả cùng ID, lý do và số lượng. Chạy `uv run --no-sync pytest -q -rs` trước và sau. Trên Windows chạy `.\build.ps1 -Test -OutputDirectory <thư-mục-tạm-riêng>` với `LOCALAPPDATA` và `POE2C_HOME` tạm cho tiến trình build. Mở bản đóng gói kiểm tra danh mục và nhập tay khi không có PoB.
-- [ ] Cập nhật README, ghi kết quả thực tế và giới hạn. Không đưa dữ liệu cá nhân vào Git.
+- [x] Nối `desktop.Api`, `desktop.FEATURE_UI`, `ui/index.html`, `ui/battlefield.js` và `ui/battlefield.css`. Giữ CSP và cách đóng gói hiện hành. Đăng ký `battlefield_mcp.py` tại `mcp_server.py`. Ba công cụ chỉ đọc `get_army`, `get_battlefield`, `recommend_army_changes` dùng cùng service với desktop.
+- [x] Trong `tests/test_battlefield*.py` và `tests/test_formation.py`, kiểm tra các ca dưới, cả hủy, kết quả cũ, thứ tự ổn định, DB tạm, UI và MCP trả cùng ID, lý do và số lượng. Chạy `uv run --no-sync pytest -q -rs` trước và sau. Trên Windows chạy `.\build.ps1 -Test -OutputDirectory <thư-mục-tạm-riêng>` với `LOCALAPPDATA` và `POE2C_HOME` tạm cho tiến trình build. Mở bản đóng gói kiểm tra danh mục và nhập tay khi không có PoB.
+- [x] Cập nhật README, ghi kết quả thực tế và giới hạn. Không đưa dữ liệu cá nhân vào Git.
 
 | Ca | Kỳ vọng |
 |---|---|

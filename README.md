@@ -2,8 +2,8 @@
 
 A local companion app for **Path of Exile 2** that runs on Windows. It follows a leveling guide stage by stage,
 compares your character with it, keeps a list of the gear you own, optimises gear with Path of
-Building's own calculation, and tracks campaign progress: quests, bosses, permanent rewards and
-Conquerors of Wraeclast battles.
+Building's own calculation, tracks campaign progress (quests, bosses, permanent rewards and
+Conquerors of Wraeclast battles) and suggests which troop cards to swap before an army battle.
 
 It ships as a desktop window, a command line (`poe2c`) and an MCP server for Claude Code and Codex.
 Everything runs on your PC, and nothing runs in the background: commands start, do their job and exit,
@@ -35,6 +35,7 @@ and the window's helpers stop when you close it.
 | **Stash (Kho đồ)** | Keeps a list of the gear you own, per league. Items come from in-game Ctrl+C while scanning is on, from pasted text, or from a PoB save. Copies wait for your review, and every change can be undone. |
 | **Gear optimisation (Tối ưu đồ)** | Compares items, finds upgrades slot by slot, and optimises a whole set for DPS, balance or survival with Life/resistance thresholds. It uses Path of Building's own calculation running headless. Small searches are exhaustive; large ones are bounded and say so. |
 | **Campaign progress (Tiến độ)** | Tracks quests, bosses, permanent rewards, trials, waypoints, Conquerors battles and troop unlocks per character and league, from Client.txt, screenshots and your own entries. It lists confirmed gaps apart from items to check, and suggests where to go next. |
+| **Battle Optimizer (Trận đánh)** | Pick an act and a Conquerors battle, enter your Your Army and Reserve Troops cards once per character and league, then see which whole cards to keep, bring in and send back to reach the battle's required Power with the fewest moves. Advice only, before you place troops. |
 
 ## Requirements
 
@@ -72,7 +73,7 @@ folder. The build stops if one of the built executables is running. PyInstaller'
 
 ## Desktop app
 
-The window has eight screens:
+The window has nine screens:
 
 | Screen | Purpose |
 |---|---|
@@ -81,6 +82,7 @@ The window has eight screens:
 | Kho đồ | Your gear list: scan, paste, import from PoB, review, archive, undo |
 | Tối ưu đồ | Item comparison, upgrade search, whole-set optimisation, build comparison with your gear |
 | Tiến độ | Campaign progress, missed rewards, next actions, Client.txt and screenshot intake |
+| Trận đánh | Battle picker by act, troop cards per character and league, card-swap recommendation |
 | Cây passive | Passive tree map and allocation order |
 | Guide | The guide's stages |
 | Cài đặt | Character, PoB folder and program, imports, game data, cleanup |
@@ -150,7 +152,39 @@ The log is split into play sessions. **You assign each session to a character**;
 appear as hints. Attempts, completion and reward claims are tracked separately, so a later defeat never
 erases a victory. Contradicting evidence goes to review. **Confirmed gaps** (evidence says the reward was
 not taken) are listed apart from **checks** (status unknown in an act you have already passed). Army
-composition and formations are out of scope for this screen.
+composition is handled by the Trận đánh screen.
+
+### Battle Optimizer
+
+Path of Building 0.26.0 and the GGG character API have no data on the troops you own, so you enter them
+by hand. The screen uses the same character and league as Tiến độ.
+
+1. **Pick a battle.** Choose an act, then one of the 22 army battles of the 1.0 data (Acts 1-5: 5/5/4/4/4),
+   or search by name. *Trận khác…* covers a battle that is not in the list (Act 6 is not verified); it is
+   never written to campaign progress. The five Blood Basin quests have no battle and are not listed.
+   From Tiến độ, a Conquerors battle has a *Chuẩn bị trận* button that opens it here.
+2. **Enter your troops once.** Two tables, *Your Army* and *Reserve Troops*: search a troop type (or type
+   a custom name), variant, quantity, unit Power and the card Power from the tooltip; lock a card to keep
+   it where it is; move or delete cards. Enter in the quantity or card Power field adds the next row.
+   Power is quantity x unit Power; a tooltip total that does not match is flagged. Each save is a new
+   revision, so after a battle you only change the quantities. Unit Power from the catalog is marked as
+   a reference until you confirm it.
+3. **Enter the battle conditions** read on the battle screen: required Power to Attack, enemy Power
+   (compared only), tray and deployed Power, Supplies needed and available, Siege Weapon, whether the
+   field is empty, Your Army slots, tray card quantities and the minimum troops to keep in Reserve.
+   An empty field means "not known", never 0. Catalog values (PoE2DB *Supply* and *Power*) are shown as
+   references and are never copied into these fields.
+4. **Tính đề xuất đổi nhóm.** The result lists cards to bring in, send back and keep, with quantity,
+   Power before and after, the shortfall, the Reserve left and the reasons. Status: **ready** (eligible
+   under confirmed conditions), **draft** (the list says what to confirm) or **blocked** (not enough
+   Supplies, Siege Weapon missing, or no plan in a complete inventory). The search can be cancelled and
+   stops at a state budget; then it claims nothing beyond what it checked. A result goes **stale** when
+   the army or the conditions change. Eligible to Attack does not mean the battle is won.
+
+The troop and battle catalog (`src/poe2c/campaign_data/battlefield-1.0.json`) ships with the app and
+works offline. It comes from the [PoE2DB league page](https://poe2db.tw/us/Conquerors_of_Wraeclast_league)
+checked on 2026-12-17 (77 troop types, 22 battles); `tools/make_battlefield_catalog.py` regenerates it.
+Not in this version: reading screenshots, placing cards on battlefield slots, the Atlas and recruiting.
 
 ## Command line
 
@@ -188,6 +222,7 @@ codex mcp add poe2 -- <repo>\.venv\Scripts\poe2c.exe mcp
 | Stash | `list_stash`, `get_stash_item`, `evaluate_loot`, `compare_item` |
 | Calculations (background runs) | `find_upgrades`, `optimize_gear`, `compare_builds`, `get_run`, `cancel_run` |
 | Campaign progress (read only) | `get_campaign_progress`, `get_act_progress`, `find_missed_content`, `get_missing_rewards`, `get_boss_progress`, `get_quest_progress`, `get_battle_history`, `get_missing_troop_unlocks`, `get_progress_timeline`, `recommend_next_actions` |
+| Battle Optimizer (read only) | `get_army`, `get_battlefield`, `recommend_army_changes` (computes like the window, never saves) |
 
 Example prompts:
 
@@ -196,9 +231,10 @@ Example prompts:
 - "Check my stash for upgrades."
 - "Best gear keeping 75% resistances."
 - "Compare these two builds with my gear."
+- "Which troop cards should I swap for Forest Outpost?"
 
-The assistant cannot start clipboard scanning, import Client.txt or record campaign evidence; those
-actions stay in the window.
+The assistant cannot start clipboard scanning, import Client.txt, record campaign evidence or edit
+troops and battle conditions; those actions stay in the window.
 
 ## Data and privacy
 
@@ -235,7 +271,12 @@ src/poe2c/
   campaign_log.py                     Client.txt discovery, incremental import, play sessions
   campaign_progress.py                evidence -> objective states, rewards, recommendations
   campaign_ocr.py, campaign_mcp.py    screenshot recognition, campaign MCP tools
-  ui/                                 index.html, app.js, style.css, campaign.js, campaign.css
+  battlefield.py                      Battle Optimizer service shared by the window and MCP (catalog,
+                                      preparations, recommendations)
+  battlefield_db.py, army.py          battlefield tables (own schema version), troop cards and revisions
+  formation.py                        pure card-swap search (fewest moves, budget, cancel)
+  battlefield_mcp.py                  Battle Optimizer MCP tools
+  ui/                                 index.html, app.js, style.css, campaign.js/css, battlefield.js/css
 ```
 
 The window and the MCP server call the same service functions. Each call opens its own database connection.
@@ -245,7 +286,7 @@ Long work runs outside the UI thread, either in pywebview bridge threads or in t
 
 ```powershell
 uv sync                     # includes the dev group (pytest, PyInstaller)
-uv run pytest -q -rs        # 347 passed, 17 skipped on a clean checkout
+uv run pytest -q -rs        # 511 passed with the sample guide and POB\ present (see below)
 .\build.ps1 -Test
 ```
 
@@ -264,4 +305,4 @@ uv run pytest -q -rs        # 347 passed, 17 skipped on a clean checkout
 | Stash and gear optimisation | [Design](docs/stash-design.md) · [Plan](docs/stash-plan.md) · [Progress and test results](docs/stash-progress.md) |
 | Campaign progress | [Implementation status, limits, contracts](docs/campaign-progress.md) · [Agent prompt](docs/campaign-agent-prompt.md) |
 | Campaign and Battlefield design | [Design](docs/campaign-battlefield-design.md) · [Plan](docs/campaign-battlefield-plan.md) · [Prompt](docs/campaign-battlefield-prompt.md) |
-| Battlefield optimiser (planned) | [Agent prompt](docs/battlefield-agent-prompt.md) · [Sample observations](docs/battlefield-observations.json) |
+| Battle Optimizer | [Status, limits, test results](docs/battlefield-progress.md) · [Agent prompt](docs/battlefield-agent-prompt.md) · [Sample observations](docs/battlefield-observations.json) |
