@@ -1,0 +1,2 @@
+# Unified diff context includes blank lines and the original indentation.
+*.patch text eol=lf -whitespace

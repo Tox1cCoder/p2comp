@@ -27,7 +27,7 @@ from .builds import Resolver, _active, _passive_summary, pob_slot, slot_label
 
 _HASH_ATTR = re.compile(rb'lastCharacterHash="([0-9a-fA-F]+)"')
 KEY_STATS = (
-    "Life", "EnergyShield", "Mana", "Spirit", "Evasion", "Armour",
+    "Life", "EnergyShield", "Mana", "Spirit", "SpiritUnreserved", "Evasion", "Armour",
     "FireResist", "ColdResist", "LightningResist", "ChaosResist",
     "MovementSpeedMod", "TotalDPS", "CombinedDPS", "FullDPS", "TotalEHP",
 )
@@ -164,7 +164,9 @@ def effective_snapshot(conn: sqlite3.Connection, row: sqlite3.Row) -> tuple[dict
     if xml and prefs["slots"]:
         xml, applied = pobfile.share_slots(xml, prefs["slots"], prefs["skills"])
         if applied:
+            saved_set = snap.get("stats_weapon_set")
             snap = pobfile.parse_xml(xml)
+            snap["stats_weapon_set"] = saved_set
             for item in snap["items"]:
                 if item["slot"].removesuffix(" Swap") in applied and item["slot"].endswith(" Swap"):
                     item["shared_from"] = item["slot"].removesuffix(" Swap")
@@ -320,6 +322,8 @@ def _restricted_sets(group: dict[str, Any], set_count: int) -> dict[str, Any]:
 def key_stats(snap: dict[str, Any]) -> dict[str, Any]:
     stats = snap.get("stats") or {}
     out: dict[str, Any] = {k: stats[k] for k in KEY_STATS if k in stats}
+    if "Spirit" in stats and "SpiritUnreserved" in stats:
+        out["SpiritReserved"] = stats["Spirit"] - stats["SpiritUnreserved"]
     cfg = snap.get("config") or {}
     penalty = cfg.get("resistance_penalty")
     if penalty is not None and any(f"{e}Resist" in stats for e in ("Fire", "Cold", "Lightning")):
@@ -364,6 +368,7 @@ def character_view(conn: sqlite3.Connection, character: str | None = None, sync:
         "passives": _passive_summary(res, _snapshot_passives(res, snap.get("tree") or {})),
         "items": snap.get("items", []),
         "key_stats": key_stats(snap),
+        "stats_weapon_set": snap.get("stats_weapon_set"),
         "stats_note": "calculated by Path of Building when the file was saved; depends on its configuration",
         "unresolved_ids": sorted(res.unresolved),
         **_source(row, refresh_info),

@@ -126,6 +126,13 @@ engine against the PoB app after a PoB update:
 .venv\Scripts\python tools\pob_probe.py "POB\Builds\<save>.xml" --record
 ```
 
+For a portable PoB 0.26.0 install in `POB\`, this patch preserves quest rewards when the API omits
+them and keeps a skill's weapon set when its supports change. Apply it from the repo root and reopen PoB.
+
+```powershell
+git apply tools/patches/pob-0.26.0-import-and-spirit.patch
+```
+
 ### Campaign progress
 
 Progress is compared with a versioned catalog in `src/poe2c/campaign_data/`. The catalog describes patch

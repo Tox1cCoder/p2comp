@@ -1,0 +1,145 @@
+diff --git a/POB/Classes/ImportTab.lua b/POB/Classes/ImportTab.lua
+--- a/POB/Classes/ImportTab.lua
++++ b/POB/Classes/ImportTab.lua
+@@ -827,6 +827,7 @@
+ end
+ 
+ function ImportTabClass:ImportQuestRewardConfig(questStats)
++	if type(questStats) ~= "table" then return end
+ 	local configTab = self.build.configTab
+ 
+ 	-- Reduce a stat line to a numberless key + value (e.g. "+30 to [Spirit|Spirit]" -> "+# to spirit", 30)
+@@ -849,25 +850,19 @@
+ 		end
+ 	end
+ 
+-	-- Stats shared by 3+ quests can't be split greedily (two +30 Spirit quests make 40/70 ambiguous),
+-	-- so resolve those by exact total then zero their totals.
+-	local disambiguation = {
+-		["+# to spirit"] = {
+-			[30] = { "King In The Mists" },
+-			[40] = { "Lythara" },
+-			[60] = { "King In The Mists", "Ignagduk" },
+-			[70] = { "King In The Mists", "Lythara" },
+-			[100] = { "King In The Mists", "Ignagduk", "Lythara" },
+-		},
+-	}
+-	local resolved = {}
+-	for stat, byTotal in pairs(disambiguation) do
+-		local taken = byTotal[statTotals[stat] or 0]
+-		if taken then
+-			for _, info in ipairs(taken) do resolved[info] = true end
+-			statTotals[stat] = 0
+-		end
+-	end
++	-- An import with only Broken Boss Faces (or no stats) does not describe the quest rewards.
++	local hasQuestStats = next(statTotals) ~= nil
++	local spiritStat = "+# to spirit"
++	local spiritQuest30 = configTab.input["questAct 3Azak BogIgnagduk"]
++		and not configTab.input["questAct 1FreythornKing In The Mists"] and "Ignagduk" or "King In The Mists"
++	local spiritQuests = ({
++		[0] = {},
++		[30] = { [spiritQuest30] = true },
++		[40] = { Lythara = true },
++		[60] = { ["King In The Mists"] = true, Ignagduk = true },
++		[70] = { [spiritQuest30] = true, Lythara = true },
++		[100] = { ["King In The Mists"] = true, Ignagduk = true, Lythara = true },
++	})[statTotals[spiritStat]]
+ 
+ 	local function splitLine(text)
+ 		local out = {}
+@@ -892,11 +887,17 @@
+ 	end
+ 
+ 	for _, quest in ipairs(data.questRewards) do
+-		if quest.useConfig == true then
++		if hasQuestStats and quest.useConfig == true then
+ 			local var = "quest" .. quest.Description .. quest.Area .. quest.Info
+ 			if quest.Stat then
+-				local matches = resolved[quest.Info] or matchQuest(splitLine(quest.Stat))
+-				if configTab.input[var] ~= matches then
++				local requiredLines = splitLine(quest.Stat)
++				local matches
++				if #requiredLines == 1 and requiredLines[1].key == spiritStat then
++					if spiritQuests then matches = spiritQuests[quest.Info] == true end
++				else
++					matches = matchQuest(requiredLines)
++				end
++				if matches ~= nil and configTab.input[var] ~= matches then
+ 					configTab.input[var] = matches
+ 					updated = true
+ 				end
+@@ -1030,6 +1031,26 @@
+ 		socketGroup.gemList[1] and socketGroup.gemList[1].skillId or "",
+ 		table.concat(gemNameParts, SOCKET_GROUP_REIMPORT_KEY_SEPARATOR),
+ 	}, SOCKET_GROUP_REIMPORT_KEY_SEPARATOR)
++end
++
++local function uniqueSocketGroupsByActiveGem(groups)
++	local byGem = { }
++	for _, group in ipairs(groups) do
++		if not group.source then
++			for _, gem in ipairs(group.gemList) do
++				local effect = gem.grantedEffect or (gem.gemData and gem.gemData.grantedEffect)
++				if effect and effect.id and not effect.support then
++					if byGem[effect.id] == nil then
++						byGem[effect.id] = group
++					else
++						byGem[effect.id] = false
++					end
++					break
++				end
++			end
++		end
++	end
++	return byGem
+ end
+ 
+ local function snapshotSocketGroupReimportState(socketGroup, isMainGroup)
+@@ -1132,9 +1153,11 @@
+ 	local mainSkillEmpty = #self.build.skillsTab.socketGroupList == 0
+ 	local skillOrder
+ 	local preservedSocketGroupStateByKey
++	local previousGroupsByGem
+ 	if self.controls.charImportItemsClearSkills.state then
+ 		skillOrder = { }
+ 		preservedSocketGroupStateByKey = { }
++		previousGroupsByGem = uniqueSocketGroupsByActiveGem(self.build.skillsTab.socketGroupList)
+ 		for _, socketGroup in ipairs(self.build.skillsTab.socketGroupList) do
+ 			for _, gem in ipairs(socketGroup.gemList) do
+ 				if gem.grantedEffect and not gem.grantedEffect.support then
+@@ -1363,6 +1386,15 @@
+ 		end)
+ 	end
+ 	if preservedSocketGroupStateByKey then
++		-- Retain the set selection after a support change when the active gem is unique.
++		for gemId, group in pairs(uniqueSocketGroupsByActiveGem(self.build.skillsTab.socketGroupList)) do
++			local previous = previousGroupsByGem[gemId]
++			if group and previous and not defaultWeaponSets[group] then
++				group.set1 = previous.set1
++				group.set2 = previous.set2
++				group.set3 = previous.set3
++			end
++		end
+ 		local restoredMainSocketGroup
+ 		for index, socketGroup in ipairs(self.build.skillsTab.socketGroupList) do
+ 			local stateList = preservedSocketGroupStateByKey[getSocketGroupReimportKey(socketGroup)]
+@@ -1395,6 +1427,7 @@
+ 	if mainSkillEmpty then
+ 		self.build.mainSocketGroup = self:GuessMainSocketGroup()
+ 	end
++	self:ImportQuestRewardConfig(charData.passives and charData.passives.quest_stats)
+ 	self.build.calcsTab:BuildOutput(true)
+ 	self.build.itemsTab:PopulateSlots()
+ 	self.build.itemsTab:AddUndoState()
+diff --git a/POB/Modules/Build.lua b/POB/Modules/Build.lua
+--- a/POB/Modules/Build.lua
++++ b/POB/Modules/Build.lua
+@@ -1194,6 +1194,7 @@
+ 		className = self.spec.curClassName,
+ 		ascendClassName = self.spec.curAscendClassName,
+ 		mainSocketGroup = tostring(self.mainSocketGroup),
++		statsWeaponSet = self.calcsTab.mainEnv.weaponSet and tostring(self.calcsTab.mainEnv.weaponSet),
+ 		characterLevelAutoMode = tostring(self.characterLevelAutoMode)
+ 	}
+ 	for _, id in ipairs(self.spectreList) do

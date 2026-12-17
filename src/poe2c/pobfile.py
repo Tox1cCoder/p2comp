@@ -80,15 +80,10 @@ def _skill_weapon_sets(attrib: dict[str, str]) -> list[int]:
 
 def _active_weapon_set(items_el: ET.Element | None, item_set: ET.Element | None) -> int:
     """ItemsTab loadWeaponSet: `weaponSet`, else the older `useSecondWeaponSet` flag, else set I."""
-    for el in (item_set, items_el):
-        if el is None:
-            continue
-        n = _int(el.get("weaponSet"))
-        if n:
-            return n
-        if el.get("useSecondWeaponSet") == "true":
-            return 2
-    return 1
+    el = item_set if item_set is not None else items_el
+    if el is None:
+        return 1
+    return _int(el.get("weaponSet")) or (2 if el.get("useSecondWeaponSet") == "true" else 1)
 
 
 def _strip_tags(line: str) -> tuple[str, list[str]]:
@@ -204,26 +199,25 @@ def parse_xml(text: str) -> dict[str, Any]:
     skills_el = root.find("Skills")
     skill_set = _active_child(skills_el, "SkillSet", "activeSkillSet")
     groups_parent = skill_set if skill_set is not None else skills_el
+    saved_groups = groups_parent.findall("Skill") if groups_parent is not None else []
+    socket_groups = [sk for sk in saved_groups if not _bool(sk.get("removed"), False)]
     groups = []
-    if groups_parent is not None:
-        for sk in groups_parent.findall("Skill"):
-            if _bool(sk.get("removed"), False):
-                continue
-            gems = []
-            for g in sk.findall("Gem"):
-                gid = g.get("gemId")
-                gems.append({
-                    "id": gem_key(gid) if gid else None,
-                    "name": g.get("nameSpec"),
-                    "level": _int(g.get("level")),
-                    "quality": _int(g.get("quality")),
-                    "enabled": _bool(g.get("enabled")),
-                })
-            if gems:
-                groups.append({"label": sk.get("label") or None, "slot": sk.get("slot") or None,
-                               "source": sk.get("source") or None,
-                               "enabled": _bool(sk.get("enabled")),
-                               "weapon_sets": _skill_weapon_sets(sk.attrib), "gems": gems})
+    for sk in socket_groups:
+        gems = []
+        for g in sk.findall("Gem"):
+            gid = g.get("gemId")
+            gems.append({
+                "id": gem_key(gid) if gid else None,
+                "name": g.get("nameSpec"),
+                "level": _int(g.get("level")),
+                "quality": _int(g.get("quality")),
+                "enabled": _bool(g.get("enabled")),
+            })
+        if gems:
+            groups.append({"label": sk.get("label") or None, "slot": sk.get("slot") or None,
+                           "source": sk.get("source") or None,
+                           "enabled": _bool(sk.get("enabled")),
+                           "weapon_sets": _skill_weapon_sets(sk.attrib), "gems": gems})
     snap["skills"] = groups
 
     items_el = root.find("Items")
@@ -243,9 +237,16 @@ def parse_xml(text: str) -> dict[str, Any]:
             equipped.append({"slot": name, "label": SLOT_LABELS.get(name, name),
                              **parse_item_text(items_by_id[item_id])})
     snap["items"] = equipped
-    # The weapon set selected in Path of Building. Saved stats use it and only its weapon set passives,
-    # unless the main skill cannot be used in it (CalcSetup picks the skill's first usable set then).
-    snap["active_weapon_set"] = _active_weapon_set(items_el, item_set)
+    active_set = _active_weapon_set(items_el, item_set)
+    snap["active_weapon_set"] = active_set
+    stats_set = _int(b.get("statsWeaponSet"))
+    if stats_set in (1, 2, 3):
+        snap["stats_weapon_set"] = stats_set
+    elif build is not None and items_el is not None:
+        # Match CalcSetup: when the main skill excludes the active set, use its first allowed set.
+        main_group = _int(b.get("mainSkillIndex")) or _int(b.get("mainSocketGroup")) or 1
+        sets = _skill_weapon_sets(socket_groups[main_group - 1].attrib) if 1 <= main_group <= len(socket_groups) else []
+        snap["stats_weapon_set"] = active_set if active_set in sets or not sets else sets[0]
 
     config_set = _active_child(root.find("Config"), "ConfigSet", "activeConfigSet")
     config_parent = config_set if config_set is not None else root.find("Config")

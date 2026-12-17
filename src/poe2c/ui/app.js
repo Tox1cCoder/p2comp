@@ -587,9 +587,10 @@ function renderCharacter() {
   const stat = (label, v, digits) => (v === undefined ? null : h("div", { class: "card stat" }, h("div", { class: "v", text: fmt(v, digits) }), h("div", { class: "l", text: label })));
   const p = ch.passives;
   const root = h("div", { class: "view-inner" },
-    section("Chỉ số", "do Path of Building tính khi lưu",
+    section("Chỉ số", ch.stats_weapon_set ? `PoB tính cho bộ vũ khí ${setNames([ch.stats_weapon_set])}` : "do Path of Building tính khi lưu",
       h("div", { class: "stats" },
         stat("Life", ks.Life), stat("Energy Shield", ks.EnergyShield), stat("Mana", ks.Mana), stat("Spirit", ks.Spirit),
+        stat("Spirit đã dành", ks.SpiritReserved), stat("Spirit còn trống", ks.SpiritUnreserved),
         stat("Evasion", ks.Evasion), stat("Armour", ks.Armour), stat("DPS (skill chính)", ks.CombinedDPS ?? ks.TotalDPS, 1),
         stat("EHP", ks.TotalEHP))),
     section("Skill", ch.sharing?.applied.length ? "Đang áp dụng thiết lập dùng chung" : null,
@@ -1523,7 +1524,7 @@ async function runCompare(what) {
   if (state.view === "stash") drawDetail();
 }
 
-const KEY_METRICS = ["dps", "hit_dps", "life", "energy_shield", "ehp", "armour", "evasion", "fire_res", "cold_res", "lightning_res", "chaos_res", "str", "dex", "int", "spirit", "mana", "movement_speed", "attack_rate", "crit_chance"];
+const KEY_METRICS = ["dps", "hit_dps", "life", "energy_shield", "ehp", "armour", "evasion", "fire_res", "cold_res", "lightning_res", "chaos_res", "str", "dex", "int", "spirit", "spirit_unreserved", "mana", "movement_speed", "attack_rate", "crit_chance"];
 
 function deltaCell(m, digits) {
   if (m.change === null || m.change === undefined) return h("td", { class: "faint", text: "–" });

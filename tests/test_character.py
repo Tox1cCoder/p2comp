@@ -170,6 +170,30 @@ def test_character_view(conn, tmp_path):
     assert view["active_weapon_set"] == 1
 
 
+def test_spirit_uses_saved_calculation_weapon_set(conn):
+    xml = pob_xml().replace('mainSocketGroup="1"', 'mainSocketGroup="1" statsWeaponSet="2"').replace(
+        "</Build>", '<PlayerStat stat="Spirit" value="40"/><PlayerStat stat="SpiritUnreserved" value="-50"/></Build>')
+    character.import_source(conn, to_code(xml), "Hero")
+    view = character.character_view(conn, "Hero", sync=False)
+
+    assert view["active_weapon_set"] == 1
+    assert view["stats_weapon_set"] == 2
+    assert view["key_stats"]["Spirit"] == 40
+    assert view["key_stats"]["SpiritReserved"] == 90
+    assert view["key_stats"]["SpiritUnreserved"] == -50
+
+
+def test_stock_pob_resolves_saved_stats_from_main_skill_even_when_sharing(conn):
+    xml = pob_xml(name="Hero").replace('<ItemSet id="1" weaponSet="1">', '<ItemSet id="1" weaponSet="2">')
+    sid = character.import_source(conn, to_code(xml), "Hero")["snapshot_id"]
+    character.set_sharing(conn, sid, ["Weapon 1"], ["SkillGemIceShot"])
+    view = character.character_view(conn, "Hero", sync=False)
+
+    assert view["active_weapon_set"] == 2
+    assert view["stats_weapon_set"] == 1
+    assert "weapon_sets" not in view["skills"][0]  # the private copy now lets Ice Shot use both sets
+
+
 def test_passive_points_count_weapon_sets_like_pob(conn):
     """Normal points = shared nodes + the most used weapon set (PoB Build.lua EstimatePlayerProgress)."""
     res = builds.Resolver(conn)
