@@ -1,39 +1,87 @@
-# Kế hoạch triển khai Tiến độ và Battlefield
+# Battle Optimizer cho campaign PoE 2
 
-[Thiết kế](campaign-battlefield-design.md) · [Mẫu số liệu](battlefield-observations.json) · [Prompt](campaign-battlefield-prompt.md)
+Cập nhật 17/12/2026 · [Prompt triển khai](battlefield-agent-prompt.md) · [Thiết kế dài hạn](campaign-battlefield-design.md) · [Mẫu A–D](battlefield-observations.json)
 
-## Các bước có thể nghiệm thu riêng
+**Mục tiêu bản đầu** — Chọn Act và trận, khai báo từng thẻ Your Army và Reserve Troops một lần, cập nhật số còn lại sau trận, xem cần đổi nhóm nào để đạt điều kiện Attack với ít thay đổi nhất. Chỉ tư vấn trước khi đặt quân. Người chơi tự thao tác trong game.
 
-| Bước | Thay đổi | Kiểm tra trước khi chuyển bước |
-|---|---|---|
-| 01 · Chuẩn bị | Đọc thay đổi đang có, ghi baseline pytest, tạo DB tạm và mẫu log ẩn danh. Thêm bảng bằng db.SCHEMA, migration nếu cần. | Mở lại DB cũ hai lần. Dữ liệu guide, stash nếu có và snapshot không đổi. |
-| 02 · Đọc tiến độ | Thêm campaign_log.py, campaign.py, danh mục có phiên bản và nguồn. Tách log theo phiên, cho gán nhân vật. | Đọc log lần hai không tăng số sự kiện. File bị thay, dòng bị cắt đôi và nhiều nhân vật đều có test. Một sự kiện tạo vùng không hoàn tất boss. |
-| 03 · Tab Tiến độ | Nối desktop.Api, ui/index.html, app.js, style.css và MCP. Thêm bộ lọc theo Act, nguồn bằng chứng, sửa, hoàn tác và danh sách cần kiểm tra. | Phân biệt đã thắng, đã nhận thưởng, đã thấy vùng và chưa rõ. Danh mục một phần không hiện phần trăm toàn chiến dịch. |
-| 04 · Nhập quân thủ công | Thêm army.py, battlefield.py và hai màn Quân đội, Trận đánh. Nhập thẻ, tooltip, địch, ô và cạnh. Kiểm tra liên kết giữa các ảnh. | Nhập được A–D từ JSON mẫu qua bộ chuyển đổi trong test. Không ghép A hoặc B với C. Cho sửa và tính lại. |
-| 05 · Bộ giải | Thêm formation.py. Viết bộ giải vét cạn cho mẫu nhỏ trước, sau đó thêm giới hạn tìm kiếm, hủy và giải thích. | Mẫu có nhóm dự bị tốt hơn phải tìm được phương án đổi. Phương án luôn bảo toàn quân, khóa và mức dự phòng. |
-| 06 · Đọc ảnh | Thử OCR số cục bộ và đối chiếu chân dung. Tách bộ nhận dạng theo từng màn hình. Đo độ chính xác trên ảnh thật trước khi tự điền. | Khi ảnh thiếu, nền thay đổi hoặc cắt mất thẻ, cho sửa từng ô. Không có OCR vẫn nhập tay và dùng bộ giải được. |
-| 07 · Hoàn thiện | Nối các công cụ MCP còn lại, giao diện sơ đồ, trạng thái đang tính, hủy và dữ liệu cũ. Cập nhật README, hướng dẫn và đóng gói. | Chạy test tích hợp desktop/MCP, pytest toàn bộ và build.ps1 -Test trên Windows với dữ liệu thử. |
+Tiến độ và đồng bộ quest reward PoB đã có tại `88be83e`. Dùng lại nhân vật, league, danh mục và lịch sử. Giữ nguyên xử lý log, quest reward và bộ tối ưu trang bị. Chỉ triển khai các bước 1–5 trong đợt này.
 
-## Ca nghiệm thu dùng bốn ảnh
+## Nguồn quân và trận
 
-| Mẫu | Kết quả cần có |
+**Quân sở hữu.** PoB 0.26.0 gọi API nhân vật trong `POB/Classes/PoEAPI.lua`. [Schema Character của GGG](https://www.pathofexile.com/developer/docs/reference), phản hồi nhân vật và XML kiểm tra trên máy chưa có danh sách Your Army hoặc Reserve kèm số lượng. Dùng bộ chọn thủ công ngay. Nếu phiên bản sau có nguồn thật, kiểm tra riêng từng ngăn, loại, biến thể, số lượng và độ đầy đủ trước khi thêm chức năng nhập có xem trước. Không xóa quân cũ vì nguồn thiếu trường. Không đọc token hay phụ thuộc thư mục PoB.
+
+**Dữ liệu tham khảo.** [PoE2DB, mục Troops và Missions](https://poe2db.tw/us/Conquerors_of_Wraeclast_league) có tên quân, Power, Supply và thành phần địch. Dùng danh mục quân có nguồn, phiên bản và biến thể để tìm nhanh. Quân có trong DB, được mở khóa hay xuất hiện bên địch đều chưa chứng minh người chơi có quân đó.
+
+**Phạm vi đã đối chiếu.** Bảng dưới khớp [danh mục trong repo](../src/poe2c/campaign_data/catalog-1.0.json), PoE2DB và [danh sách trận theo Act](https://metaroad.gg/poe2/walkthroughs/poe2-conquerors-of-wraeclast-league-guide). Có 22 trận có tên trong dữ liệu 1.0, chia 5 / 5 / 4 / 4 / 4. [9SKY](https://ninthskygames.com/en/poe2/guides/conquerors-of-wraeclast-army-battles-guide) ghi nhận chênh lệch với con số 23 trong giới thiệu. Chưa xác minh thêm trận Act 6. Để mục “Trận khác” cho mọi Act và tránh báo đã đủ 100%.
+
+| Act | Trận | ID trong Tiến độ | Supply (DB) | Power (DB) |
+|---|---|---|---:|---:|
+| 1 | Corrupted Hamlet | `a1.conquerors.corrupted_hamlet` | 35 | 80 |
+| 1 | Crimson Cemetery | `a1.conquerors.crimson_cemetery` | 40 | 81 |
+| 1 | Forest Outpost | `a1.conquerors.forest_outpost` | 10 | 42 |
+| 1 | Ogham Prison | `a1.conquerors.ogham_prison` | 75 | 220 |
+| 1 | Threatened Village | `a1.conquerors.threatened_village` | 55 | 114 |
+| 2 | Arid Reservoir | `a2.conquerors.arid_reservoir` | 200 | 395 |
+| 2 | Bandit Caravan | `a2.conquerors.bandit_caravan` | 100 | 157 |
+| 2 | Fortified Gate | `a2.conquerors.fortified_gate` | 125 | 261 |
+| 2 | Sacred Temple | `a2.conquerors.sacred_temple` | 150 | 306 |
+| 2 | Serpent Clan Stronghold | `a2.conquerors.serpent_clan_stronghold` | 125 | 288 |
+| 3 | Azak Village | `a3.conquerors.azak_village` | 275 | 402 |
+| 3 | Foreboding Village | `a3.conquerors.foreboding_village` | 375 | 549 |
+| 3 | Imperilled Encampment | `a3.conquerors.imperilled_encampment` | 225 | 340 |
+| 3 | Menacing Ritual Site | `a3.conquerors.menacing_ritual_site` | 325 | 412 |
+| 4 | Embattled Tribe | `a4.conquerors.embattled_tribe` | 375 | 761 |
+| 4 | Kinfolk Bestiary | `a4.conquerors.kinfolk_bestiary` | 375 | 769 |
+| 4 | Lost Men Ritual Site | `a4.conquerors.lost_men_ritual_site` | 375 | 725 |
+| 4 | Raider Village | `a4.conquerors.raider_village` | 475 | 801 |
+| 5 | Enslavement Quarry | `a5.conquerors.enslavement_quarry` | 500 | 789 |
+| 5 | Garrisoned Estate | `a5.conquerors.garrisoned_estate` | 600 | 873 |
+| 5 | Heretical Temple | `a5.conquerors.heretical_temple` | 650 | 1231 |
+| 5 | Twilight Watchtower | `a5.conquerors.twilight_watchtower` | 550 | 932 |
+
+**Ý nghĩa số liệu.** Giữ nhãn gốc `catalog_supply` và `catalog_power`. [9SKY](https://ninthskygames.com/en/poe2/guides/conquerors-of-wraeclast-army-battles-guide) gọi cột Power là sức mạnh địch, trong khi [PoExile](https://poexile.com/factions/guide/your-army/) mô tả hai số riêng trên popup. Cho xem gợi ý và xác nhận từng trường từ game. Không tự điền Power của DB vào ngưỡng Attack hoặc Power địch. Dữ liệu người chơi xác nhận có ưu tiên trong lần đánh đó.
+
+## Bước 1 · Danh mục và chọn trận
+
+- [ ] Thêm dữ liệu có phiên bản dưới `src/poe2c/campaign_data/` và đọc trong `battlefield.py`. Lưu chỉ số tham khảo theo ID ở bảng trên. Lấy tên, Act, area ID và tiến độ từ dữ liệu campaign. Ghi nguồn và ngày kiểm tra. Đóng gói danh mục quân tìm kiếm được, gồm tên tiếng Anh, khóa biến thể và Power đơn vị khi xác minh được. Dùng offline.
+- [ ] Cho chọn Act → trận, tìm theo tên và mở từ Tiến độ với đúng nhân vật. Cho chọn lại trận đã thắng. Mục tùy chỉnh không ghi vào lịch sử campaign. Không tự đánh dấu thắng từ log tạo vùng hay thao tác tính.
+- [ ] Kiểm tra đủ 22 ID duy nhất, phân bố theo bảng. Loại khỏi bộ chọn năm quest Blood Basin gồm Forged in Blood, What Lies Sealed, Blood Among the Filth, Blood Behind Bars và Blood Beneath the Tombs. Giữ nguyên cả năm trong Tiến độ. Kiểm tra đổi Act, Act trống và trận tùy chỉnh.
+
+## Bước 2 · Nhập và lưu quân
+
+- [ ] Trong `army.py` và `battlefield_db.py`, dùng scope từ `campaign.get_scope`, hiển thị nhân vật và league trước khi lưu. Theo mẫu `campaign_db.ensure` với khóa `meta.battlefield_schema_version` riêng. Kiểm tra mở DB cũ hai lần, tách nhân vật và league, giữ nguyên stash và Tiến độ.
+- [ ] Tab **Trận đánh** có hai bảng **Your Army** và **Reserve Troops**. Mỗi dòng cho tìm loại quân, chọn biến thể, nhập số nguyên dương, chỉnh Power, khóa, chuyển ngăn hoặc xóa. Có tên tùy chỉnh khi thiếu loại. Thêm nhanh nhiều dòng bằng bàn phím. Cho mở bản gần nhất đúng scope, sửa số lượng và lưu bản mới. Phân biệt nhóm trống, chưa rõ và số đã nhập.
+- [ ] Lưu ID bản quân, patch, revision, thời điểm nhập, thời điểm quan sát nếu biết, nguồn, trạng thái xác nhận, `reserve_complete` và sức chứa đã xác nhận. Mỗi thẻ có `stack_id` riêng, `troop_key`, ngăn, số lượng, Power đơn vị và/hoặc Power nhóm. Tách hai thẻ trùng loại. Đổi số lượng phải tính lại hoặc bỏ xác nhận Power cũ. Cảnh báo nếu phép nhân lệch tooltip. Tách tổng từng ngăn, ghi rõ phần thiếu.
+
+## Bước 3 · Điều kiện trước khi đặt quân
+
+- [ ] Trong `battlefield.py`, liên kết bản trận với bản quân sau xác nhận cùng scope và cùng lần chuẩn bị. Lưu ID, revision, `required_power`, `enemy_power`, `tray_power`, `deployed_power`, `supplies_required`, `supplies_available`, `requires_siege` và `siege_ready` riêng. Cho xác nhận sân trống bằng tay. Dùng null cho dữ liệu chưa biết.
+- [ ] Kiểm tra số thẻ, loại, số lượng và Power nếu có nguồn thứ hai. Tổng Power bằng nhau chưa đủ để ghép. Khi sân đã có quân, chưa rõ trạng thái sân hoặc dữ liệu mâu thuẫn, trả nháp kèm cách đối chiếu. Không cộng trùng quân. Enemy Power chỉ để so sánh.
+- [ ] Phân biệt `ready` khi phương án đã thỏa điều kiện đã xác nhận, `draft` khi còn thiếu bằng chứng và `blocked` khi chứng minh được trở ngại như thiếu Supplies hoặc bắt buộc Siege Weapon nhưng chưa có. Nêu trường cần bổ sung. “Đủ điều kiện Attack” không đảm bảo thắng.
+
+## Bước 4 · Tìm phương án đổi nhóm
+
+- [ ] Viết hàm thuần trong `formation.py`. Xét đội hiện tại trước, rồi chọn các tập nhóm nguyên từ cả hai ngăn. Không tách, gộp hay nhân đôi. Tôn trọng sức chứa, khóa từng nhóm ở ngăn hiện tại và số quân tối thiểu giữ trong Reserve theo loại và biến thể. Bảo toàn từng thẻ và số quân.
+- [ ] Lọc theo ngưỡng Power bắt buộc và ràng buộc. Xếp tăng dần theo `(len(old_active ^ new_active), -verified_power, tuple(sorted(new_active)))` với tập ID. Một lần thay nhóm làm đổi ngăn hai thẻ. Giữ nguyên nếu đã đủ. Power chưa biết không được tính là 0. Tách kết luận đủ điều kiện của phương án khỏi mức bao phủ tìm kiếm.
+- [ ] Vét cạn mẫu nhỏ, kiểm tra độc lập bằng liệt kê tổ hợp. Với kho lớn, giới hạn số trạng thái, cho hủy, tránh chặn UI, báo số đã xét và lý do dừng. Thiếu Reserve, thiếu Power hoặc hết ngân sách tìm kiếm thì giới hạn kết luận trong phần đã kiểm tra. Không kết luận vô nghiệm toàn kho hay tối ưu tuyệt đối khi chưa chứng minh.
+- [ ] Trả các nhóm giữ, lấy ra và trả về kèm số lượng, Power trước/sau, phần thiếu so với ngưỡng, tồn Reserve dự kiến, lý do, nguồn và revision. Sửa quân, điều kiện hay khóa phải đánh dấu kết quả cũ. Tính toán không được ghi đè quân đã lưu.
+
+## Bước 5 · Tích hợp và nghiệm thu
+
+- [ ] Nối `desktop.Api`, `desktop.FEATURE_UI`, `ui/index.html`, `ui/battlefield.js` và `ui/battlefield.css`. Giữ CSP và cách đóng gói hiện hành. Đăng ký `battlefield_mcp.py` tại `mcp_server.py`. Ba công cụ chỉ đọc `get_army`, `get_battlefield`, `recommend_army_changes` dùng cùng service với desktop.
+- [ ] Trong `tests/test_battlefield*.py` và `tests/test_formation.py`, kiểm tra các ca dưới, cả hủy, kết quả cũ, thứ tự ổn định, DB tạm, UI và MCP trả cùng ID, lý do và số lượng. Chạy `uv run --no-sync pytest -q -rs` trước và sau. Trên Windows chạy `.\build.ps1 -Test -OutputDirectory <thư-mục-tạm-riêng>` với `LOCALAPPDATA` và `POE2C_HOME` tạm cho tiến trình build. Mở bản đóng gói kiểm tra danh mục và nhập tay khi không có PoB.
+- [ ] Cập nhật README, ghi kết quả thực tế và giới hạn. Không đưa dữ liệu cá nhân vào Git.
+
+| Ca | Kỳ vọng |
 |---|---|
-| A | Khay gồm 89 quân. Power 578, 0 và 719 ở ba vị trí riêng. Nhãn 2 được giữ dù chân dung bị che. |
-| B | Khay gồm 125 quân. Power 789, 0 và 532. Không ghi đè A. |
-| C | 8 nhóm gồm 145 quân. Reserve có 15 nhóm nhìn thấy gồm 235 quân. Ô cuối trống. Tổng 380 quân nhìn thấy. Power 1.262 gắn với Your Army. |
-| D | Đọc Azak Shaman, 19, 7, 133 và 100. Thử đổi 133 thành 138 để kiểm tra cảnh báo. Chưa áp hệ số buff. |
-| A hoặc B cùng C | Trả trạng thái cần đối chiếu. Không đưa quân C vào đề xuất thực cho A hoặc B khi chưa có bằng chứng cùng phiên. |
+| Hai ô, active A=50 và B=40, Reserve C=70 và D=65, khóa A, ngưỡng 120, địch 150, đủ Supplies, sân trống, không cần Siege, kho đầy đủ | Đổi B lấy C, Power 90 → 120, Reserve còn B và D, đủ điều kiện dù thấp hơn địch. Hạ ngưỡng xuống 90 thì giữ nguyên. |
+| Cùng ca, khóa cả A và B hoặc buộc giữ C trong Reserve | Báo không có phương án đạt 120 sau khi duyệt hết. Nếu chưa biết còn nhóm khác và chỉ buộc giữ C, chưa thể loại trừ phương án khác. |
+| Thiếu ngưỡng, chưa rõ yêu cầu Siege, đổi scope, sai tổng, hết hạn tìm kiếm trước khi có ứng viên | Nêu lý do riêng, không báo đủ điều kiện. |
+| A và B trong JSON | A có 91 quân, Power khay / đã đặt / địch là 578 / 0 / 719, giữ nhãn 2 bị che. B có 125 quân, 789 / 0 / 532. Hai bản độc lập. |
+| C và D trong JSON | C có 8 nhóm với 145 quân, Reserve thấy 15 nhóm với 235 quân, tổng thấy 380. Power 1262 thuộc Your Army. D là Azak Shaman 19 × 7 = 133, Cost hiển thị 100. Thử nhập 138 phải cảnh báo. Chỉ gợi ý ghép D với C. Không ghép C vào A hay B. |
 
-JSON chỉ kiểm tra logic sau nhận dạng. Để nghiệm thu OCR cần file ảnh gốc người chơi cung cấp riêng. Ghi tỷ lệ đúng từng trường, số ô bị bỏ sót và số lần nhận nhầm. Tách ảnh dùng để chỉnh thuật toán và ảnh kiểm tra. Không đưa ảnh riêng vào Git.
+## Các đợt sau
 
-## Các ca kiểm thử bổ sung
-
-- Nhật ký có chat trông giống sự kiện, khu vực lặp lại, thiếu thời gian hoặc múi giờ, log rỗng, file đổi trong khi đọc. Không lưu nội dung chat.
-- Hai nhánh quest loại trừ nhau, cùng boss có nhiều lần thử, nhận thưởng sau khi thắng, sửa nhầm rồi hoàn tác. Kiểm tra không gắn nhầm nhân vật.
-- Tạo bộ mẫu tổng hợp cùng phiên gồm ba ô, cạnh 1–2 và 2–3, hai nhóm melee và một Azak Shaman dự bị. Khi ưu tiên phối hợp và không có buff khác, đặt Shaman ở giữa hỗ trợ hai nhóm. Khóa ô giữa cho melee thì chỉ còn một nhóm nhận hỗ trợ từ Shaman ở đầu. Khi chưa xác định cạnh, không tính buff.
-- Hai nhóm cùng chân dung nhưng khác số lượng, nhóm hết quân, Power chưa rõ, kho dự bị thiếu, không đủ ô, ràng buộc xung đột, hủy giữa chừng. Đổi revision khi đang tính phải đánh dấu kết quả cũ.
-- MCP và desktop trả cùng ID, số lượng và lý do cho cùng đầu vào. Kiểm tra bản đóng gói khi thiếu thư viện nhận diện ảnh.
-
-## Mốc bàn giao
-
-Sau 03 có thể dùng checklist cùng bằng chứng log. Sau 05 có thể nhập tay để tối ưu cả Reserve. Sau 07 chỉ bật tự nhận dạng cho trường đã kiểm chứng. Ghi kết quả kiểm thử, phạm vi danh mục và giới hạn thực tế vào docs/campaign-battlefield-progress.md trong quá trình triển khai.
+1. **Xếp vị trí** — Thêm sơ đồ ô và cạnh được xác nhận. Kiểm tra ba ô 1–2–3, Azak Shaman giữa hai melee hỗ trợ cả hai. Khóa melee ở giữa thì Shaman ở đầu chỉ hỗ trợ một. Cạnh chưa rõ thì không tính hiệu ứng. Tránh duyệt toàn bộ hoán vị khi kho lớn.
+2. **Nhập từ ảnh** — Đánh giá lại `campaign_ocr.windows_ocr` cho ảnh cục bộ, đối chiếu nhiều lần cuộn Reserve và cho sửa trước khi lưu. Tách ảnh hiệu chỉnh và kiểm thử. JSON chỉ kiểm tra logic sau nhận dạng. Chưa có ảnh thật để đo OCR.
+3. **Atlas và tuyển quân** — Tách quy tắc theo patch, cấp quân, chi phí và tài nguyên thực có. Không suy giá hiện hành từ ảnh D. Không mô phỏng tỷ lệ thắng hoặc thương vong.
