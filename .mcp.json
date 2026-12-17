@@ -2,7 +2,7 @@
   "mcpServers": {
     "poe2": {
       "command": "uv",
-      "args": ["run", "--no-sync", "poe2c", "mcp"]
+      "args": ["run", "--no-sync", "python", "-m", "poe2c", "mcp"]
     }
   }
 }

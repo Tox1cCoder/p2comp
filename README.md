@@ -208,12 +208,15 @@ PoB saves are found in `Documents\Path of Building (PoE2)\Builds` by default; ch
 ## Claude Code and Codex (MCP)
 
 `.mcp.json` registers the server for sessions started inside this repository. It contains no machine
-path, because `uv run --no-sync` resolves the project, so any clone works after `uv sync`. To make the
-server available in every folder:
+path, because `uv run --no-sync` resolves the project, so any clone works after `uv sync`. The server
+runs as `python -m poe2c`, not through `.venv\Scripts\poe2c.exe`: `uv sync` rewrites that launcher, and
+Windows refuses while a session keeps it running. Claude Code starts the server with the session and
+stops it when the session ends; it does not depend on the window. To make the server available in
+every folder:
 
 ```powershell
-claude mcp add --scope user poe2 -- <repo>\.venv\Scripts\poe2c.exe mcp
-codex mcp add poe2 -- <repo>\.venv\Scripts\poe2c.exe mcp
+claude mcp add --scope user poe2 -- <repo>\.venv\Scripts\python.exe -m poe2c mcp
+codex mcp add poe2 -- <repo>\.venv\Scripts\python.exe -m poe2c mcp
 ```
 
 | Group | Tools |
