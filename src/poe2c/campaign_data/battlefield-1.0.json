@@ -1,0 +1,2089 @@
+{
+ "battlefield_version": "2026.12.17-1",
+ "patch": "1.0",
+ "checked": "2026-12-17",
+ "sources": [
+  {
+   "id": "poe2db-conquerors",
+   "title": "PoE2DB: Conquerors of Wraeclast league (Troops, Missions)",
+   "url": "https://poe2db.tw/us/Conquerors_of_Wraeclast_league",
+   "verified": "2026-12-17",
+   "covers": "troop names, factions, roles, per-unit Power, costs; mission Supply, Power and enemy lineup"
+  },
+  {
+   "id": "metaroad-battles",
+   "title": "MetaRoad: Conquerors of Wraeclast league guide (battles by act)",
+   "url": "https://metaroad.gg/poe2/walkthroughs/poe2-conquerors-of-wraeclast-league-guide",
+   "verified": null,
+   "covers": "22 battles in Acts 1-5 (5/5/4/4/4)",
+   "note": "cited by docs/campaign-battlefield-plan.md; not fetched again for this file"
+  },
+  {
+   "id": "9sky-battles",
+   "title": "Ninth Sky Games: Conquerors of Wraeclast army battles guide",
+   "url": "https://ninthskygames.com/en/poe2/guides/conquerors-of-wraeclast-army-battles-guide",
+   "verified": null,
+   "covers": "notes a gap between 22 named battles and 23 in its intro",
+   "note": "cited by docs/campaign-battlefield-plan.md; not fetched again for this file"
+  }
+ ],
+ "notes": [
+  "catalog_supply and catalog_power keep the PoE2DB mission labels Supply and Power. The page does not define them: they are references, never the Attack threshold or the enemy Power of a battle.",
+  "unit_power is the PoE2DB per-unit Power. A player's tooltip (quantity x unit Power) wins over it.",
+  "Duplicate PoE2DB troop rows with the same name, Power and text but different cost fields are one type here (poe2db_rows > 1). PoE2DB lists no tiers: every type has one variant key ''.",
+  "A troop listed here, unlocked, or seen in an enemy lineup is not proof that the player owns it.",
+  "Act 6 battles are not verified; the picker offers 'Other battle' in every act."
+ ],
+ "excluded_objectives": [
+  "a1.conquerors.forged_in_blood",
+  "a2.conquerors.what_lies_sealed",
+  "a3.conquerors.blood_among_the_filth",
+  "a4.conquerors.blood_behind_bars",
+  "a5.conquerors.blood_beneath_the_tombs"
+ ],
+ "excluded_reason": "Blood Basin quests of Varric: no army battle. They stay in campaign progress.",
+ "battles": [
+  {
+   "objective_id": "a1.conquerors.forest_outpost",
+   "act": 1,
+   "catalog_supply": 10,
+   "catalog_power": 42,
+   "enemies": [
+    {
+     "troop_key": "ezomyte_soldier",
+     "count": 16
+    },
+    {
+     "troop_key": "ezomyte_sharpshooter",
+     "count": 8
+    }
+   ]
+  },
+  {
+   "objective_id": "a1.conquerors.corrupted_hamlet",
+   "act": 1,
+   "catalog_supply": 35,
+   "catalog_power": 80,
+   "enemies": [
+    {
+     "troop_key": "ezomyte_soldier",
+     "count": 10
+    },
+    {
+     "troop_key": "ezomyte_sharpshooter",
+     "count": 10
+    },
+    {
+     "troop_key": "ezomyte_cleaver",
+     "count": 13
+    }
+   ]
+  },
+  {
+   "objective_id": "a1.conquerors.threatened_village",
+   "act": 1,
+   "catalog_supply": 55,
+   "catalog_power": 114,
+   "enemies": [
+    {
+     "troop_key": "ezomyte_soldier",
+     "count": 12
+    },
+    {
+     "troop_key": "ezomyte_sharpshooter",
+     "count": 18
+    },
+    {
+     "troop_key": "ezomyte_cleaver",
+     "count": 15
+    },
+    {
+     "troop_key": "iron_thaumaturgist",
+     "count": 3
+    }
+   ]
+  },
+  {
+   "objective_id": "a1.conquerors.crimson_cemetery",
+   "act": 1,
+   "catalog_supply": 40,
+   "catalog_power": 81,
+   "enemies": [
+    {
+     "troop_key": "gargoyle_demon",
+     "count": 6
+    },
+    {
+     "troop_key": "skulking_ghoul",
+     "count": 80
+    },
+    {
+     "troop_key": "spined_necromancer",
+     "count": 9
+    }
+   ]
+  },
+  {
+   "objective_id": "a1.conquerors.ogham_prison",
+   "act": 1,
+   "catalog_supply": 75,
+   "catalog_power": 220,
+   "enemies": [
+    {
+     "troop_key": "ezomyte_soldier",
+     "count": 28
+    },
+    {
+     "troop_key": "ezomyte_sharpshooter",
+     "count": 9
+    },
+    {
+     "troop_key": "skulking_ghoul",
+     "count": 107
+    },
+    {
+     "troop_key": "ezomyte_cleaver",
+     "count": 9
+    },
+    {
+     "troop_key": "iron_thaumaturgist",
+     "count": 13
+    }
+   ]
+  },
+  {
+   "objective_id": "a2.conquerors.bandit_caravan",
+   "act": 2,
+   "catalog_supply": 100,
+   "catalog_power": 157,
+   "enemies": [
+    {
+     "troop_key": "faridun_butcher",
+     "count": 4
+    },
+    {
+     "troop_key": "faridun_javelineer",
+     "count": 28
+    },
+    {
+     "troop_key": "faridun_spearwoman",
+     "count": 14
+    },
+    {
+     "troop_key": "faridun_heavy_infantry",
+     "count": 12
+    }
+   ]
+  },
+  {
+   "objective_id": "a2.conquerors.sacred_temple",
+   "act": 2,
+   "catalog_supply": 150,
+   "catalog_power": 306,
+   "enemies": [
+    {
+     "troop_key": "bewitching_serpent",
+     "count": 18
+    },
+    {
+     "troop_key": "faridun_tormentor",
+     "count": 22
+    },
+    {
+     "troop_key": "faridun_javelineer",
+     "count": 24
+    },
+    {
+     "troop_key": "faridun_swordsman",
+     "count": 10
+    }
+   ]
+  },
+  {
+   "objective_id": "a2.conquerors.arid_reservoir",
+   "act": 2,
+   "catalog_supply": 200,
+   "catalog_power": 395,
+   "enemies": [
+    {
+     "troop_key": "faridun_corpse_strider",
+     "count": 8
+    },
+    {
+     "troop_key": "faridun_heavy_infantry",
+     "count": 45
+    },
+    {
+     "troop_key": "faridun_javelineer",
+     "count": 29
+    },
+    {
+     "troop_key": "faridun_butcher",
+     "count": 7
+    }
+   ]
+  },
+  {
+   "objective_id": "a2.conquerors.serpent_clan_stronghold",
+   "act": 2,
+   "catalog_supply": 125,
+   "catalog_power": 288,
+   "enemies": [
+    {
+     "troop_key": "lost_men_brute",
+     "count": 11
+    },
+    {
+     "troop_key": "bewitching_serpent",
+     "count": 19
+    },
+    {
+     "troop_key": "serpent_clan",
+     "count": 39
+    }
+   ]
+  },
+  {
+   "objective_id": "a2.conquerors.fortified_gate",
+   "act": 2,
+   "catalog_supply": 125,
+   "catalog_power": 261,
+   "enemies": [
+    {
+     "troop_key": "faridun_javelineer",
+     "count": 40
+    },
+    {
+     "troop_key": "faridun_tormentor",
+     "count": 12
+    },
+    {
+     "troop_key": "faridun_spearwoman",
+     "count": 25
+    }
+   ]
+  },
+  {
+   "objective_id": "a3.conquerors.azak_village",
+   "act": 3,
+   "catalog_supply": 275,
+   "catalog_power": 402,
+   "enemies": [
+    {
+     "troop_key": "azak_throatcutter",
+     "count": 81
+    },
+    {
+     "troop_key": "azak_shaman",
+     "count": 28
+    },
+    {
+     "troop_key": "azak_mauler",
+     "count": 23
+    },
+    {
+     "troop_key": "azak_spearfighter",
+     "count": 20
+    }
+   ]
+  },
+  {
+   "objective_id": "a3.conquerors.imperilled_encampment",
+   "act": 3,
+   "catalog_supply": 225,
+   "catalog_power": 340,
+   "enemies": [
+    {
+     "troop_key": "azak_spearfighter",
+     "count": 44
+    },
+    {
+     "troop_key": "azak_shaman",
+     "count": 32
+    },
+    {
+     "troop_key": "azak_throatcutter",
+     "count": 62
+    }
+   ]
+  },
+  {
+   "objective_id": "a3.conquerors.menacing_ritual_site",
+   "act": 3,
+   "catalog_supply": 325,
+   "catalog_power": 412,
+   "enemies": [
+    {
+     "troop_key": "quadrilla",
+     "count": 41
+    },
+    {
+     "troop_key": "cultist_archer",
+     "count": 23
+    },
+    {
+     "troop_key": "skeleton_spriggan",
+     "count": 52
+    },
+    {
+     "troop_key": "cultist_witch",
+     "count": 18
+    }
+   ]
+  },
+  {
+   "objective_id": "a3.conquerors.foreboding_village",
+   "act": 3,
+   "catalog_supply": 375,
+   "catalog_power": 549,
+   "enemies": [
+    {
+     "troop_key": "quadrilla",
+     "count": 21
+    },
+    {
+     "troop_key": "skeleton_spriggan",
+     "count": 71
+    },
+    {
+     "troop_key": "cultist_archer",
+     "count": 59
+    },
+    {
+     "troop_key": "cultist_witch",
+     "count": 26
+    }
+   ]
+  },
+  {
+   "objective_id": "a4.conquerors.kinfolk_bestiary",
+   "act": 4,
+   "catalog_supply": 375,
+   "catalog_power": 769,
+   "enemies": [
+    {
+     "troop_key": "drudge_osseodon",
+     "count": 8
+    },
+    {
+     "troop_key": "wardrum_kin",
+     "count": 66
+    },
+    {
+     "troop_key": "subdued_behemoth",
+     "count": 11
+    },
+    {
+     "troop_key": "shaman_kin",
+     "count": 50
+    },
+    {
+     "troop_key": "elephant_tortoise",
+     "count": 8
+    }
+   ]
+  },
+  {
+   "objective_id": "a4.conquerors.lost_men_ritual_site",
+   "act": 4,
+   "catalog_supply": 375,
+   "catalog_power": 725,
+   "enemies": [
+    {
+     "troop_key": "lost_men_brute",
+     "count": 45
+    },
+    {
+     "troop_key": "bewitching_serpent",
+     "count": 14
+    },
+    {
+     "troop_key": "lost_men_zealot",
+     "count": 48
+    },
+    {
+     "troop_key": "drudge_osseodon",
+     "count": 44
+    }
+   ]
+  },
+  {
+   "objective_id": "a4.conquerors.raider_village",
+   "act": 4,
+   "catalog_supply": 475,
+   "catalog_power": 801,
+   "enemies": [
+    {
+     "troop_key": "blackbark_demolisher",
+     "count": 26
+    },
+    {
+     "troop_key": "karui_warrior",
+     "count": 63
+    },
+    {
+     "troop_key": "spearfisher",
+     "count": 74
+    },
+    {
+     "troop_key": "ancestral_channeler",
+     "count": 28
+    },
+    {
+     "troop_key": "primal_spirit",
+     "count": 16
+    }
+   ]
+  },
+  {
+   "objective_id": "a4.conquerors.embattled_tribe",
+   "act": 4,
+   "catalog_supply": 375,
+   "catalog_power": 761,
+   "enemies": [
+    {
+     "troop_key": "tasalio_trawler",
+     "count": 23
+    },
+    {
+     "troop_key": "spearfisher",
+     "count": 46
+    },
+    {
+     "troop_key": "karui_warrior",
+     "count": 37
+    },
+    {
+     "troop_key": "ancestral_hornbearer",
+     "count": 13
+    },
+    {
+     "troop_key": "ancestral_warrior",
+     "count": 24
+    },
+    {
+     "troop_key": "primal_spirit",
+     "count": 23
+    },
+    {
+     "troop_key": "ancestral_channeler",
+     "count": 24
+    }
+   ]
+  },
+  {
+   "objective_id": "a5.conquerors.garrisoned_estate",
+   "act": 5,
+   "catalog_supply": 600,
+   "catalog_power": 873,
+   "enemies": [
+    {
+     "troop_key": "gemling_shieldbearer",
+     "count": 89
+    },
+    {
+     "troop_key": "gemling_sniper",
+     "count": 76
+    }
+   ]
+  },
+  {
+   "objective_id": "a5.conquerors.twilight_watchtower",
+   "act": 5,
+   "catalog_supply": 550,
+   "catalog_power": 932,
+   "enemies": [
+    {
+     "troop_key": "twilight_order_soldier",
+     "count": 74
+    },
+    {
+     "troop_key": "faithful_archer",
+     "count": 55
+    },
+    {
+     "troop_key": "twilight_order_officer",
+     "count": 67
+    },
+    {
+     "troop_key": "twilight_order_priest",
+     "count": 52
+    }
+   ]
+  },
+  {
+   "objective_id": "a5.conquerors.enslavement_quarry",
+   "act": 5,
+   "catalog_supply": 500,
+   "catalog_power": 789,
+   "enemies": [
+    {
+     "troop_key": "faithful_archer",
+     "count": 78
+    },
+    {
+     "troop_key": "twilight_order_soldier",
+     "count": 70
+    },
+    {
+     "troop_key": "righteous_axewielder",
+     "count": 58
+    }
+   ]
+  },
+  {
+   "objective_id": "a5.conquerors.heretical_temple",
+   "act": 5,
+   "catalog_supply": 650,
+   "catalog_power": 1231,
+   "enemies": [
+    {
+     "troop_key": "gemling_shieldbearer",
+     "count": 104
+    },
+    {
+     "troop_key": "gemling_sniper",
+     "count": 94
+    }
+   ]
+  }
+ ],
+ "troops": [
+  {
+   "key": "adventurer",
+   "name": "Adventurer",
+   "faction": "Ezomyte",
+   "unit_power": 9,
+   "roles": [
+    "Human",
+    "Melee"
+   ],
+   "effect": "Adjacent Allied Troops have Endurance",
+   "atlas_cost": null,
+   "bastion_cost": 34,
+   "poe2db_rows": 1,
+   "variants": [
+    {
+     "key": "",
+     "label": "Standard"
+    }
+   ]
+  },
+  {
+   "key": "ancestral_channeler",
+   "name": "Ancestral Channeler",
+   "faction": "Karui",
+   "unit_power": 8,
+   "roles": [
+    "Ranged"
+   ],
+   "effect": "90% less Physical Damage Taken, Deals 100% more Damage to Troops Vulnerable to Cold. Deals 50% less Damage to Troops Resistant to Cold",
+   "atlas_cost": 200,
+   "bastion_cost": 82,
+   "poe2db_rows": 1,
+   "variants": [
+    {
+     "key": "",
+     "label": "Standard"
+    }
+   ]
+  },
+  {
+   "key": "ancestral_guide",
+   "name": "Ancestral Guide",
+   "faction": "Karui",
+   "unit_power": 14,
+   "roles": [
+    "Ranged"
+   ],
+   "effect": "90% less Physical Damage Taken, Deals 100% more Damage to Troops Vulnerable to Cold. Deals 50% less Damage to Troops Resistant to Cold, Allied Troops in front are Intangible",
+   "atlas_cost": null,
+   "bastion_cost": null,
+   "poe2db_rows": 1,
+   "variants": [
+    {
+     "key": "",
+     "label": "Standard"
+    }
+   ]
+  },
+  {
+   "key": "ancestral_hornbearer",
+   "name": "Ancestral Hornbearer",
+   "faction": "Karui",
+   "unit_power": 7,
+   "roles": [
+    "Human",
+    "Melee"
+   ],
+   "effect": "Aligned Allied Troops are Inspired",
+   "atlas_cost": 175,
+   "bastion_cost": 72,
+   "poe2db_rows": 2,
+   "variants": [
+    {
+     "key": "",
+     "label": "Standard"
+    }
+   ]
+  },
+  {
+   "key": "ancestral_warrior",
+   "name": "Ancestral Warrior",
+   "faction": "Karui",
+   "unit_power": 9,
+   "roles": [
+    "Human",
+    "Melee"
+   ],
+   "effect": "Adjacent Enemy Troops cannot Block Damage",
+   "atlas_cost": 225,
+   "bastion_cost": 91,
+   "poe2db_rows": 1,
+   "variants": [
+    {
+     "key": "",
+     "label": "Standard"
+    }
+   ]
+  },
+  {
+   "key": "azak_mauler",
+   "name": "Azak Mauler",
+   "faction": null,
+   "unit_power": 11,
+   "roles": [
+    "Human",
+    "Gargantuan",
+    "Melee"
+   ],
+   "effect": null,
+   "atlas_cost": 275,
+   "bastion_cost": null,
+   "poe2db_rows": 1,
+   "variants": [
+    {
+     "key": "",
+     "label": "Standard"
+    }
+   ]
+  },
+  {
+   "key": "azak_shaman",
+   "name": "Azak Shaman",
+   "faction": null,
+   "unit_power": 7,
+   "roles": [
+    "Human",
+    "Ranged"
+   ],
+   "effect": "Empowers Adjacent Melee Troops with Fire Damage",
+   "atlas_cost": 175,
+   "bastion_cost": null,
+   "poe2db_rows": 1,
+   "variants": [
+    {
+     "key": "",
+     "label": "Standard"
+    }
+   ]
+  },
+  {
+   "key": "azak_spearfighter",
+   "name": "Azak Spearfighter",
+   "faction": null,
+   "unit_power": 7,
+   "roles": [
+    "Human",
+    "Melee"
+   ],
+   "effect": "Deals 100% more Damage to Gargantuan",
+   "atlas_cost": 175,
+   "bastion_cost": null,
+   "poe2db_rows": 1,
+   "variants": [
+    {
+     "key": "",
+     "label": "Standard"
+    }
+   ]
+  },
+  {
+   "key": "azak_throatcutter",
+   "name": "Azak Throatcutter",
+   "faction": null,
+   "unit_power": 3,
+   "roles": [
+    "Human",
+    "Melee"
+   ],
+   "effect": null,
+   "atlas_cost": 75,
+   "bastion_cost": null,
+   "poe2db_rows": 1,
+   "variants": [
+    {
+     "key": "",
+     "label": "Standard"
+    }
+   ]
+  },
+  {
+   "key": "bewitching_serpent",
+   "name": "Bewitching Serpent",
+   "faction": "Maraketh",
+   "unit_power": 11,
+   "roles": [
+    "Beast",
+    "Melee"
+   ],
+   "effect": "Dazes close Enemy Troops, preventing them from taking actions",
+   "atlas_cost": null,
+   "bastion_cost": 53,
+   "poe2db_rows": 1,
+   "variants": [
+    {
+     "key": "",
+     "label": "Standard"
+    }
+   ]
+  },
+  {
+   "key": "blackbark_demolisher",
+   "name": "Blackbark Demolisher",
+   "faction": "Karui",
+   "unit_power": 16,
+   "roles": [
+    "Melee"
+   ],
+   "effect": "Adjacent Enemy Troops cannot Block Damage, Deals 100% more Damage to Troops Vulnerable to Fire. Deals 50% less Damage to Troops Resistant to Fire",
+   "atlas_cost": null,
+   "bastion_cost": null,
+   "poe2db_rows": 1,
+   "variants": [
+    {
+     "key": "",
+     "label": "Standard"
+    }
+   ]
+  },
+  {
+   "key": "blood_army",
+   "name": "Blood Army",
+   "faction": "Sanguar",
+   "unit_power": 14,
+   "roles": [
+    "Undead",
+    "Melee"
+   ],
+   "effect": "20% more Damage and Life for each other Vampiric army placement",
+   "atlas_cost": 350,
+   "bastion_cost": null,
+   "poe2db_rows": 1,
+   "variants": [
+    {
+     "key": "",
+     "label": "Standard"
+    }
+   ]
+  },
+  {
+   "key": "blood_horde",
+   "name": "Blood Horde",
+   "faction": "Sanguar",
+   "unit_power": 7,
+   "roles": [
+    "Undead",
+    "Melee"
+   ],
+   "effect": "20% more Damage and Life for each other Vampiric army placement",
+   "atlas_cost": 175,
+   "bastion_cost": null,
+   "poe2db_rows": 1,
+   "variants": [
+    {
+     "key": "",
+     "label": "Standard"
+    }
+   ]
+  },
+  {
+   "key": "bloodbound_archer",
+   "name": "Bloodbound Archer",
+   "faction": "Sanguar",
+   "unit_power": 13,
+   "roles": [
+    "Undead",
+    "Ranged"
+   ],
+   "effect": "20% more Damage and Life for each other Vampiric army placement, Aligned Enemy Troops are Siphoned",
+   "atlas_cost": 325,
+   "bastion_cost": null,
+   "poe2db_rows": 1,
+   "variants": [
+    {
+     "key": "",
+     "label": "Standard"
+    }
+   ]
+  },
+  {
+   "key": "bloodbound_axewielder",
+   "name": "Bloodbound Axewielder",
+   "faction": "Sanguar",
+   "unit_power": 13,
+   "roles": [
+    "Undead",
+    "Melee"
+   ],
+   "effect": "20% more Damage and Life for each other Vampiric army placement, Dies at the end of battle",
+   "atlas_cost": 325,
+   "bastion_cost": null,
+   "poe2db_rows": 1,
+   "variants": [
+    {
+     "key": "",
+     "label": "Standard"
+    }
+   ]
+  },
+  {
+   "key": "bloodbound_officer",
+   "name": "Bloodbound Officer",
+   "faction": "Sanguar",
+   "unit_power": 10,
+   "roles": [
+    "Undead",
+    "Melee"
+   ],
+   "effect": "20% more Damage and Life for each other Vampiric army placement, Adjacent Allied Troops have Endurance",
+   "atlas_cost": 250,
+   "bastion_cost": null,
+   "poe2db_rows": 1,
+   "variants": [
+    {
+     "key": "",
+     "label": "Standard"
+    }
+   ]
+  },
+  {
+   "key": "bloodbound_priest",
+   "name": "Bloodbound Priest",
+   "faction": "Sanguar",
+   "unit_power": 15,
+   "roles": [
+    "Undead",
+    "Ranged"
+   ],
+   "effect": "20% more Damage and Life for each other Vampiric army placement",
+   "atlas_cost": 375,
+   "bastion_cost": null,
+   "poe2db_rows": 1,
+   "variants": [
+    {
+     "key": "",
+     "label": "Standard"
+    }
+   ]
+  },
+  {
+   "key": "bloodbound_retinue",
+   "name": "Bloodbound Retinue",
+   "faction": "Sanguar",
+   "unit_power": 15,
+   "roles": [
+    "Undead",
+    "Melee"
+   ],
+   "effect": "20% more Damage and Life for each other Vampiric army placement, Adjacent Allied Troops have Endurance",
+   "atlas_cost": 375,
+   "bastion_cost": null,
+   "poe2db_rows": 1,
+   "variants": [
+    {
+     "key": "",
+     "label": "Standard"
+    }
+   ]
+  },
+  {
+   "key": "bloodbound_soldier",
+   "name": "Bloodbound Soldier",
+   "faction": "Sanguar",
+   "unit_power": 6,
+   "roles": [
+    "Undead",
+    "Melee"
+   ],
+   "effect": "20% more Damage and Life for each other Vampiric army placement, 75% less Damage taken from Enemy Ranged Damage",
+   "atlas_cost": 150,
+   "bastion_cost": null,
+   "poe2db_rows": 1,
+   "variants": [
+    {
+     "key": "",
+     "label": "Standard"
+    }
+   ]
+  },
+  {
+   "key": "chained_chimera",
+   "name": "Chained Chimera",
+   "faction": "Maraketh",
+   "unit_power": 31,
+   "roles": [
+    "Beast",
+    "Gargantuan",
+    "Melee"
+   ],
+   "effect": "Deals 100% more Damage to Troops Vulnerable to Fire. Deals 50% less Damage to Troops Resistant to Fire, Deals Damage twice",
+   "atlas_cost": 775,
+   "bastion_cost": 310,
+   "poe2db_rows": 2,
+   "variants": [
+    {
+     "key": "",
+     "label": "Standard"
+    }
+   ]
+  },
+  {
+   "key": "cultist_archer",
+   "name": "Cultist Archer",
+   "faction": "Ezomyte",
+   "unit_power": 7,
+   "roles": [
+    "Human",
+    "Lightweight",
+    "Ranged"
+   ],
+   "effect": "Deals 100% more Damage to Beasts",
+   "atlas_cost": 175,
+   "bastion_cost": 67,
+   "poe2db_rows": 2,
+   "variants": [
+    {
+     "key": "",
+     "label": "Standard"
+    }
+   ]
+  },
+  {
+   "key": "cultist_soothsayer",
+   "name": "Cultist Soothsayer",
+   "faction": "Ezomyte",
+   "unit_power": 10,
+   "roles": [
+    "Human",
+    "Ranged"
+   ],
+   "effect": "Allied Troops in front are Invigorated",
+   "atlas_cost": null,
+   "bastion_cost": 37,
+   "poe2db_rows": 1,
+   "variants": [
+    {
+     "key": "",
+     "label": "Standard"
+    }
+   ]
+  },
+  {
+   "key": "cultist_witch",
+   "name": "Cultist Witch",
+   "faction": "Ezomyte",
+   "unit_power": 6,
+   "roles": [
+    "Human",
+    "Ranged"
+   ],
+   "effect": null,
+   "atlas_cost": 150,
+   "bastion_cost": 63,
+   "poe2db_rows": 1,
+   "variants": [
+    {
+     "key": "",
+     "label": "Standard"
+    }
+   ]
+  },
+  {
+   "key": "drudge_osseodon",
+   "name": "Drudge Osseodon",
+   "faction": null,
+   "unit_power": 12,
+   "roles": [
+    "Beast",
+    "Gargantuan",
+    "Melee"
+   ],
+   "effect": null,
+   "atlas_cost": 300,
+   "bastion_cost": null,
+   "poe2db_rows": 1,
+   "variants": [
+    {
+     "key": "",
+     "label": "Standard"
+    }
+   ]
+  },
+  {
+   "key": "druidic_spriggans",
+   "name": "Druidic Spriggans",
+   "faction": "Ezomyte",
+   "unit_power": 9,
+   "roles": [
+    "Ranged"
+   ],
+   "effect": null,
+   "atlas_cost": null,
+   "bastion_cost": 29,
+   "poe2db_rows": 1,
+   "variants": [
+    {
+     "key": "",
+     "label": "Standard"
+    }
+   ]
+  },
+  {
+   "key": "elephant_tortoise",
+   "name": "Elephant Tortoise",
+   "faction": null,
+   "unit_power": 32,
+   "roles": [
+    "Beast",
+    "Gargantuan",
+    "Melee"
+   ],
+   "effect": "Deals 100% more Damage to Lightweight",
+   "atlas_cost": 800,
+   "bastion_cost": null,
+   "poe2db_rows": 1,
+   "variants": [
+    {
+     "key": "",
+     "label": "Standard"
+    }
+   ]
+  },
+  {
+   "key": "execratus_poleaxe",
+   "name": "Execratus Poleaxe",
+   "faction": "Sanguar",
+   "unit_power": 7,
+   "roles": [
+    "Undead",
+    "Melee"
+   ],
+   "effect": "20% more Damage and Life for each other Vampiric army placement, Not removed from army on death",
+   "atlas_cost": 175,
+   "bastion_cost": null,
+   "poe2db_rows": 1,
+   "variants": [
+    {
+     "key": "",
+     "label": "Standard"
+    }
+   ]
+  },
+  {
+   "key": "ezomyte_champion",
+   "name": "Ezomyte Champion",
+   "faction": "Ezomyte",
+   "unit_power": 8,
+   "roles": [
+    "Human",
+    "Melee"
+   ],
+   "effect": "75% less Damage taken from Enemy Ranged Damage",
+   "atlas_cost": null,
+   "bastion_cost": 44,
+   "poe2db_rows": 1,
+   "variants": [
+    {
+     "key": "",
+     "label": "Standard"
+    }
+   ]
+  },
+  {
+   "key": "ezomyte_cleaver",
+   "name": "Ezomyte Cleaver",
+   "faction": "Ezomyte",
+   "unit_power": 6,
+   "roles": [
+    "Human",
+    "Melee"
+   ],
+   "effect": null,
+   "atlas_cost": 150,
+   "bastion_cost": 57,
+   "poe2db_rows": 1,
+   "variants": [
+    {
+     "key": "",
+     "label": "Standard"
+    }
+   ]
+  },
+  {
+   "key": "ezomyte_longbowman",
+   "name": "Ezomyte Longbowman",
+   "faction": "Ezomyte",
+   "unit_power": 9,
+   "roles": [
+    "Human",
+    "Melee"
+   ],
+   "effect": "Deals 100% more Damage to Troops Vulnerable to Fire. Deals 50% less Damage to Troops Resistant to Fire, Targets distant Enemy Troops",
+   "atlas_cost": null,
+   "bastion_cost": 50,
+   "poe2db_rows": 1,
+   "variants": [
+    {
+     "key": "",
+     "label": "Standard"
+    }
+   ]
+  },
+  {
+   "key": "ezomyte_sharpshooter",
+   "name": "Ezomyte Sharpshooter",
+   "faction": "Ezomyte",
+   "unit_power": 4,
+   "roles": [
+    "Human",
+    "Ranged"
+   ],
+   "effect": "Deals 100% more Damage to Troops Vulnerable to Fire. Deals 50% less Damage to Troops Resistant to Fire",
+   "atlas_cost": 100,
+   "bastion_cost": 41,
+   "poe2db_rows": 1,
+   "variants": [
+    {
+     "key": "",
+     "label": "Standard"
+    }
+   ]
+  },
+  {
+   "key": "ezomyte_soldier",
+   "name": "Ezomyte Soldier",
+   "faction": "Ezomyte",
+   "unit_power": 4,
+   "roles": [
+    "Human",
+    "Melee"
+   ],
+   "effect": "75% less Damage taken from Enemy Ranged Damage",
+   "atlas_cost": 100,
+   "bastion_cost": 38,
+   "poe2db_rows": 1,
+   "variants": [
+    {
+     "key": "",
+     "label": "Standard"
+    }
+   ]
+  },
+  {
+   "key": "faithful_archer",
+   "name": "Faithful Archer",
+   "faction": null,
+   "unit_power": 9,
+   "roles": [
+    "Human",
+    "Ranged"
+   ],
+   "effect": "Deals 100% more Damage to Troops Vulnerable to Fire. Deals 50% less Damage to Troops Resistant to Fire",
+   "atlas_cost": null,
+   "bastion_cost": null,
+   "poe2db_rows": 1,
+   "variants": [
+    {
+     "key": "",
+     "label": "Standard"
+    }
+   ]
+  },
+  {
+   "key": "faridun_butcher",
+   "name": "Faridun Butcher",
+   "faction": "Maraketh",
+   "unit_power": 13,
+   "roles": [
+    "Human",
+    "Melee"
+   ],
+   "effect": "Deals 100% more Damage to Humans",
+   "atlas_cost": null,
+   "bastion_cost": 69,
+   "poe2db_rows": 1,
+   "variants": [
+    {
+     "key": "",
+     "label": "Standard"
+    }
+   ]
+  },
+  {
+   "key": "faridun_corpse_strider",
+   "name": "Faridun Corpse Strider",
+   "faction": "Maraketh",
+   "unit_power": 21,
+   "roles": [
+    "Undead",
+    "Melee"
+   ],
+   "effect": "Deals 100% more Damage to Troops Vulnerable to Lightning. Deals 50% less Damage to Troops Resistant to Lightning, Limited range but counts as Melee",
+   "atlas_cost": null,
+   "bastion_cost": 167,
+   "poe2db_rows": 1,
+   "variants": [
+    {
+     "key": "",
+     "label": "Standard"
+    }
+   ]
+  },
+  {
+   "key": "faridun_heavy_infantry",
+   "name": "Faridun Heavy Infantry",
+   "faction": "Maraketh",
+   "unit_power": 7,
+   "roles": [
+    "Human",
+    "Melee"
+   ],
+   "effect": "75% less Damage taken from Enemy Ranged Damage",
+   "atlas_cost": null,
+   "bastion_cost": 22,
+   "poe2db_rows": 1,
+   "variants": [
+    {
+     "key": "",
+     "label": "Standard"
+    }
+   ]
+  },
+  {
+   "key": "faridun_impaler",
+   "name": "Faridun Impaler",
+   "faction": "Maraketh",
+   "unit_power": 11,
+   "roles": [
+    "Human",
+    "Melee"
+   ],
+   "effect": "Deals 100% more Damage to Troops Vulnerable to Lightning. Deals 50% less Damage to Troops Resistant to Lightning",
+   "atlas_cost": null,
+   "bastion_cost": 62,
+   "poe2db_rows": 1,
+   "variants": [
+    {
+     "key": "",
+     "label": "Standard"
+    }
+   ]
+  },
+  {
+   "key": "faridun_javelineer",
+   "name": "Faridun Javelineer",
+   "faction": "Maraketh",
+   "unit_power": 5,
+   "roles": [
+    "Human",
+    "Melee"
+   ],
+   "effect": "Limited range but counts as Melee",
+   "atlas_cost": 125,
+   "bastion_cost": 54,
+   "poe2db_rows": 1,
+   "variants": [
+    {
+     "key": "",
+     "label": "Standard"
+    }
+   ]
+  },
+  {
+   "key": "faridun_plaguebringer",
+   "name": "Faridun Plaguebringer",
+   "faction": "Maraketh",
+   "unit_power": 11,
+   "roles": [
+    "Undead",
+    "Ranged"
+   ],
+   "effect": "Dazes distant Enemy Troops, preventing them from taking actions, Uses Unholy Magic",
+   "atlas_cost": null,
+   "bastion_cost": 36,
+   "poe2db_rows": 1,
+   "variants": [
+    {
+     "key": "",
+     "label": "Standard"
+    }
+   ]
+  },
+  {
+   "key": "faridun_spearwoman",
+   "name": "Faridun Spearwoman",
+   "faction": "Maraketh",
+   "unit_power": 5,
+   "roles": [
+    "Human",
+    "Lightweight",
+    "Melee"
+   ],
+   "effect": "Deals 100% more Damage to Beasts",
+   "atlas_cost": 125,
+   "bastion_cost": 49,
+   "poe2db_rows": 1,
+   "variants": [
+    {
+     "key": "",
+     "label": "Standard"
+    }
+   ]
+  },
+  {
+   "key": "faridun_swordsman",
+   "name": "Faridun Swordsman",
+   "faction": "Maraketh",
+   "unit_power": 6,
+   "roles": [
+    "Human",
+    "Melee"
+   ],
+   "effect": "Deals Damage twice",
+   "atlas_cost": 150,
+   "bastion_cost": 61,
+   "poe2db_rows": 1,
+   "variants": [
+    {
+     "key": "",
+     "label": "Standard"
+    }
+   ]
+  },
+  {
+   "key": "faridun_tormentor",
+   "name": "Faridun Tormentor",
+   "faction": "Maraketh",
+   "unit_power": 7,
+   "roles": [
+    "Undead",
+    "Ranged"
+   ],
+   "effect": "Dazes distant Enemy Troops, preventing them from taking actions, Uses Unholy Magic",
+   "atlas_cost": 175,
+   "bastion_cost": 70,
+   "poe2db_rows": 1,
+   "variants": [
+    {
+     "key": "",
+     "label": "Standard"
+    }
+   ]
+  },
+  {
+   "key": "feral_kin",
+   "name": "Feral Kin",
+   "faction": null,
+   "unit_power": 2,
+   "roles": [
+    "Lightweight",
+    "Melee"
+   ],
+   "effect": "Deals Damage twice",
+   "atlas_cost": 50,
+   "bastion_cost": null,
+   "poe2db_rows": 1,
+   "variants": [
+    {
+     "key": "",
+     "label": "Standard"
+    }
+   ]
+  },
+  {
+   "key": "gargoyle_demon",
+   "name": "Gargoyle Demon",
+   "faction": null,
+   "unit_power": 8,
+   "roles": [
+    "Melee"
+   ],
+   "effect": "50% less Physical Damage Taken, 75% less Damage taken from Enemy Ranged Damage",
+   "atlas_cost": 200,
+   "bastion_cost": null,
+   "poe2db_rows": 1,
+   "variants": [
+    {
+     "key": "",
+     "label": "Standard"
+    }
+   ]
+  },
+  {
+   "key": "gemling_shieldbearer",
+   "name": "Gemling Shieldbearer",
+   "faction": null,
+   "unit_power": 11,
+   "roles": [
+    "Human",
+    "Melee"
+   ],
+   "effect": "75% less Damage taken from Enemy Ranged Damage",
+   "atlas_cost": 275,
+   "bastion_cost": null,
+   "poe2db_rows": 1,
+   "variants": [
+    {
+     "key": "",
+     "label": "Standard"
+    }
+   ]
+  },
+  {
+   "key": "gemling_sniper",
+   "name": "Gemling Sniper",
+   "faction": null,
+   "unit_power": 9,
+   "roles": [
+    "Human",
+    "Ranged"
+   ],
+   "effect": null,
+   "atlas_cost": 225,
+   "bastion_cost": null,
+   "poe2db_rows": 1,
+   "variants": [
+    {
+     "key": "",
+     "label": "Standard"
+    }
+   ]
+  },
+  {
+   "key": "hedge_knight",
+   "name": "Hedge Knight",
+   "faction": "Ezomyte",
+   "unit_power": 8,
+   "roles": [
+    "Human",
+    "Melee"
+   ],
+   "effect": "Deals 100% more Damage to Undead",
+   "atlas_cost": 200,
+   "bastion_cost": 78,
+   "poe2db_rows": 1,
+   "variants": [
+    {
+     "key": "",
+     "label": "Standard"
+    }
+   ]
+  },
+  {
+   "key": "honoured_warmaster",
+   "name": "Honoured Warmaster",
+   "faction": "Karui",
+   "unit_power": 13,
+   "roles": [
+    "Melee"
+   ],
+   "effect": "Resistant to Lightning",
+   "atlas_cost": null,
+   "bastion_cost": null,
+   "poe2db_rows": 1,
+   "variants": [
+    {
+     "key": "",
+     "label": "Standard"
+    }
+   ]
+  },
+  {
+   "key": "iron_pyromancer",
+   "name": "Iron Pyromancer",
+   "faction": "Ezomyte",
+   "unit_power": 13,
+   "roles": [
+    "Human",
+    "Ranged"
+   ],
+   "effect": "Deals 100% more Damage to Troops Vulnerable to Fire. Deals 50% less Damage to Troops Resistant to Fire",
+   "atlas_cost": null,
+   "bastion_cost": 46,
+   "poe2db_rows": 1,
+   "variants": [
+    {
+     "key": "",
+     "label": "Standard"
+    }
+   ]
+  },
+  {
+   "key": "iron_thaumaturgist",
+   "name": "Iron Thaumaturgist",
+   "faction": "Ezomyte",
+   "unit_power": 8,
+   "roles": [
+    "Human",
+    "Ranged"
+   ],
+   "effect": "Deals 100% more Damage to Troops Vulnerable to Fire. Deals 50% less Damage to Troops Resistant to Fire",
+   "atlas_cost": 200,
+   "bastion_cost": 83,
+   "poe2db_rows": 1,
+   "variants": [
+    {
+     "key": "",
+     "label": "Standard"
+    }
+   ]
+  },
+  {
+   "key": "jade_spearwoman",
+   "name": "Jade Spearwoman",
+   "faction": "Karui",
+   "unit_power": 15,
+   "roles": [
+    "Melee"
+   ],
+   "effect": "Resistant to Lightning, Limited range but counts as Melee",
+   "atlas_cost": null,
+   "bastion_cost": null,
+   "poe2db_rows": 1,
+   "variants": [
+    {
+     "key": "",
+     "label": "Standard"
+    }
+   ]
+  },
+  {
+   "key": "jade_warrior",
+   "name": "Jade Warrior",
+   "faction": "Karui",
+   "unit_power": 11,
+   "roles": [
+    "Melee"
+   ],
+   "effect": "Resistant to Lightning",
+   "atlas_cost": null,
+   "bastion_cost": null,
+   "poe2db_rows": 1,
+   "variants": [
+    {
+     "key": "",
+     "label": "Standard"
+    }
+   ]
+  },
+  {
+   "key": "karui_warrior",
+   "name": "Karui Warrior",
+   "faction": "Karui",
+   "unit_power": 6,
+   "roles": [
+    "Human",
+    "Melee"
+   ],
+   "effect": null,
+   "atlas_cost": 150,
+   "bastion_cost": 60,
+   "poe2db_rows": 1,
+   "variants": [
+    {
+     "key": "",
+     "label": "Standard"
+    }
+   ]
+  },
+  {
+   "key": "lost_men_brute",
+   "name": "Lost Men Brute",
+   "faction": null,
+   "unit_power": 6,
+   "roles": [
+    "Human",
+    "Melee"
+   ],
+   "effect": "75% less Damage taken from Enemy Ranged Damage",
+   "atlas_cost": 150,
+   "bastion_cost": null,
+   "poe2db_rows": 1,
+   "variants": [
+    {
+     "key": "",
+     "label": "Standard"
+    }
+   ]
+  },
+  {
+   "key": "lost_men_zealot",
+   "name": "Lost Men Zealot",
+   "faction": null,
+   "unit_power": 7,
+   "roles": [
+    "Human",
+    "Ranged"
+   ],
+   "effect": "Uses Unholy Magic, Empowers Adjacent Melee Troops with Lightning Damage, Deals 100% more Damage to Troops Vulnerable to Lightning. Deals 50% less Damage to Troops Resistant to Lightning",
+   "atlas_cost": 175,
+   "bastion_cost": null,
+   "poe2db_rows": 1,
+   "variants": [
+    {
+     "key": "",
+     "label": "Standard"
+    }
+   ]
+  },
+  {
+   "key": "ngamahu_devastator",
+   "name": "Ngamahu Devastator",
+   "faction": "Karui",
+   "unit_power": 26,
+   "roles": [
+    "Beast",
+    "Melee"
+   ],
+   "effect": "Cannot be Dazed, Deals 100% more Damage to Troops Vulnerable to Fire. Deals 50% less Damage to Troops Resistant to Fire",
+   "atlas_cost": null,
+   "bastion_cost": null,
+   "poe2db_rows": 1,
+   "variants": [
+    {
+     "key": "",
+     "label": "Standard"
+    }
+   ]
+  },
+  {
+   "key": "ngamahu_ravager",
+   "name": "Ngamahu Ravager",
+   "faction": "Karui",
+   "unit_power": 16,
+   "roles": [
+    "Beast",
+    "Melee"
+   ],
+   "effect": "Cannot be Dazed, Deals 100% more Damage to Troops Vulnerable to Fire. Deals 50% less Damage to Troops Resistant to Fire",
+   "atlas_cost": null,
+   "bastion_cost": null,
+   "poe2db_rows": 1,
+   "variants": [
+    {
+     "key": "",
+     "label": "Standard"
+    }
+   ]
+  },
+  {
+   "key": "primal_spirit",
+   "name": "Primal Spirit",
+   "faction": "Karui",
+   "unit_power": 10,
+   "roles": [
+    "Beast",
+    "Melee"
+   ],
+   "effect": "Cannot be Dazed",
+   "atlas_cost": 250,
+   "bastion_cost": 99,
+   "poe2db_rows": 1,
+   "variants": [
+    {
+     "key": "",
+     "label": "Standard"
+    }
+   ]
+  },
+  {
+   "key": "quadrilla",
+   "name": "Quadrilla",
+   "faction": null,
+   "unit_power": 10,
+   "roles": [
+    "Beast",
+    "Melee"
+   ],
+   "effect": "Adjacent Enemy Troops cannot Block Damage",
+   "atlas_cost": 250,
+   "bastion_cost": null,
+   "poe2db_rows": 1,
+   "variants": [
+    {
+     "key": "",
+     "label": "Standard"
+    }
+   ]
+  },
+  {
+   "key": "righteous_axewielder",
+   "name": "Righteous Axewielder",
+   "faction": null,
+   "unit_power": 9,
+   "roles": [
+    "Human",
+    "Melee"
+   ],
+   "effect": "Deals 100% more Damage to Troops Vulnerable to Fire. Deals 50% less Damage to Troops Resistant to Fire",
+   "atlas_cost": null,
+   "bastion_cost": null,
+   "poe2db_rows": 1,
+   "variants": [
+    {
+     "key": "",
+     "label": "Standard"
+    }
+   ]
+  },
+  {
+   "key": "royal_knight",
+   "name": "Royal Knight",
+   "faction": "Ezomyte",
+   "unit_power": 12,
+   "roles": [
+    "Human",
+    "Melee"
+   ],
+   "effect": "Deals 100% more Damage to Undead, Takes no damage from Unholy Magic",
+   "atlas_cost": null,
+   "bastion_cost": 45,
+   "poe2db_rows": 1,
+   "variants": [
+    {
+     "key": "",
+     "label": "Standard"
+    }
+   ]
+  },
+  {
+   "key": "sanguar_chimera",
+   "name": "Sanguar Chimera",
+   "faction": "Sanguar",
+   "unit_power": 36,
+   "roles": [
+    "Undead",
+    "Melee"
+   ],
+   "effect": "20% more Damage and Life for each other Vampiric army placement, 100% more Damage and Life if there are no Adjacent Allied Troops",
+   "atlas_cost": 900,
+   "bastion_cost": null,
+   "poe2db_rows": 1,
+   "variants": [
+    {
+     "key": "",
+     "label": "Standard"
+    }
+   ]
+  },
+  {
+   "key": "seraph_of_blind_devotion",
+   "name": "Seraph of Blind Devotion",
+   "faction": "Ezomyte",
+   "unit_power": 40,
+   "roles": [
+    "Melee"
+   ],
+   "effect": "Adjacent Allied Troops have Endurance",
+   "atlas_cost": 1000,
+   "bastion_cost": 389,
+   "poe2db_rows": 2,
+   "variants": [
+    {
+     "key": "",
+     "label": "Standard"
+    }
+   ]
+  },
+  {
+   "key": "serpent_clan",
+   "name": "Serpent Clan",
+   "faction": "Maraketh",
+   "unit_power": 6,
+   "roles": [
+    "Beast",
+    "Melee"
+   ],
+   "effect": "Dazes close Enemy Troops, preventing them from taking actions",
+   "atlas_cost": 150,
+   "bastion_cost": 57,
+   "poe2db_rows": 1,
+   "variants": [
+    {
+     "key": "",
+     "label": "Standard"
+    }
+   ]
+  },
+  {
+   "key": "shaman_kin",
+   "name": "Shaman Kin",
+   "faction": null,
+   "unit_power": 5,
+   "roles": [
+    "Lightweight",
+    "Ranged"
+   ],
+   "effect": "Deals 100% more Damage to Troops Vulnerable to Lightning. Deals 50% less Damage to Troops Resistant to Lightning",
+   "atlas_cost": 125,
+   "bastion_cost": null,
+   "poe2db_rows": 1,
+   "variants": [
+    {
+     "key": "",
+     "label": "Standard"
+    }
+   ]
+  },
+  {
+   "key": "skeleton_spriggan",
+   "name": "Skeleton Spriggan",
+   "faction": "Ezomyte",
+   "unit_power": 6,
+   "roles": [
+    "Ranged"
+   ],
+   "effect": null,
+   "atlas_cost": 150,
+   "bastion_cost": 62,
+   "poe2db_rows": 1,
+   "variants": [
+    {
+     "key": "",
+     "label": "Standard"
+    }
+   ]
+  },
+  {
+   "key": "skulking_ghoul",
+   "name": "Skulking Ghoul",
+   "faction": null,
+   "unit_power": 1,
+   "roles": [
+    "Undead",
+    "Melee"
+   ],
+   "effect": "20% more Damage and Life for each other Vampiric army placement",
+   "atlas_cost": 25,
+   "bastion_cost": null,
+   "poe2db_rows": 1,
+   "variants": [
+    {
+     "key": "",
+     "label": "Standard"
+    }
+   ]
+  },
+  {
+   "key": "spearfisher",
+   "name": "Spearfisher",
+   "faction": "Karui",
+   "unit_power": 7,
+   "roles": [
+    "Human",
+    "Melee"
+   ],
+   "effect": "Deals 100% more Damage to Beasts, Limited range but counts as Melee",
+   "atlas_cost": 175,
+   "bastion_cost": 71,
+   "poe2db_rows": 1,
+   "variants": [
+    {
+     "key": "",
+     "label": "Standard"
+    }
+   ]
+  },
+  {
+   "key": "spined_necromancer",
+   "name": "Spined Necromancer",
+   "faction": null,
+   "unit_power": 6,
+   "roles": [
+    "Melee"
+   ],
+   "effect": "Uses Unholy Magic",
+   "atlas_cost": 150,
+   "bastion_cost": 78,
+   "poe2db_rows": 2,
+   "variants": [
+    {
+     "key": "",
+     "label": "Standard"
+    }
+   ]
+  },
+  {
+   "key": "subdued_behemoth",
+   "name": "Subdued Behemoth",
+   "faction": null,
+   "unit_power": 18,
+   "roles": [
+    "Beast",
+    "Gargantuan",
+    "Melee"
+   ],
+   "effect": null,
+   "atlas_cost": 450,
+   "bastion_cost": null,
+   "poe2db_rows": 1,
+   "variants": [
+    {
+     "key": "",
+     "label": "Standard"
+    }
+   ]
+  },
+  {
+   "key": "tasalio_trawler",
+   "name": "Tasalio Trawler",
+   "faction": "Karui",
+   "unit_power": 7,
+   "roles": [
+    "Human",
+    "Melee"
+   ],
+   "effect": "Deals 100% more Damage to Troops Vulnerable to Cold. Deals 50% less Damage to Troops Resistant to Cold, Deals 100% more Damage to Beasts",
+   "atlas_cost": 175,
+   "bastion_cost": 69,
+   "poe2db_rows": 1,
+   "variants": [
+    {
+     "key": "",
+     "label": "Standard"
+    }
+   ]
+  },
+  {
+   "key": "twilight_order_officer",
+   "name": "Twilight Order Officer",
+   "faction": null,
+   "unit_power": 8,
+   "roles": [
+    "Human",
+    "Melee"
+   ],
+   "effect": "Adjacent Allied Troops have Endurance",
+   "atlas_cost": null,
+   "bastion_cost": null,
+   "poe2db_rows": 1,
+   "variants": [
+    {
+     "key": "",
+     "label": "Standard"
+    }
+   ]
+  },
+  {
+   "key": "twilight_order_priest",
+   "name": "Twilight Order Priest",
+   "faction": null,
+   "unit_power": 7,
+   "roles": [
+    "Human",
+    "Ranged"
+   ],
+   "effect": "Healing caster. Regenerates the life of adjacent allies.",
+   "atlas_cost": null,
+   "bastion_cost": null,
+   "poe2db_rows": 1,
+   "variants": [
+    {
+     "key": "",
+     "label": "Standard"
+    }
+   ]
+  },
+  {
+   "key": "twilight_order_soldier",
+   "name": "Twilight Order Soldier",
+   "faction": null,
+   "unit_power": 6,
+   "roles": [
+    "Human",
+    "Melee"
+   ],
+   "effect": "75% less Damage taken from Enemy Ranged Damage",
+   "atlas_cost": null,
+   "bastion_cost": null,
+   "poe2db_rows": 1,
+   "variants": [
+    {
+     "key": "",
+     "label": "Standard"
+    }
+   ]
+  },
+  {
+   "key": "wardrum_kin",
+   "name": "Wardrum Kin",
+   "faction": null,
+   "unit_power": 9,
+   "roles": [
+    "Lightweight",
+    "Melee"
+   ],
+   "effect": "Aligned Allied Troops are Inspired",
+   "atlas_cost": 225,
+   "bastion_cost": null,
+   "poe2db_rows": 1,
+   "variants": [
+    {
+     "key": "",
+     "label": "Standard"
+    }
+   ]
+  },
+  {
+   "key": "winged_horror",
+   "name": "Winged Horror",
+   "faction": "Sanguar",
+   "unit_power": 4,
+   "roles": [
+    "Undead",
+    "Ranged"
+   ],
+   "effect": "20% more Damage and Life for each other Vampiric army placement, Deals 100% more Damage to Troops Vulnerable to Lightning. Deals 50% less Damage to Troops Resistant to Lightning",
+   "atlas_cost": 100,
+   "bastion_cost": null,
+   "poe2db_rows": 1,
+   "variants": [
+    {
+     "key": "",
+     "label": "Standard"
+    }
+   ]
+  },
+  {
+   "key": "wyvern_bat",
+   "name": "Wyvern Bat",
+   "faction": "Sanguar",
+   "unit_power": 25,
+   "roles": [
+    "Undead",
+    "Melee"
+   ],
+   "effect": "20% more Damage and Life for each other Vampiric army placement, Dazes close Enemy Troops, preventing them from taking actions",
+   "atlas_cost": 625,
+   "bastion_cost": null,
+   "poe2db_rows": 1,
+   "variants": [
+    {
+     "key": "",
+     "label": "Standard"
+    }
+   ]
+  }
+ ]
+}
