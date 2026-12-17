@@ -24,7 +24,7 @@ from importlib import resources
 from pathlib import Path
 from typing import Any, Callable
 
-from . import (builds, campaign, campaign_log, character, cleanup, clipboard_win, compare, db, evaluator, gamedata, guidehtml,
+from . import (army, battlefield, builds, campaign, campaign_log, character, cleanup, clipboard_win, compare, db, evaluator, gamedata, guidehtml,
                itemtext, optimizer, passivemap, pobapp, pobfile, stash)
 
 APP_TITLE = "PoE2 Companion"
@@ -464,6 +464,60 @@ class Api:
             out.pop("error", None)  # the follower's status always has the key; the page reads it as a failure
         return out
 
+    # ------------------------------------------------------------ battle optimizer (Trận đánh)
+
+    def battle_overview(self, scope_id: int | None = None) -> dict[str, Any]:
+        """Characters, the chosen one's battles by act, the troop catalog for search and the army."""
+        def run(conn):
+            out: dict[str, Any] = {"scopes": campaign.list_scopes(conn),
+                                   "defaults": {"character": db.get_meta(conn, "character_name"),
+                                                "league": campaign._default_league(conn)}}
+            try:
+                scope = campaign.get_scope(conn, _int(scope_id))
+            except LookupError as e:
+                return {**out, "need_scope": str(e)}
+            out["battles"] = battlefield.battle_list(conn, scope["id"])
+            out["troops"] = battlefield.troops(scope["patch"])
+            out["army"] = army.get_army(conn, scope["id"])
+            return out
+        return _call(run)
+
+    def battle_army(self, scope_id: int, roster_id: int | None = None) -> dict[str, Any]:
+        return _call(army.get_army, int(scope_id), _int(roster_id))
+
+    def battle_save_army(self, scope_id: int, data: dict[str, Any]) -> dict[str, Any]:
+        return _call(army.save_army, int(scope_id), dict(data or {}))
+
+    def battle_tooltip(self, scope_id: int, tooltip: dict[str, Any]) -> dict[str, Any]:
+        def run(conn):
+            scope = campaign.get_scope(conn, int(scope_id))
+            return army.match_tooltip(army.get_army(conn, scope["id"]), dict(tooltip or {}),
+                                      battlefield.troop_index(scope["patch"]))
+        return _call(run)
+
+    def battle_view(self, scope_id: int, objective_id: str | None = None, prep_id: int | None = None,
+                    custom_name: str | None = None) -> dict[str, Any]:
+        return _call(battlefield.get_battlefield, int(scope_id), objective_id or None, _int(prep_id),
+                     custom_name or None)
+
+    def battle_save_prep(self, scope_id: int, data: dict[str, Any]) -> dict[str, Any]:
+        return _call(battlefield.save_prep, int(scope_id), dict(data or {}))
+
+    def battle_recommend(self, prep_id: int, roster_id: int | None = None, token: str | None = None) -> dict[str, Any]:
+        """Runs on pywebview's call thread, so the page stays responsive; battle_cancel(token) stops it."""
+        from . import formation
+        token = str(token or "")
+        cancel = battlefield.start_job(token) if token else None
+        limits = formation.Limits(max_states=battlefield.MAX_STATES, seconds=battlefield.MAX_SECONDS, cancel=cancel)
+        try:
+            return _call(battlefield.recommend, int(prep_id), _int(roster_id), limits, True)
+        finally:
+            if token:
+                battlefield.end_job(token)
+
+    def battle_cancel(self, token: str) -> dict[str, Any]:
+        return {"cancelled": battlefield.cancel_job(str(token or ""))}
+
     # ------------------------------------------------------------ small helpers
 
     def get_prefs(self) -> dict[str, Any]:
@@ -487,7 +541,7 @@ class Api:
 
 
 # Screens kept in their own files, inlined after the shared app.js / style.css (they use its helpers).
-FEATURE_UI = ("campaign",)
+FEATURE_UI = ("campaign", "battlefield")
 
 
 def _guarded(method: Callable[..., Any]) -> Callable[..., Any]:
@@ -501,7 +555,7 @@ def _guarded(method: Callable[..., Any]) -> Callable[..., Any]:
     return wrapper
 
 
-for _name in [n for n in vars(Api) if n.startswith("campaign_")]:
+for _name in [n for n in vars(Api) if n.startswith(("campaign_", "battle_"))]:
     setattr(Api, _name, _guarded(vars(Api)[_name]))
 
 
@@ -633,7 +687,7 @@ def self_test(report: Path, timeout: float = 30.0) -> int:
                 time.sleep(0.1)
             # Every other screen opens without a script error and leaves its loading text.
             views: dict[str, Any] = {}
-            for name in ("character", "stash", "optimize", "campaign", "tree", "guide", "settings"):
+            for name in ("character", "stash", "optimize", "campaign", "battlefield", "tree", "guide", "settings"):
                 window.evaluate_js(f"document.querySelector('.nav nav button[data-view=\"{name}\"]').click()")
                 shown = ""
                 end = time.monotonic() + 15

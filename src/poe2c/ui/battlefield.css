@@ -1,0 +1,49 @@
+/* Trận đánh screen styles, scoped under .battlefield (variables from style.css). */
+.battlefield.view-inner.wide {
+  --muted: #b7b3aa; --faint: #a19f99;
+  max-width: none; color-scheme: dark; overflow-wrap: anywhere;
+}
+.battlefield summary { cursor: pointer; }
+.battlefield .small { font-size: 13px; }
+.battlefield .bf-loading { padding: 8px 0; }
+.battlefield .bf-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 14px; }
+.battlefield .bf-bar .bf-character { max-width: min(100%, 420px); }
+.battlefield .bf-spacer { flex: 1; }
+.battlefield .bf-line { margin-top: 8px; }
+.battlefield .bf-gap { margin-left: 10px; }
+.battlefield .bf-gapb { margin-bottom: 10px; }
+.battlefield .bf-picker { margin-bottom: 14px; }
+.battlefield .bf-picker select { max-width: 100%; }
+.battlefield .bf-search { min-width: 220px; }
+.battlefield .bf-matches { margin-top: 8px; }
+.battlefield .chip.toggle { cursor: pointer; color: inherit; }
+.battlefield .chip.toggle:hover { border-color: var(--accent-dim); }
+.battlefield .bf-battle { margin-bottom: 18px; }
+.battlefield .bf-title { color: var(--accent); font-size: 18px; font-weight: 600; }
+.battlefield .bf-ref { display: flex; flex-wrap: wrap; align-items: center; gap: 0 6px; margin-top: 10px; }
+.battlefield .bf-sub { margin-top: 10px; }
+.battlefield .bf-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px 14px; }
+.battlefield .bf-field { display: flex; flex-direction: column; gap: 4px; }
+.battlefield .bf-field input[type=number] { width: 100%; max-width: 140px; }
+.battlefield .bf-wide { margin-top: 12px; }
+.battlefield .bf-wide input { max-width: 520px; }
+.battlefield .bf-minres { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; align-items: flex-start; }
+.battlefield .bf-army-meta { gap: 18px; margin-bottom: 12px; align-items: flex-end; }
+.battlefield .bf-compartment { margin-bottom: 18px; }
+.battlefield .bf-compartment .section-head { flex-wrap: wrap; }
+.battlefield .bf-stacks input[type=text] { padding: 4px 8px; }
+.battlefield .bf-stacks input[type=number] { width: 84px; padding: 4px 8px; }
+.battlefield .bf-name { min-width: 190px; }
+.battlefield .bf-variant { width: 90px; }
+.battlefield .bf-actions { white-space: nowrap; }
+.battlefield .bf-actions .btn + .btn { margin-left: 4px; }
+.battlefield .bf-warn { border-color: var(--warn); color: var(--warn); margin-bottom: 12px; }
+.battlefield .bf-stale { border-color: var(--warn); color: var(--warn); margin: 10px 0; }
+.battlefield .bf-tooltip { margin-top: 10px; }
+.battlefield .bf-tooltip input[type=number] { width: 110px; }
+.battlefield .bf-result .row { align-items: center; }
+.battlefield .bf-plan-block { margin-top: 12px; }
+.battlefield .bf-plan-title { font-weight: 600; font-size: 13px; margin-bottom: 4px; }
+.battlefield .warntext { color: var(--warn); }
+.battlefield .camp-ok { color: var(--ok); }
+

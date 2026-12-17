@@ -832,6 +832,9 @@ function campDetailCard(o) {
     areas.length ? h("div", { class: "small faint", text: `Khu vực: ${areas.join(", ")}` }) : null,
     (o.reasons || []).length ? h("div", { class: "small camp-line", text: `Vì sao: ${o.reasons.map(campReason).join("; ")}` }) : null,
     (o.conflicts || []).length ? h("div", { class: "small warntext", text: o.conflicts.map(campReason).join("; ") }) : null,
+    o.category === "conquerors_mission" && (o.area_ids || []).some((a) => a.startsWith("Conquerors_"))
+      ? h("div", { class: "camp-line" }, h("button", { class: "btn small", onclick: () => bfOpenFromCampaign(campState.scopeId, o.id) },
+        "Chuẩn bị trận · Trận đánh")) : null,
     campCorrections(o),
     campDetailFacts(o),
     h("details", { class: "camp-sub" },
