@@ -10,7 +10,7 @@ from typing import Any
 from mcp.server.mcpserver import MCPServer
 from mcp_types import ToolAnnotations
 
-from . import builds, campaign, campaign_mcp, compare, db, evaluator, gamedata, itemtext, optimizer, passivemap, pobfile, stash
+from . import battlefield_mcp, builds, campaign, campaign_mcp, compare, db, evaluator, gamedata, itemtext, optimizer, passivemap, pobfile, stash
 from . import character as character_mod
 
 INSTRUCTIONS = """\
@@ -34,6 +34,10 @@ Mobalytics `.build` downloads) and character snapshots saved by Path of Building
   evidence with a versioned catalog. A Client.txt area event only proves an area loaded: never
   report a boss, quest, battle or reward as done from it. Keep `confirmed_gap` items (evidence says
   missing) apart from checks (status unknown), and say when catalog coverage is incomplete.
+- Battle Optimizer (get_army, get_battlefield, recommend_army_changes): troops are entered by the
+  player by hand (no game source has them). Keep a battle's required Power apart from enemy Power;
+  PoE2DB values (catalog_supply, catalog_power) are references only. Report `status` with its
+  `needs`/`blockers`, and when `search.complete` is false never call a plan optimal or impossible.
 """
 
 server = MCPServer("poe2-companion", instructions=INSTRUCTIONS)
@@ -559,6 +563,10 @@ def compare_builds(snapshot_ids: list[int], objective: str = "balanced", charact
 # ---------------------------------------------------------------- campaign progress (campaign_mcp.py)
 
 campaign_mcp.register(server)
+
+# ---------------------------------------------------------------- battle optimizer (battlefield_mcp.py)
+
+battlefield_mcp.register(server)
 
 
 def run() -> None:
