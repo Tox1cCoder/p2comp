@@ -79,6 +79,19 @@ def test_mobalytics_page_keeps_guide_text_and_selected_stage():
     ])
 
 
+def test_mobalytics_stage_intro_under_variant_tabs_is_kept():
+    tabs = "".join(f'<div role="tab" aria-selected="{str(t == "lvl 31-41").lower()}">'
+                   f'<div><span>{t}</span></div><div></div></div>' for t in ("lvl 22-30", "lvl 31-41"))
+    html = f"""<main><h2>Build Overview</h2><p>Leveling guide.</p>
+      <h2>Build Variants</h2><div role="tablist">{tabs}</div>
+      <p><span>Level 31 is when you swap to </span><a href="x"><img alt=""><span>Ice Shot</span></a><span>.</span></p>
+      <h2>Equipment Priority</h2><p>Bow first.</p></main>"""
+    result = desktop.Api().guide_html_preview(html)
+    assert result["variant"] == "lvl 31-41"
+    assert result["text"] == ("■ Tổng quan\nLeveling guide.\n\n■ Giới thiệu giai đoạn\n"
+                              "Level 31 is when you swap to Ice Shot.\n\n■ Trang bị\nBow first.")
+
+
 def test_migration_keeps_v1_data_and_makes_backup(tmp_path):
     path = tmp_path / "user.db"
     with sqlite3.connect(path) as old:

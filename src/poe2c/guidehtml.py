@@ -7,7 +7,7 @@ from html.parser import HTMLParser
 # Sections labelled None hold data the app already reads from the .build files, or site widgets.
 MOBALYTICS_SECTIONS = {
     "Build Overview": "Tổng quan",
-    "Build Variants": None,
+    "Build Variants": "Giới thiệu giai đoạn",  # the selected stage's intro, below the stage tabs
     "Equipment": None,
     "Equipment Priority": "Trang bị",
     "Skill Gems": None,
@@ -29,18 +29,39 @@ _TREE_COUNTER = re.compile(r"(main|set \d+):|\d+")
 class _GuideText(HTMLParser):
     skip = {"head", "script", "style", "noscript", "template", "svg", "iframe", "nav", "footer", "button"}
     blocks = {"p", "div", "br", "li", "article", "section", "h1", "h2", "h3", "h4", "h5", "h6", "tr", "hr"}
+    void = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr"}
 
     def __init__(self):
         super().__init__()
         self.parts: list[str] = []
         self.ignored: list[str] = []
         self.variant: str | None = None
-        self._in_selected_tab = False
+        self.tabs: set[str] = set()  # text of every role="tab" element: site widgets, never guide text
+        self._tab_depth = 0
+        self._tab_text: list[str] = []
+        self._tab_selected = False
+
+    def _track_tab(self, tag: str, a: dict) -> None:
+        if tag in self.void:
+            return
+        if self._tab_depth:
+            self._tab_depth += 1
+        elif a.get("role") == "tab":
+            self._tab_depth, self._tab_text, self._tab_selected = 1, [], a.get("aria-selected") == "true"
+
+    def _close_tab(self) -> None:
+        self._tab_depth -= 1
+        if self._tab_depth:
+            return
+        name = " ".join("".join(self._tab_text).split())
+        if name:
+            self.tabs.add(name)
+            if self._tab_selected and self.variant is None:
+                self.variant = name
 
     def handle_starttag(self, tag, attrs):
         a = dict(attrs)
-        if self.variant is None and a.get("role") == "tab" and a.get("aria-selected") == "true":
-            self._in_selected_tab = True
+        self._track_tab(tag, a)
         if tag in self.skip:
             self.ignored.append(tag)
         elif not self.ignored:
@@ -52,6 +73,8 @@ class _GuideText(HTMLParser):
                     self.parts.append(f" {alt} ")
 
     def handle_endtag(self, tag):
+        if self._tab_depth and tag not in self.void:
+            self._close_tab()
         if self.ignored:
             if self.ignored[-1] == tag:
                 self.ignored.pop()
@@ -59,10 +82,9 @@ class _GuideText(HTMLParser):
             self.parts.append("\n")
 
     def handle_data(self, data):
-        if self._in_selected_tab and data.strip():
-            self.variant = " ".join(data.split())
-            self._in_selected_tab = False
         if not self.ignored:
+            if self._tab_depth:
+                self._tab_text.append(data)
             self.parts.append(data)
 
 
@@ -104,11 +126,10 @@ def guide_sections(html: str) -> dict:
     if found is None:
         sections = [("", lines)] if lines else []
     else:
-        tabs = set(dict(found).get("Build Variants", []))
         sections = []
         for name, body in found:
             label = MOBALYTICS_SECTIONS[name]
-            body = [l for l in body if l not in tabs and l not in _SITE_LINES]
+            body = [l for l in body if l not in parser.tabs and l not in _SITE_LINES]
             if name == "Passive Tree":
                 body = [l for l in body if not _TREE_COUNTER.fullmatch(l)]
             elif name == "Quest Rewards":
