@@ -358,8 +358,10 @@ Long work runs outside the UI thread, either in pywebview bridge threads or in t
 - `release.yml` runs when a tag `vX.Y.Z` is pushed. It runs the tests, `build.ps1 -Test`, and publishes the
   zip as a GitHub Release.
 
-To release: raise `version` in `pyproject.toml`, commit, then `git tag v0.2.0` and `git push origin v0.2.0`.
-The tag must match the version, or the workflow stops.
+To release: raise `version` in `pyproject.toml` and run `uv lock` (the lock file records it too, and CI
+installs with `--locked`), commit, then `git tag v0.2.0` and `git push origin v0.2.0`. The tag must match
+the version, or the workflow stops. Versions follow [semver](https://semver.org): the last number for
+fixes only (0.1.0 → 0.1.1), the middle one when a feature is added (0.1.1 → 0.2.0).
 
 ```powershell
 uv sync                     # includes the dev group (pytest, PyInstaller)
