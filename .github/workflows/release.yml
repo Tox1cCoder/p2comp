@@ -45,7 +45,7 @@ jobs:
           $zip = "PoE2Companion-$env:GITHUB_REF_NAME-win64.zip"
           Compress-Archive -Path dist\* -DestinationPath $zip
           $hash = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower()
-          "$hash  $zip" | Set-Content -Encoding ascii "$zip.sha256"
+          [IO.File]::WriteAllText("$PWD\$zip.sha256", "$hash  $zip`n")  # LF: sha256sum -c reads it too
           "ZIP=$zip" >> $env:GITHUB_ENV
 
       - name: Publish release

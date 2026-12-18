@@ -348,7 +348,7 @@ The tag must match the version, or the workflow stops.
 
 ```powershell
 uv sync                     # includes the dev group (pytest, PyInstaller)
-uv run pytest -q -rs        # 511 passed with the sample guide and POB\ present (see below)
+uv run pytest -q -rs        # 523 passed with the sample guide and POB\ present (see below)
 .\build.ps1 -Test
 ```
 
