@@ -33,6 +33,7 @@ and the window's helpers stop when you close it.
 | **Character** | Reads your Path of Building (PoE2) saves and compares the character with the guide stage for its level: missing gems, support tiers, passives and gear. |
 | **Passive tree** | Draws the full tree from PoB data, with your allocated nodes, the nodes the guide still wants, and the order to take them in. |
 | **Stash (Kho đồ)** | Keeps a list of the gear you own, per league. Items come from in-game Ctrl+C while scanning is on, from pasted text, or from a PoB save. Copies wait for your review, and every change can be undone. |
+| **Item appraisal** | Rates every modifier line against the tiers its base can roll (PoB data), highlights the best (★) and second (☆) tiers, says whether the item looks worth listing on the market, and suggests crafts, the 1.0 league's reforging materials included. No prices. |
 | **Gear optimisation (Tối ưu đồ)** | Compares items, finds upgrades slot by slot, and optimises a whole set for DPS, balance or survival with Life/resistance thresholds. It uses Path of Building's own calculation running headless. Small searches are exhaustive; large ones are bounded and say so. |
 | **Campaign progress (Tiến độ)** | Tracks quests, bosses, permanent rewards, trials, waypoints, Conquerors battles and troop unlocks per character and league, from Client.txt, screenshots and your own entries. It lists confirmed gaps apart from items to check, and suggests where to go next. |
 | **Battle Optimizer (Trận đánh)** | Pick an act and a Conquerors battle, enter your Your Army and Reserve Troops cards once per character and league, then see which whole cards to keep, bring in and send back to reach the battle's required Power with the fewest moves. Advice only, before you place troops. |
@@ -113,6 +114,29 @@ Press **Bắt đầu quét**, then in PoE2 hover an item and press Ctrl+C.
 - Clipboard text is read only while the game window is in front, and only item text is stored.
 - Scanning stops when you press stop, after 5 minutes without a new item, or when the window closes.
 - The app sends no input to the game and never reads its memory.
+
+### Item appraisal
+
+In Kho đồ (an item's details, or the preview of pasted text) lines at the best tier the base can roll
+show in gold with ★, second tiers with ☆; hover a line for its tier (`T1/9` = best of 9), prefix or
+suffix and roll. Below the item: a verdict (Đáng treo market / Nên check giá / Giá trị thấp), free
+affixes, and craft ideas for the item's state.
+
+- Tiers come from `Data/ModItem.lua`, `Data/ModJewel.lua` and `Data/Bases/` of the PoB folder, read
+  once per session. Ctrl+Alt+C text names each affix, which settles hybrid modifiers; with plain Ctrl+C
+  a pair of lines is taken as one hybrid only when a line fits no single modifier. A line that matches
+  nothing is listed as unrated, and a value outside every tier is marked `approx`.
+- The verdict counts top and second-tier lines, weighting a short list of groups buyers look for
+  (movement speed, skill levels, Spirit, Life, ES, resistances, weapon damage, speed, crit, rarity) and
+  ignoring low-value ones (light radius, stun threshold, accuracy...). It knows no prices: "sell" means
+  check the trade site.
+- Craft ideas cover regular currency and omens, Abyssal bones, and the Conquerors of Wraeclast
+  reforging materials (Forgemarks: Crimson / Sanguine / Sovereign Iron, Scarlet / Incurable / Undying
+  Hide, Vermilion / Auric / Eternal Gold; Upgrading: Sanguar Resin / Thread / Oil; Bloodvials). The facts
+  are kept in `src/poe2c/crafting.py` with a confidence per fact and the guides they came from
+  (checked 2026-12-18, patch 1.0.0c).
+
+In chat, paste the item and ask: the assistant calls `appraise_item`.
 
 ### Gear optimisation
 
@@ -241,6 +265,7 @@ codex mcp add poe2 -- <repo>\.venv\Scripts\python.exe -m poe2c mcp
 |---|---|
 | Guides and character | `list_builds`, `get_build_stage`, `compare_build_stages`, `import_build`, `get_character`, `compare_to_build`, `get_passive_path`, `get_character_history`, `import_character`, `get_status` |
 | Stash | `list_stash`, `get_stash_item`, `evaluate_loot`, `compare_item` |
+| Items and crafting | `appraise_item` (tiers, sell verdict, craft ideas for pasted text), `crafting_reference` (regular currency, desecration, 1.0 reforging materials) |
 | Calculations (background runs) | `find_upgrades`, `optimize_gear`, `compare_builds`, `get_run`, `cancel_run` |
 | Campaign progress (read only) | `get_campaign_progress`, `get_act_progress`, `find_missed_content`, `get_missing_rewards`, `get_boss_progress`, `get_quest_progress`, `get_battle_history`, `get_missing_troop_unlocks`, `get_progress_timeline`, `recommend_next_actions` |
 | Battle Optimizer (read only) | `get_army`, `get_battlefield`, `recommend_army_changes` (computes like the window, never saves) |
@@ -250,6 +275,7 @@ Example prompts:
 - "Which permanent rewards did I miss before Act 3?"
 - "Where should I go next?"
 - "Check my stash for upgrades."
+- "Is this worth selling? (paste the item)"
 - "Best gear keeping 75% resistances."
 - "Compare these two builds with my gear."
 - "Which troop cards should I swap for Forest Outpost?"
@@ -285,6 +311,7 @@ src/poe2c/
   character.py, pobfile.py            PoB saves and snapshots
   gamedata.py, luadata.py, passivemap.py   PoB game data and the passive tree
   stash.py, itemtext.py, clipboard_win.py  gear list, item text parser, clipboard scanning
+  modtiers.py, appraise.py, crafting.py    modifier tiers from PoB data, sell verdict, crafting facts
   evaluator.py, pobworker.py, optimizer.py, compare.py, lua/   headless PoB calculation and search
   campaign.py                         campaign service shared by the window and MCP
   campaign_db.py, campaign_contracts.py    campaign tables (own schema version) and shared types

@@ -10,7 +10,7 @@ from typing import Any
 from mcp.server.mcpserver import MCPServer
 from mcp_types import ToolAnnotations
 
-from . import battlefield_mcp, builds, campaign, campaign_mcp, compare, db, evaluator, gamedata, itemtext, optimizer, passivemap, pobfile, pobpatch, stash
+from . import appraise, battlefield_mcp, builds, crafting, campaign, campaign_mcp, compare, db, evaluator, gamedata, itemtext, optimizer, passivemap, pobfile, pobpatch, stash
 from . import character as character_mod
 
 INSTRUCTIONS = """\
@@ -38,6 +38,12 @@ Mobalytics `.build` downloads) and character snapshots saved by Path of Building
   player by hand (no game source has them). Keep a battle's required Power apart from enemy Power;
   PoE2DB values (catalog_supply, catalog_power) are references only. Report `status` with its
   `needs`/`blockers`, and when `search.complete` is false never call a plan optimal or impossible.
+- When the player pastes an item, call appraise_item: tier of each line (T1 = best the base can roll,
+  ★ top / ☆ second tier), free affixes, a sell verdict and craft ideas. It knows no prices: "sell"
+  means worth checking the trade site and listing, never quote a value. For crafting questions call
+  crafting_reference: it has the 1.0 league's reforging materials (Forgemarks, Bloodvials, Sanguar
+  Resin/Thread/Oil) and desecration beside the regular currency; consider them together, and pass on
+  each fact's `confidence`.
 """
 
 server = MCPServer("poe2-companion", instructions=INSTRUCTIONS)
@@ -373,13 +379,19 @@ def list_stash(league: str | None = None, slot: str | None = None, category: str
 @server.tool(annotations=READ_ONLY)
 def get_stash_item(item_id: int, include_raw: bool = False) -> dict[str, Any]:
     """One stash item in full: requirements, properties, sockets and runes, every modifier with its
-    kind (implicit, explicit, rune, enchant, crafted...), flags, lines the parser did not understand.
+    kind (implicit, explicit, rune, enchant, crafted...), flags, lines the parser did not understand,
+    and `market`: modifier tiers, sell verdict and craft ideas (as appraise_item gives them).
 
     Args:
         item_id: id from list_stash.
         include_raw: also return the original item text (longer).
     """
-    return _guard(stash.get_item, item_id, include_raw)
+    def run(conn: sqlite3.Connection) -> dict[str, Any]:
+        out = stash.get_item(conn, item_id, include_raw)
+        value = appraise.safe(lambda: appraise.compact(appraise.appraise_stash(conn, item_id)))
+        out["market"] = {k: v for k, v in value.items() if k != "item"} if value else None
+        return out
+    return _guard(run)
 
 
 @server.tool(annotations=READ_ONLY)
@@ -388,7 +400,8 @@ def evaluate_loot(text: str, slot: str | None = None, socket_group: int | None =
     """Judge an item the player is looking at (its Ctrl+C text pasted in chat) without storing it:
     what it is, whether the character can wear it now or later, and the change against each
     equipped item it could replace, calculated by Path of Building (DPS, Life, ES, EHP,
-    resistances, attributes, Spirit), plus a raw modifier comparison.
+    resistances, attributes, Spirit), plus a raw modifier comparison. `market` adds the sell verdict
+    and its best-tier lines (appraise_item has the full tier list and craft ideas).
 
     Args:
         text: the item text copied in game with Ctrl+C (or PoB item text).
@@ -398,8 +411,40 @@ def evaluate_loot(text: str, slot: str | None = None, socket_group: int | None =
     """
     def run(conn: sqlite3.Connection) -> dict[str, Any]:
         out = compare.compare_item(conn, None, text, slot, None, _calc(socket_group, resistance_penalty))
-        return _slim_compare(out, stored=False)
+        slim = _slim_compare(out, stored=False)
+        slim["market"] = appraise.safe(lambda: appraise.highlights(appraise.appraise(conn, text)))
+        return slim
     return _guard(run)
+
+
+@server.tool(annotations=READ_ONLY)
+def appraise_item(text: str) -> dict[str, Any]:
+    """Is an item worth selling, and how could it be crafted? For an item the player pastes in chat
+    (Ctrl+C or Ctrl+Alt+C text); nothing is stored and the character does not matter.
+
+    Returns `lines`: one per modifier, "★ T1/9 P +152 to maximum Life, roll 63%" = best tier of 9 the
+    base can roll (★ best, ☆ second), P/S prefix/suffix, roll within the tier; `approx` = the value fits
+    no tier exactly. `verdict.level`: sell (several wanted lines at top tiers: list it), check_price,
+    low, unknown. `open`: free prefixes/suffixes. `craft`: ideas for this item's state, including the
+    league's reforging materials. Tiers come from Path of Building's data; there are no prices.
+
+    Args:
+        text: the item text copied in game.
+    """
+    return _guard(lambda conn: appraise.compact(appraise.appraise(conn, text)))
+
+
+@server.tool(annotations=READ_ONLY)
+def crafting_reference(item_type: str | None = None) -> dict[str, Any]:
+    """Crafting facts for Path of Exile 2 1.0: the Conquerors of Wraeclast reforging materials
+    (Crimson/Sanguine/Sovereign Iron, Scarlet/Incurable/Undying Hide, Vermilion/Auric/Eternal Gold,
+    Sanguar Resin/Thread/Oil, Bloodvials, Raw Bloodstone), Abyssal bones (desecration) and the regular
+    currency and omens. Each fact has a `confidence`; quote it when it is not "confirmed".
+
+    Args:
+        item_type: only what applies to this item type, e.g. "Boots", "Bow", "Ring", "Jewel".
+    """
+    return crafting.reference(item_type)
 
 
 @server.tool(annotations=READ_ONLY)

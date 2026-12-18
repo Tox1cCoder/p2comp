@@ -211,6 +211,12 @@ textarea { width: 100%; min-height: 70px; resize: vertical; font-family: Consola
 .tt-mod.crafted, .tt-mod.enchant, .tt-mod.rune { color: #b4b4ff; }
 .tt-mod.desecrated, .tt-mod.mutated { color: #c49bd8; }
 .tt-flag { color: #d20000; }
+.tt-mod.hi-top { color: #ffd76a; font-weight: 600; }
+.tt-mod.hi-top::before { content: "★ "; }
+.tt-mod.hi-high { color: #e6c98a; }
+.tt-mod.hi-high::before { content: "☆ "; }
+.market-box { margin: 8px 0; display: flex; flex-direction: column; gap: 4px; }
+.market-box .craft-list { margin: 2px 0 0 18px; padding: 0; line-height: 1.5; }
 .tt.guide { --rc: #c9a55a; --rh: #1e1a12; border-style: dashed; }
 .tt.guide .tt-mod { color: #a8a8f0; }
 .tt .prio {

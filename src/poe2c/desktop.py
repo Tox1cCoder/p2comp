@@ -24,7 +24,7 @@ from importlib import resources
 from pathlib import Path
 from typing import Any, Callable
 
-from . import (army, battlefield, builds, campaign, campaign_log, character, cleanup, clipboard_win, compare, db, evaluator, gamedata, guidehtml,
+from . import (appraise, army, battlefield, builds, campaign, campaign_log, character, cleanup, clipboard_win, compare, db, evaluator, gamedata, guidehtml,
                itemtext, optimizer, passivemap, pobapp, pobfile, pobpatch, stash)
 
 APP_TITLE = "PoE2 Companion"
@@ -220,11 +220,16 @@ class Api:
             item = stash.get_item(conn, int(item_id), bool(include_raw))
             worn, _ = stash.equipped_items(conn)
             item["equipped"] = [_worn_view(e) for e in worn if e["slot"] in (item.get("slots") or [])]
+            item["value"] = appraise.safe(lambda: appraise.for_ui(appraise.appraise_stash(conn, int(item_id))))
             return item
         return _call(run)
 
     def stash_preview(self, text: str) -> dict[str, Any]:
-        return _call(stash.preview_text, text or "")
+        def run(conn):
+            out = stash.preview_text(conn, text or "")
+            out["value"] = appraise.safe(lambda: appraise.for_ui(appraise.appraise(conn, text or "")))
+            return out
+        return _call(run)
 
     def stash_add(self, text: str, scope_id: int, tab: str | None = None) -> dict[str, Any]:
         return _call(lambda conn: stash.add_text(conn, text or "", scope_id=int(scope_id), source="paste", tab=tab))

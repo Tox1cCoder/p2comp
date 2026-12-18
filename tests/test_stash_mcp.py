@@ -12,7 +12,7 @@ from poe2c import character, mcp_server, stash
 
 FIX = Path(__file__).resolve().parent / "fixtures" / "stash"
 NEW_TOOLS = {"list_stash", "get_stash_item", "evaluate_loot", "compare_item", "find_upgrades", "optimize_gear",
-             "get_run", "cancel_run", "compare_builds"}
+             "get_run", "cancel_run", "compare_builds", "appraise_item", "crafting_reference"}
 
 
 def call(name: str, **args):
@@ -49,7 +49,8 @@ def test_tools_are_listed():
             return {t.name: t for t in (await c.list_tools()).tools}
     tools = asyncio.run(go())
     assert NEW_TOOLS <= set(tools)
-    for name in ("list_stash", "get_stash_item", "evaluate_loot", "compare_item", "get_run"):
+    for name in ("list_stash", "get_stash_item", "evaluate_loot", "compare_item", "get_run", "appraise_item",
+                 "crafting_reference"):
         assert tools[name].annotations.read_only_hint, name
 
 
@@ -63,6 +64,7 @@ def test_list_and_get_stash(env):
     assert sorted(i["name"] for i in rings["items"]) == ["Ring A", "Ring B"]
     item = call("get_stash_item", item_id=rings["items"][0]["id"])
     assert "raw" not in item and item["mods"]
+    assert "market" in item  # tiers when PoB's data files are there, else why not
     assert "raw" in call("get_stash_item", item_id=rings["items"][0]["id"], include_raw=True)
     assert "error" in call("list_stash", league="No Such League")
 
@@ -75,6 +77,7 @@ def test_evaluate_loot_does_not_store(env):
     r2 = next(s for s in out["slots"] if s["slot"] == "Ring 2")
     assert r2["simulation"]["status"] == "verified" and r2["simulation"]["changes"]["life"]["change"] == 70
     assert r2["raw_modifiers"]["gained"] == ["+70 to maximum Life"]
+    assert "verdict" in out["market"] or "error" in out["market"]
     later = call("evaluate_loot", text=ring("Later", 70, level=60))
     assert later["wearable_now"] is False and "keep for later" in later["note"]
     assert stash.list_items(conn, scope["id"])["total"] == before

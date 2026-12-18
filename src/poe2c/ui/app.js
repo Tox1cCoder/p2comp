@@ -1235,7 +1235,9 @@ function slotName(s) { return SLOT_VI[s] || s; }
 function slotShort(s) { return s === "Ring 1" || s === "Ring 2" ? "Nhẫn" : slotName(s); }
 
 // Tooltip for a stash item (parsed game text): same frame as worn items, full requirements.
-function stashTooltip(it, kicker) {
+// value (optional, from appraise): lines at the best (★) or second (☆) tier are highlighted.
+function stashTooltip(it, kicker, value) {
+  const marks = (value && value.marks) || {};
   const req = it.requirements || {};
   const reqParts = [req.level ? `Level ${req.level}` : null, req.str ? `${req.str} Str` : null, req.dex ? `${req.dex} Dex` : null, req.int ? `${req.int} Int` : null].filter(Boolean);
   const props = { ...(it.properties || {}) };
@@ -1252,7 +1254,10 @@ function stashTooltip(it, kicker) {
   const mods = it.mods || [];
   const line = (m) => {
     const tag = MOD_TAGS.find((t) => t === m.kind || (m.tags || []).includes(t));
-    return h("div", { class: `tt-mod${m.kind === "implicit" ? " implicit" : ""}${tag ? " " + tag : ""}`, title: [m.affix, m.tier ? `tier ${m.tier}` : null].filter(Boolean).join(" · ") || null, text: m.text });
+    const mark = m.kind === "explicit" ? marks[m.text] : null;
+    const hi = mark && mark.grade ? ` hi-${mark.grade}` : "";
+    return h("div", { class: `tt-mod${m.kind === "implicit" ? " implicit" : ""}${tag ? " " + tag : ""}${hi}`,
+      title: mark ? mark.label : [m.affix, m.tier ? `tier ${m.tier}` : null].filter(Boolean).join(" · ") || null, text: m.text });
   };
   const enchants = mods.filter((m) => m.kind === "enchant" || m.kind === "rune");
   const implicits = mods.filter((m) => m.kind === "implicit");
@@ -1267,6 +1272,25 @@ function stashTooltip(it, kicker) {
       h("div", { class: "tt-name", text: it.name || it.base || "?" }),
       showBase ? h("div", { class: "tt-name", text: it.base }) : null),
     groups.length ? h("div", { class: "tt-body" }, groups.map((g, i) => [i ? h("div", { class: "tt-sep" }) : null, g])) : null);
+}
+
+const MARKET_VI = {
+  sell: ["ok", "Đáng treo market"], check_price: ["warn", "Nên check giá"], low: ["muted", "Giá trị thấp"],
+  unknown: ["muted", "Chưa đánh giá được"],
+};
+
+// Sell verdict and craft ideas under a stash tooltip (appraise.for_ui). No prices: a hint to check trade.
+function marketBox(v) {
+  if (!v) return null;
+  if (v.error) return h("div", { class: "faint small", text: `Không đánh giá tier được: ${v.error}` });
+  const [cls, label] = MARKET_VI[v.verdict.level] || ["muted", v.verdict.level];
+  const open = v.open ? [v.open.prefix ? `${v.open.prefix} prefix` : null, v.open.suffix ? `${v.open.suffix} suffix` : null].filter(Boolean) : [];
+  return h("div", { class: "market-box" },
+    h("div", { class: "row" }, h("span", { class: `pill ${cls}`, text: label }),
+      h("span", { class: "faint small", text: v.verdict.why })),
+    open.length ? h("div", { class: "small", text: `Còn trống: ${open.join(", ")}` }) : null,
+    (v.craft || []).length ? h("ul", { class: "craft-list small" }, v.craft.map((c) => h("li", { text: c }))) : null,
+    h("div", { class: "faint small", text: "★ tier cao nhất base roll được · ☆ tier thứ hai · di chuột vào dòng để xem tier. Không có giá: kiểm tra trên trade." }));
 }
 
 function renderStash() {
@@ -1500,7 +1524,7 @@ function drawDetail() {
     try { await fn(); if (msg) toast(msg); await selectItem(d.id); loadStashList(true); refreshCountsQuiet(); }
     catch (e) { toast(e.message, true); }
   };
-  const parts = [stashTooltip(d, `${STATUS_VI[d.status] || d.status}${d.tab ? " · " + d.tab : ""}`)];
+  const parts = [stashTooltip(d, `${STATUS_VI[d.status] || d.status}${d.tab ? " · " + d.tab : ""}`, d.value), marketBox(d.value)];
   if (d.status === "pending") {
     const choices = [["distinct", "Là món khác, giữ cả hai"], ["same", "Là cùng một món, bỏ bản này"]];
     if (d.review_reason === "changed") choices.push(["replace", "Bản mới của món cũ (cất món cũ)"]);
@@ -1645,8 +1669,8 @@ function pastePanel() {
     try {
       const p = await api("stash_preview", ta.value);
       const would = p.would || {};
-      out.replaceChildren(h("div", { class: "paste-preview" }, stashTooltip({ ...p.item, mods: [...(p.item.implicits || []).map((t) => ({ text: t, kind: "implicit" })), ...(p.item.runes || []).map((t) => ({ text: t, kind: "rune" })), ...(p.item.explicits || []).map((t) => ({ text: t, kind: "explicit" }))] }, "Xem trước"),
-        h("div", {},
+      out.replaceChildren(h("div", { class: "paste-preview" }, stashTooltip({ ...p.item, mods: [...(p.item.implicits || []).map((t) => ({ text: t, kind: "implicit" })), ...(p.item.runes || []).map((t) => ({ text: t, kind: "rune" })), ...(p.item.explicits || []).map((t) => ({ text: t, kind: "explicit" }))] }, "Xem trước", p.value),
+        h("div", {}, marketBox(p.value),
           h("div", { class: "small", text: would.action === "add" ? "Sẽ thêm vào kho." : would.action === "review" ? `Sẽ lưu và chờ xem lại: ${REVIEW_VI[would.reason] || would.reason}` : would.action === "already" ? "Món này đã có trong kho." : "Không phải trang bị: sẽ không lưu." }),
           (p.item.slots || []).length ? h("div", { class: "faint small", text: `Ô: ${p.item.slots.filter((s) => !s.endsWith("Swap")).map(slotName).join(", ")}` }) : null,
           (p.item.warnings || []).length ? h("div", { class: "faint small", text: `Lưu ý: ${p.item.warnings.join(", ")}` }) : null,
