@@ -1,7 +1,7 @@
 diff --git a/POB/Classes/ImportTab.lua b/POB/Classes/ImportTab.lua
 --- a/POB/Classes/ImportTab.lua
 +++ b/POB/Classes/ImportTab.lua
-@@ -827,6 +827,7 @@
+@@ -827,6 +827,7 @@ function ImportTabClass:DownloadItems()
  end
  
  function ImportTabClass:ImportQuestRewardConfig(questStats)
@@ -9,7 +9,7 @@ diff --git a/POB/Classes/ImportTab.lua b/POB/Classes/ImportTab.lua
  	local configTab = self.build.configTab
  
  	-- Reduce a stat line to a numberless key + value (e.g. "+30 to [Spirit|Spirit]" -> "+# to spirit", 30)
-@@ -849,25 +850,19 @@
+@@ -849,25 +850,19 @@ function ImportTabClass:ImportQuestRewardConfig(questStats)
  		end
  	end
  
@@ -48,7 +48,7 @@ diff --git a/POB/Classes/ImportTab.lua b/POB/Classes/ImportTab.lua
  
  	local function splitLine(text)
  		local out = {}
-@@ -892,11 +887,17 @@
+@@ -892,11 +887,17 @@ function ImportTabClass:ImportQuestRewardConfig(questStats)
  	end
  
  	for _, quest in ipairs(data.questRewards) do
@@ -69,12 +69,42 @@ diff --git a/POB/Classes/ImportTab.lua b/POB/Classes/ImportTab.lua
  					configTab.input[var] = matches
  					updated = true
  				end
-@@ -1030,6 +1031,26 @@
- 		socketGroup.gemList[1] and socketGroup.gemList[1].skillId or "",
- 		table.concat(gemNameParts, SOCKET_GROUP_REIMPORT_KEY_SEPARATOR),
+@@ -1002,16 +1003,22 @@ function ImportTabClass:ImportPassiveTreeAndJewels(charData)
+ 	self.build.configTab:UpdateLevel()
+ 	self.build.controls.characterLevel:SetText(charData.level)
+ 	self.build:EstimatePlayerProgress()
+-	local resistancePenaltyIndex = 7
+-	if self.build.Act then -- Estimate resistance penalty setting based on act progression estimate
+-		if type(self.build.Act) == "string" and self.build.Act == "Endgame" then resistancePenaltyIndex = 7
+-		elseif type(self.build.Act) == "number" then
+-			if self.build.Act > 6 then resistancePenaltyIndex = 7
+-			elseif self.build.Act < 1 then resistancePenaltyIndex = 1
+-			else resistancePenaltyIndex = self.build.Act end
+-		end
++	-- The penalty follows the estimated act only while nobody changed it: a value the player picked
++	-- (neither the default nor the last estimate) is kept. The estimate is "Act 5" or "Endgame", a
++	-- string. The last estimate is kept as a string: Save leaves out a number 0 (Act 1).
++	local configTab = self.build.configTab
++	local penaltyControl = configTab.varControls["resistancePenalty"]
++	local chosenPenalty = configTab.input.resistancePenalty
++	if chosenPenalty == nil or chosenPenalty == configTab:GetDefaultState("resistancePenalty", "number")
++		or tostring(chosenPenalty) == configTab.input.resistancePenaltyEstimate then
++		local act = self.build.Act
++		if type(act) == "string" then act = act == "Endgame" and 7 or tonumber(act:match("^Act (%d+)$")) end
++		local resistancePenaltyIndex = type(act) == "number" and math.min(math.max(act, 1), 7) or 7
++		penaltyControl:SetSel(resistancePenaltyIndex, true)
++		configTab.input.resistancePenalty = penaltyControl.list[resistancePenaltyIndex].val
++		configTab.input.resistancePenaltyEstimate = tostring(configTab.input.resistancePenalty)
++		configTab:BuildModList()
+ 	end
+-	self.build.configTab.varControls["resistancePenalty"]:SetSel(resistancePenaltyIndex)
+ 	self.build.buildFlag = true
+ 	main:SetWindowTitleSubtext(string.format("%s (%s, %s, %s)", self.build.buildName, charData.name, charData.class, charData.league))
+ end
+@@ -1032,6 +1039,26 @@ local function getSocketGroupReimportKey(socketGroup)
  	}, SOCKET_GROUP_REIMPORT_KEY_SEPARATOR)
-+end
-+
+ end
+ 
 +local function uniqueSocketGroupsByActiveGem(groups)
 +	local byGem = { }
 +	for _, group in ipairs(groups) do
@@ -93,10 +123,12 @@ diff --git a/POB/Classes/ImportTab.lua b/POB/Classes/ImportTab.lua
 +		end
 +	end
 +	return byGem
- end
- 
++end
++
  local function snapshotSocketGroupReimportState(socketGroup, isMainGroup)
-@@ -1132,9 +1153,11 @@
+ 	local gemStates = { }
+ 	for gemIndex, gem in ipairs(socketGroup.gemList) do
+@@ -1132,9 +1159,11 @@ function ImportTabClass:ImportItemsAndSkills(charData)
  	local mainSkillEmpty = #self.build.skillsTab.socketGroupList == 0
  	local skillOrder
  	local preservedSocketGroupStateByKey
@@ -108,7 +140,7 @@ diff --git a/POB/Classes/ImportTab.lua b/POB/Classes/ImportTab.lua
  		for _, socketGroup in ipairs(self.build.skillsTab.socketGroupList) do
  			for _, gem in ipairs(socketGroup.gemList) do
  				if gem.grantedEffect and not gem.grantedEffect.support then
-@@ -1363,6 +1386,15 @@
+@@ -1363,6 +1392,15 @@ function ImportTabClass:ImportItemsAndSkills(charData)
  		end)
  	end
  	if preservedSocketGroupStateByKey then
@@ -124,7 +156,7 @@ diff --git a/POB/Classes/ImportTab.lua b/POB/Classes/ImportTab.lua
  		local restoredMainSocketGroup
  		for index, socketGroup in ipairs(self.build.skillsTab.socketGroupList) do
  			local stateList = preservedSocketGroupStateByKey[getSocketGroupReimportKey(socketGroup)]
-@@ -1395,6 +1427,7 @@
+@@ -1395,6 +1433,7 @@ function ImportTabClass:ImportItemsAndSkills(charData)
  	if mainSkillEmpty then
  		self.build.mainSocketGroup = self:GuessMainSocketGroup()
  	end
@@ -135,7 +167,7 @@ diff --git a/POB/Classes/ImportTab.lua b/POB/Classes/ImportTab.lua
 diff --git a/POB/Modules/Build.lua b/POB/Modules/Build.lua
 --- a/POB/Modules/Build.lua
 +++ b/POB/Modules/Build.lua
-@@ -1194,6 +1194,7 @@
+@@ -1194,6 +1194,7 @@ function buildMode:Save(xml)
  		className = self.spec.curClassName,
  		ascendClassName = self.spec.curAscendClassName,
  		mainSocketGroup = tostring(self.mainSocketGroup),

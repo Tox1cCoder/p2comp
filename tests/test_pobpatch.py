@@ -17,7 +17,7 @@ def no_pob_window(monkeypatch):
 
 
 def make_pob(base: Path, version: str = "0.26.0", fixes: tuple[str, ...] = ("quest_rewards", "skill_weapon_set",
-             "stats_weapon_set")) -> Path:
+             "stats_weapon_set", "resistance_penalty")) -> Path:
     """A PoB folder whose two patched files hold the markers of the given fixes."""
     base.mkdir(parents=True, exist_ok=True)
     write_manifest(base, version)
@@ -97,7 +97,7 @@ def test_the_patch_is_found_in_the_source_checkout():
 def test_some_fixes_is_partial(tmp_path):
     out = pobpatch.status(make_pob(tmp_path / "pob", fixes=("quest_rewards",)))
     assert out["state"] == "partial"
-    assert [f["id"] for f in out["fixes"] if not f["applied"]] == ["skill_weapon_set", "stats_weapon_set"]
+    assert [f["id"] for f in out["fixes"] if not f["applied"]] == ["skill_weapon_set", "stats_weapon_set", "resistance_penalty"]
 
 
 def test_unreadable_file_is_reported_not_guessed(tmp_path):
@@ -105,7 +105,7 @@ def test_unreadable_file_is_reported_not_guessed(tmp_path):
     (pob / "Modules" / "Build.lua").unlink()
     out = pobpatch.status(pob)
     assert out["state"] == "partial"
-    assert [f["applied"] for f in out["fixes"]] == [True, True, None]
+    assert [f["applied"] for f in out["fixes"]] == [True, True, None, True]
     assert len(out["errors"]) == 1 and "Modules/Build.lua" in out["errors"][0]
 
 
@@ -128,7 +128,7 @@ def test_no_pob_folder():
 def test_the_real_patch_parses():
     files = pobpatch.parse_patch(PATCH.read_text(encoding="utf-8"))
     assert [rel for rel, _ in files] == ["Classes/ImportTab.lua", "Modules/Build.lua"]
-    assert [len(h) for _, h in files] == [7, 1]
+    assert [len(h) for _, h in files] == [8, 1]
     build = files[1][1][0]
     assert build.old_start == 1194 and len(build.new) == len(build.old) + 1
 
@@ -154,7 +154,7 @@ def test_apply_keeps_crlf_and_revert_restores_every_byte(tmp_path):
 
     out = pobpatch.apply_patch(pob, PATCH)
     assert out["changed"] is True and out["status"]["state"] == "applied" and out["pob_running"] is False
-    assert out["files"] == [{"file": "Classes/ImportTab.lua", "changed": 7, "already": 0},
+    assert out["files"] == [{"file": "Classes/ImportTab.lua", "changed": 8, "already": 0},
                             {"file": "Modules/Build.lua", "changed": 1, "already": 0}]
     for rel, data in file_bytes(pob).items():
         assert data.count(b"\r\n") == data.count(b"\n"), rel  # no bare LF from the LF patch
@@ -162,7 +162,7 @@ def test_apply_keeps_crlf_and_revert_restores_every_byte(tmp_path):
     assert not list(pob.rglob("*.poe2c-tmp"))
 
     again = pobpatch.apply_patch(pob, PATCH)
-    assert again["changed"] is False and [f["already"] for f in again["files"]] == [7, 1]
+    assert again["changed"] is False and [f["already"] for f in again["files"]] == [8, 1]
 
     back = pobpatch.apply_patch(pob, PATCH, reverse=True)
     assert back["changed"] is True and back["status"]["state"] == "missing"
@@ -254,7 +254,7 @@ def test_the_patch_round_trips_on_the_local_pob(tmp_path):
         (pob / rel).parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(LOCAL_POB / rel, pob / rel)
     before = file_bytes(pob)
-    if pobpatch.status(pob)["state"] == "applied":
+    if pobpatch.status(pob)["state"] != "missing":  # patched, or patched before a fix was added
         pobpatch.apply_patch(pob, PATCH, reverse=True)
         assert pobpatch.status(pob)["state"] == "missing"
         before = file_bytes(pob)

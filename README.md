@@ -160,8 +160,15 @@ engine against the PoB app after a PoB update:
 .venv\Scripts\python tools\pob_probe.py "POB\Builds\<save>.xml" --record
 ```
 
-For a portable PoB 0.26.0 install in `POB\`, this patch preserves quest rewards when the API omits
-them and keeps a skill's weapon set when its supports change. Apply it from the repo root and reopen PoB.
+For a portable PoB 0.26.0 install in `POB\`, this patch:
+- preserves quest rewards when the API omits them;
+- keeps a skill's weapon set when its supports change;
+- records in the save the weapon set PoB calculates stats for;
+- stops a character import from resetting the elemental resistance penalty. PoB sets it from an act
+  it estimates from passive points, and read that estimate wrong, so every import set Endgame (−60%).
+  The penalty now follows the estimated act only until the player picks a value, which is then kept.
+
+On a PoB folder that has none of it yet, apply it from the repo root and reopen PoB.
 
 ```powershell
 git apply tools/patches/pob-0.26.0-import-and-spirit.patch
@@ -184,6 +191,14 @@ the patch file, so the button works without the repo.
 PoB's files are not in git, so each PC needs the patch, and a PoB update overwrites it. **Settings →
 Bản vá PoB** shows which fixes the PoB folder carries. The sidebar warns when the patch is missing.
 `get_status` reports the same as `pob_patch`.
+
+PoB's update check treats the patched files as damaged and downloads the originals again, then shows
+**Update Ready** even when the version is the same. Applying that update removes the patch: press
+**Vá PoB** again afterwards.
+
+The import cannot know which weapon set a skill uses in game. A new skill starts in every set, and
+PoB clears only the sets where the equipped weapon cannot use it. Set the weapon sets in PoB's
+Skills tab once; later imports keep them.
 
 ### Campaign progress
 

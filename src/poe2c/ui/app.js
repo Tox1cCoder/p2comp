@@ -1086,6 +1086,7 @@ const POB_PATCH_FIXES = {
   quest_rewards: "Import giữ phần thưởng quest khi API không gửi",
   skill_weapon_set: "Skill giữ bộ vũ khí khi đổi support",
   stats_weapon_set: "File save ghi bộ vũ khí PoB dùng để tính chỉ số",
+  resistance_penalty: "Import giữ mức trừ kháng (Act) bạn đã chọn",
 };
 
 // btn: settingsBody's button maker (disables the button while it runs, toasts errors).

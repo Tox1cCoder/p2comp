@@ -33,6 +33,8 @@ FIXES: tuple[tuple[str, str, str, str], ...] = (
      "Classes/ImportTab.lua", "local function uniqueSocketGroupsByActiveGem(groups)"),
     ("stats_weapon_set", "Saves record the weapon set PoB calculates stats for",
      "Modules/Build.lua", "statsWeaponSet = self.calcsTab.mainEnv.weaponSet"),
+    ("resistance_penalty", "Import keeps the resistance penalty the player chose",
+     "Classes/ImportTab.lua", "configTab.input.resistancePenaltyEstimate = tostring(configTab.input.resistancePenalty)"),
 )
 
 APPLY_HOW = "Settings → Bản vá PoB → Vá PoB in the window, or `poe2c pob-patch --apply`"
