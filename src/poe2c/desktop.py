@@ -25,7 +25,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 from . import (army, battlefield, builds, campaign, campaign_log, character, cleanup, clipboard_win, compare, db, evaluator, gamedata, guidehtml,
-               itemtext, optimizer, passivemap, pobapp, pobfile, stash)
+               itemtext, optimizer, passivemap, pobapp, pobfile, pobpatch, stash)
 
 APP_TITLE = "PoE2 Companion"
 BUILD_FILE_TYPES = ("Build guide (*.zip;*.build)", "All files (*.*)")
@@ -73,7 +73,8 @@ class Api:
     def overview(self, level: int | None = None, build: str | int | None = None, sync: bool = True) -> dict[str, Any]:
         """Settings, builds, the character (after syncing new PoB saves) and the guide comparison."""
         def run(conn):
-            out: dict[str, Any] = {"settings": character.settings(conn), "builds": builds.list_builds(conn)}
+            out: dict[str, Any] = {"settings": character.settings(conn), "builds": builds.list_builds(conn),
+                                   "pob_patch": pobpatch.status(evaluator.find_pob_dir(conn))}
             try:
                 out["character"] = character.character_view(conn, sync=sync)
             except LookupError as e:
@@ -133,6 +134,7 @@ class Api:
             exe = pobapp.find_exe(conn)
             return {**character.settings(conn), "game_data": gamedata.status(conn), "database": str(db.db_path()),
                     "pob_exe": str(exe) if exe else None,
+                    "pob_patch": pobpatch.status(evaluator.find_pob_dir(conn)),
                     "builds": builds.list_builds(conn),
                     "snapshots": conn.execute("SELECT count(*) FROM character_snapshots").fetchone()[0]}
         return _call(run)

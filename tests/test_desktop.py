@@ -232,6 +232,9 @@ def test_without_path_of_building(conn, monkeypatch):
     assert not view["result"].get("proposals")
     status = call("get_status")
     assert status["engine"]["available"] is False and status["stash"]["leagues"]
+    assert status["pob_patch"]["state"] == "no_pob"
+    assert api.settings()["pob_patch"]["state"] == "no_pob"
+    assert api.overview(sync=False)["pob_patch"]["state"] == "no_pob"
 
 
 def test_engine_check_is_shown_only_for_the_engine_it_checked(conn):
