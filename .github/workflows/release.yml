@@ -1,0 +1,55 @@
+# Push a tag vX.Y.Z (the version in pyproject.toml) to test, build the portable app and publish
+# it as a GitHub Release: PoE2Companion-vX.Y.Z-win64.zip plus its SHA-256.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    uses: ./.github/workflows/ci.yml
+
+  build:
+    name: Build and publish
+    needs: test
+    runs-on: windows-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write  # create the release
+    steps:
+      - uses: actions/checkout@v5
+      - uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+
+      - name: Tag matches the project version
+        shell: pwsh
+        run: |
+          $version = (Select-String -Path pyproject.toml -Pattern '^version = "(.+)"').Matches[0].Groups[1].Value
+          if ("v$version" -ne $env:GITHUB_REF_NAME) { throw "Tag $env:GITHUB_REF_NAME does not match pyproject.toml version $version" }
+
+      - run: uv sync --locked --python 3.14
+
+      # Builds dist\, then checks the command line and opens the window once (--self-test).
+      - name: Build
+        shell: pwsh
+        run: .\build.ps1 -Test
+
+      - name: Package
+        shell: pwsh
+        run: |
+          $zip = "PoE2Companion-$env:GITHUB_REF_NAME-win64.zip"
+          Compress-Archive -Path dist\* -DestinationPath $zip
+          $hash = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower()
+          "$hash  $zip" | Set-Content -Encoding ascii "$zip.sha256"
+          "ZIP=$zip" >> $env:GITHUB_ENV
+
+      - name: Publish release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create $env:GITHUB_REF_NAME $env:ZIP "$env:ZIP.sha256" --title "PoE2 Companion $env:GITHUB_REF_NAME" --generate-notes --verify-tag

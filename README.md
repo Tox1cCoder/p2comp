@@ -47,6 +47,14 @@ and the window's helpers stop when you close it.
 
 ## Installation
 
+### Download
+
+Each [GitHub Release](https://github.com/Tox1cCoder/p2comp/releases) has
+`PoE2Companion-vX.Y.Z-win64.zip`: unzip it anywhere and run `PoE2Companion.exe`. No Python needed.
+The executables are not code-signed, so Windows SmartScreen may warn on first launch
+("More info" → "Run anyway"). `.sha256` next to the zip holds its checksum
+(`Get-FileHash <zip>` to compare).
+
 ### From source
 
 ```powershell
@@ -329,6 +337,14 @@ The window and the MCP server call the same service functions. Each call opens i
 Long work runs outside the UI thread, either in pywebview bridge threads or in the PoB worker process.
 
 ## Development
+
+**CI/CD (GitHub Actions):**
+- `ci.yml` runs the tests on Windows for every push to `main` and every pull request.
+- `release.yml` runs when a tag `vX.Y.Z` is pushed. It runs the tests, `build.ps1 -Test`, and publishes the
+  zip as a GitHub Release.
+
+To release: raise `version` in `pyproject.toml`, commit, then `git tag v0.2.0` and `git push origin v0.2.0`.
+The tag must match the version, or the workflow stops.
 
 ```powershell
 uv sync                     # includes the dev group (pytest, PyInstaller)
