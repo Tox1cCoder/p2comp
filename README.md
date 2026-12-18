@@ -135,6 +135,17 @@ them and keeps a skill's weapon set when its supports change. Apply it from the 
 git apply tools/patches/pob-0.26.0-import-and-spirit.patch
 ```
 
+For PoB installed elsewhere (e.g. `%APPDATA%\Path of Building Community (PoE2)`), run this inside
+the PoB folder instead:
+
+```powershell
+git apply -p2 "<repo>\tools\patches\pob-0.26.0-import-and-spirit.patch"
+```
+
+PoB's files are not in git, so each PC needs the patch, and a PoB update overwrites it. **Settings →
+Bản vá PoB** shows which fixes the PoB folder carries and the command for that folder. The sidebar
+warns when the patch is missing. `get_status` reports the same as `pob_patch`.
+
 ### Campaign progress
 
 Progress is compared with a versioned catalog in `src/poe2c/campaign_data/`. The catalog describes patch

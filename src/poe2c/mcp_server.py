@@ -10,7 +10,7 @@ from typing import Any
 from mcp.server.mcpserver import MCPServer
 from mcp_types import ToolAnnotations
 
-from . import battlefield_mcp, builds, campaign, campaign_mcp, compare, db, evaluator, gamedata, itemtext, optimizer, passivemap, pobfile, stash
+from . import battlefield_mcp, builds, campaign, campaign_mcp, compare, db, evaluator, gamedata, itemtext, optimizer, passivemap, pobfile, pobpatch, stash
 from . import character as character_mod
 
 INSTRUCTIONS = """\
@@ -298,7 +298,8 @@ def get_status() -> dict[str, Any]:
     """Where data is stored, which game data version is loaded, the followed character and PoB
     folder, how many builds and snapshots exist, the stash per league (counts, revision, when the
     player confirmed it complete), whether Path of Building's calculation engine is usable,
-    recent optimisation runs, and campaign progress (`campaign`: catalog patch and coverage,
+    whether PoB carries this app's patch (`pob_patch`: state applied | partial | missing | no_pob, per
+    fix, and the command to apply it), recent optimisation runs, and campaign progress (`campaign`: catalog patch and coverage,
     tracked characters, Client.txt files read and play sessions not yet assigned)."""
     with closing(_conn()) as conn:
         try:
@@ -318,6 +319,7 @@ def get_status() -> dict[str, Any]:
                       "clipboard_scan_running": dict(scan) if scan else None,
                       "note": "clipboard scanning is started by the player in the desktop app, never from here"},
             "engine": {k: eng.get(k) for k in ("available", "reason", "version", "engine_version", "pob_dir", "verified")},
+            "pob_patch": pobpatch.status(Path(eng["pob_dir"]) if eng.get("pob_dir") else None),
             "optimizer": optimizer.status(conn),
             "campaign": _campaign_status(conn),
         }
