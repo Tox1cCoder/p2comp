@@ -35,7 +35,8 @@ COMMON = dict(
     hookspath=[str(ROOT / "packaging" / "hooks")],  # see the comments in those hooks
     pathex=[str(SRC)],
     datas=[(str(SRC / "poe2c" / "ui"), "poe2c/ui"), (str(SRC / "poe2c" / "lua"), "poe2c/lua"),
-           (str(SRC / "poe2c" / "campaign_data"), "poe2c/campaign_data")],  # versioned campaign catalog (JSON)
+           (str(SRC / "poe2c" / "campaign_data"), "poe2c/campaign_data"),  # versioned campaign catalog (JSON)
+           (str(ROOT / "tools" / "patches"), "poe2c/patches")],  # the PoB patch, for Settings → Vá PoB
     excludes=["tkinter", "_tkinter", "test", "idlelib", "turtledemo", "pydoc_data", "lib2to3", "pytest"],
     optimize=1,  # keeps docstrings: the MCP tool descriptions are docstrings
 )

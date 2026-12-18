@@ -118,7 +118,7 @@ Press **Bắt đầu quét**, then in PoE2 hover an item and press Ctrl+C.
 
 When a PoB (PoE2) folder is found (the one with `Launch.lua` and `lua51.dll`), comparisons are calculated by
 PoB's own Lua code in a separate headless process. PoB's window does not open, its login is never used,
-and its folder and saves are only read. Without PoB, the stash still works and items are compared line by
+and its folder and saves are only read (the one exception is the patch below, when the player applies it). Without PoB, the stash still works and items are compared line by
 line. The output is labelled as a text comparison, never as calculated numbers.
 
 The PoB worker uses about 540 MB while it calculates and exits after 2 minutes unused. To check the
@@ -135,16 +135,23 @@ them and keeps a skill's weapon set when its supports change. Apply it from the 
 git apply tools/patches/pob-0.26.0-import-and-spirit.patch
 ```
 
-For PoB installed elsewhere (e.g. `%APPDATA%\Path of Building Community (PoE2)`), run this inside
-the PoB folder instead:
+The easier way, for any PoB folder (portable or installed in `%APPDATA%\Path of Building Community (PoE2)`):
+**Settings → Bản vá PoB → Vá PoB**, or from the command line:
 
 ```powershell
-git apply -p2 "<repo>\tools\patches\pob-0.26.0-import-and-spirit.patch"
+poe2c pob-patch            # which fixes the PoB folder carries
+poe2c pob-patch --apply    # apply the patch (close PoB first, or restart it afterwards)
+poe2c pob-patch --revert   # take it out again
 ```
 
+The app applies the patch itself, without git: PoB's Lua files have CRLF line ends, which `git apply`
+rejects outside this repo. Every change is matched before a file is written, so a patch that does not
+fit the PoB version changes nothing; changes already in place are skipped. The packaged app carries
+the patch file, so the button works without the repo.
+
 PoB's files are not in git, so each PC needs the patch, and a PoB update overwrites it. **Settings →
-Bản vá PoB** shows which fixes the PoB folder carries and the command for that folder. The sidebar
-warns when the patch is missing. `get_status` reports the same as `pob_patch`.
+Bản vá PoB** shows which fixes the PoB folder carries. The sidebar warns when the patch is missing.
+`get_status` reports the same as `pob_patch`.
 
 ### Campaign progress
 

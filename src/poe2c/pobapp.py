@@ -53,10 +53,10 @@ def set_exe(conn: sqlite3.Connection, exe: Path) -> dict[str, Any]:
     return {"pob_exe": str(exe)}
 
 
-def _focus_running() -> bool:
-    """Bring an open PoB window to the front. Windows only; False when none is open."""
+def _find_window() -> int | None:
+    """The handle of an open PoB window. Windows only; None when none is open."""
     if sys.platform != "win32":
-        return False
+        return None
     user32 = ctypes.windll.user32
     found: list[int] = []
 
@@ -72,10 +72,21 @@ def _focus_running() -> bool:
         return True
 
     user32.EnumWindows(visit, None)
-    if not found:
+    return found[0] if found else None
+
+
+def is_running() -> bool:
+    return _find_window() is not None
+
+
+def _focus_running() -> bool:
+    """Bring an open PoB window to the front. False when none is open."""
+    hwnd = _find_window()
+    if hwnd is None:
         return False
-    user32.ShowWindow(found[0], 9)  # SW_RESTORE
-    user32.SetForegroundWindow(found[0])
+    user32 = ctypes.windll.user32
+    user32.ShowWindow(hwnd, 9)  # SW_RESTORE
+    user32.SetForegroundWindow(hwnd)
     return True
 
 

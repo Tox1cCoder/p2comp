@@ -1,18 +1,26 @@
+import json
+import shutil
 from pathlib import Path
 
-from poe2c import pobpatch
+import pytest
+
+from poe2c import cli, desktop, evaluator, pobapp, pobpatch
 
 REPO = Path(__file__).resolve().parent.parent
 PATCH = REPO / "tools" / "patches" / pobpatch.PATCH_NAME
+LOCAL_POB = REPO / "POB"
+
+
+@pytest.fixture(autouse=True)
+def no_pob_window(monkeypatch):
+    monkeypatch.setattr(pobapp, "is_running", lambda: False)
 
 
 def make_pob(base: Path, version: str = "0.26.0", fixes: tuple[str, ...] = ("quest_rewards", "skill_weapon_set",
              "stats_weapon_set")) -> Path:
     """A PoB folder whose two patched files hold the markers of the given fixes."""
     base.mkdir(parents=True, exist_ok=True)
-    (base / "manifest.xml").write_text(
-        f'<?xml version="1.0"?><PoBVersion><Version branch="master" number="{version}" platform="win32"/></PoBVersion>',
-        encoding="utf-8")
+    write_manifest(base, version)
     files: dict[str, list[str]] = {"Classes/ImportTab.lua": ["-- PoB"], "Modules/Build.lua": ["-- PoB"]}
     for fix_id, _label, rel, marker in pobpatch.FIXES:
         if fix_id in fixes:
@@ -21,6 +29,36 @@ def make_pob(base: Path, version: str = "0.26.0", fixes: tuple[str, ...] = ("que
         (base / rel).parent.mkdir(parents=True, exist_ok=True)
         (base / rel).write_text("\n".join(lines) + "\n", encoding="utf-8")
     return base
+
+
+def write_manifest(base: Path, version: str) -> None:
+    (base / "manifest.xml").write_text(
+        f'<?xml version="1.0"?><PoBVersion><Version branch="master" number="{version}" platform="win32"/></PoBVersion>',
+        encoding="utf-8")
+
+
+def unpatched_pob(base: Path, newline: str = "\r\n") -> Path:
+    """A PoB folder whose files hold exactly what the real patch expects, at its line numbers, with
+    PoB's CRLF line ends; the lines in between are filler."""
+    base.mkdir(parents=True, exist_ok=True)
+    write_manifest(base, "0.26.0")
+    for rel, hunks in pobpatch.parse_patch(PATCH.read_text(encoding="utf-8")):
+        lines: list[str] = []
+        for hunk in hunks:
+            while len(lines) < hunk.old_start - 1:
+                lines.append(f"-- filler {len(lines) + 1}")
+            lines.extend(hunk.old)
+        lines += ["-- end", ""]
+        (base / rel).parent.mkdir(parents=True, exist_ok=True)
+        (base / rel).write_bytes(newline.join(lines).encode("utf-8"))
+    return base
+
+
+def file_bytes(pob: Path) -> dict[str, bytes]:
+    return {rel: (pob / rel).read_bytes() for rel in ("Classes/ImportTab.lua", "Modules/Build.lua")}
+
+
+# ---------------------------------------------------------------- status
 
 
 def test_every_marker_is_a_line_the_patch_adds():
@@ -34,34 +72,32 @@ def test_every_marker_is_a_line_the_patch_adds():
 def test_patched_pob_is_applied(tmp_path):
     out = pobpatch.status(make_pob(tmp_path / "pob"))
     assert out["state"] == "applied" and out["pob_version"] == "0.26.0" and out["version_matches"]
-    assert all(f["applied"] for f in out["fixes"]) and "apply" not in out
+    assert all(f["applied"] for f in out["fixes"]) and "apply" not in out and "can_apply" not in out
 
 
 def test_updated_pob_without_the_patch_is_missing(tmp_path):
     pob = make_pob(tmp_path / "pob", version="0.27.0", fixes=())
     out = pobpatch.status(pob, PATCH)
     assert out["state"] == "missing" and out["version_matches"] is False
-    assert out["apply"] == {"cwd": str(pob), "command": f'git apply -p2 "{PATCH}"'}
+    assert out["can_apply"] is True and out["apply"] == pobpatch.APPLY_HOW
+
+
+def test_missing_patch_file_cannot_be_applied(tmp_path, monkeypatch):
+    monkeypatch.setattr(pobpatch, "find_patch_file", lambda: None)
+    out = pobpatch.status(make_pob(tmp_path / "pob", fixes=()))
+    assert out["can_apply"] is False and pobpatch.PATCH_NAME in out["apply"]
+    with pytest.raises(LookupError):
+        pobpatch.apply_patch(tmp_path / "pob")
+
+
+def test_the_patch_is_found_in_the_source_checkout():
+    assert pobpatch.find_patch_file() == PATCH
 
 
 def test_some_fixes_is_partial(tmp_path):
     out = pobpatch.status(make_pob(tmp_path / "pob", fixes=("quest_rewards",)))
     assert out["state"] == "partial"
     assert [f["id"] for f in out["fixes"] if not f["applied"]] == ["skill_weapon_set", "stats_weapon_set"]
-
-
-def test_portable_pob_in_the_repo_is_patched_from_the_repo_root(tmp_path):
-    repo = tmp_path / "repo"
-    (repo / "tools" / "patches").mkdir(parents=True)
-    (repo / "tools" / "patches" / pobpatch.PATCH_NAME).write_text("", encoding="utf-8")
-    pob = make_pob(repo / "POB", fixes=())
-    out = pobpatch.status(pob)
-    assert out["apply"] == {"cwd": str(repo), "command": f"git apply tools/patches/{pobpatch.PATCH_NAME}"}
-
-
-def test_unknown_patch_location_shows_a_placeholder(tmp_path):
-    cmd = pobpatch.apply_command(tmp_path / "pob", None)
-    assert cmd["command"] == rf'git apply -p2 "<repo>\tools\patches\{pobpatch.PATCH_NAME}"'
 
 
 def test_unreadable_file_is_reported_not_guessed(tmp_path):
@@ -82,3 +118,200 @@ def test_missing_manifest_gives_no_version(tmp_path):
 
 def test_no_pob_folder():
     assert pobpatch.status(None)["state"] == "no_pob"
+    with pytest.raises(LookupError):
+        pobpatch.apply_patch(None)
+
+
+# ---------------------------------------------------------------- reading the patch
+
+
+def test_the_real_patch_parses():
+    files = pobpatch.parse_patch(PATCH.read_text(encoding="utf-8"))
+    assert [rel for rel, _ in files] == ["Classes/ImportTab.lua", "Modules/Build.lua"]
+    assert [len(h) for _, h in files] == [7, 1]
+    build = files[1][1][0]
+    assert build.old_start == 1194 and len(build.new) == len(build.old) + 1
+
+
+@pytest.mark.parametrize("path", ["b/../Classes/x.lua", "b/POB/../../x.lua", "b/POB/C:/x.lua", "POB/x.lua", "b/POB/"])
+def test_paths_outside_the_pob_folder_are_refused(path):
+    with pytest.raises(pobpatch.PatchError):
+        pobpatch.parse_patch(f"--- a/{path}\n+++ {path}\n@@ -1,1 +1,1 @@\n-a\n+b\n")
+
+
+def test_a_truncated_hunk_is_refused():
+    with pytest.raises(pobpatch.PatchError):
+        pobpatch.parse_patch("--- a/POB/x.lua\n+++ b/POB/x.lua\n@@ -1,3 +1,3 @@\n a\n-b\n")
+
+
+# ---------------------------------------------------------------- applying
+
+
+def test_apply_keeps_crlf_and_revert_restores_every_byte(tmp_path):
+    pob = unpatched_pob(tmp_path / "pob")
+    before = file_bytes(pob)
+    assert pobpatch.status(pob)["state"] == "missing"
+
+    out = pobpatch.apply_patch(pob, PATCH)
+    assert out["changed"] is True and out["status"]["state"] == "applied" and out["pob_running"] is False
+    assert out["files"] == [{"file": "Classes/ImportTab.lua", "changed": 7, "already": 0},
+                            {"file": "Modules/Build.lua", "changed": 1, "already": 0}]
+    for rel, data in file_bytes(pob).items():
+        assert data.count(b"\r\n") == data.count(b"\n"), rel  # no bare LF from the LF patch
+        assert data != before[rel]
+    assert not list(pob.rglob("*.poe2c-tmp"))
+
+    again = pobpatch.apply_patch(pob, PATCH)
+    assert again["changed"] is False and [f["already"] for f in again["files"]] == [7, 1]
+
+    back = pobpatch.apply_patch(pob, PATCH, reverse=True)
+    assert back["changed"] is True and back["status"]["state"] == "missing"
+    assert file_bytes(pob) == before
+
+
+def test_lf_files_stay_lf(tmp_path):
+    pob = unpatched_pob(tmp_path / "pob", newline="\n")
+    pobpatch.apply_patch(pob, PATCH)
+    assert all(b"\r" not in data for data in file_bytes(pob).values())
+
+
+def test_a_partial_patch_is_finished(tmp_path):
+    pob = unpatched_pob(tmp_path / "pob")
+    full = unpatched_pob(tmp_path / "full")
+    pobpatch.apply_patch(full, PATCH)
+    shutil.copyfile(full / "Modules" / "Build.lua", pob / "Modules" / "Build.lua")  # one file already patched
+    assert pobpatch.status(pob)["state"] == "partial"
+    out = pobpatch.apply_patch(pob, PATCH)
+    assert out["files"][1] == {"file": "Modules/Build.lua", "changed": 0, "already": 1}
+    assert out["status"]["state"] == "applied" and file_bytes(pob) == file_bytes(full)
+
+
+def test_shifted_lines_still_apply(tmp_path):
+    pob = unpatched_pob(tmp_path / "pob")
+    path = pob / "Modules" / "Build.lua"
+    path.write_bytes(b"-- added by a newer PoB\r\n" * 5 + path.read_bytes())
+    assert pobpatch.apply_patch(pob, PATCH)["status"]["state"] == "applied"
+
+
+def test_a_pob_that_does_not_match_changes_nothing(tmp_path):
+    pob = unpatched_pob(tmp_path / "pob")
+    build = pob / "Modules" / "Build.lua"
+    build.write_bytes(build.read_bytes().replace(b"mainSocketGroup = tostring(self.mainSocketGroup),",
+                                                 b"mainSocketGroup = self.mainSocketGroup,"))
+    before = file_bytes(pob)
+    with pytest.raises(pobpatch.PatchError, match="Modules/Build.lua"):
+        pobpatch.apply_patch(pob, PATCH)
+    assert file_bytes(pob) == before  # ImportTab.lua matched, but is not written either
+    assert not list(pob.rglob("*.poe2c-tmp"))
+
+
+def test_a_missing_file_changes_nothing(tmp_path):
+    pob = unpatched_pob(tmp_path / "pob")
+    (pob / "Modules" / "Build.lua").unlink()
+    before = (pob / "Classes" / "ImportTab.lua").read_bytes()
+    with pytest.raises(pobpatch.PatchError, match="cannot read Modules/Build.lua"):
+        pobpatch.apply_patch(pob, PATCH)
+    assert (pob / "Classes" / "ImportTab.lua").read_bytes() == before
+
+
+def test_a_patch_without_a_fix_marker_writes_nothing(tmp_path):
+    pob = make_pob(tmp_path / "pob", fixes=())
+    patch = tmp_path / "other.patch"
+    patch.write_text("--- a/POB/Modules/Build.lua\n+++ b/POB/Modules/Build.lua\n@@ -1,1 +1,2 @@\n -- PoB\n+-- other\n",
+                     encoding="utf-8")
+    before = file_bytes(pob)
+    with pytest.raises(pobpatch.PatchError, match="nothing was changed"):
+        pobpatch.apply_patch(pob, patch)
+    assert file_bytes(pob) == before
+
+
+def test_a_hunk_that_only_removes_its_last_lines(tmp_path):
+    # Its new text is the start of its old text: both match at the same line, and the longer one wins.
+    target = tmp_path / "Modules" / "Build.lua"
+    target.parent.mkdir(parents=True)
+    target.write_bytes(b"a\r\nb\r\nc\r\n")
+    patch = tmp_path / "cut.patch"
+    patch.write_text("--- a/POB/Modules/Build.lua\n+++ b/POB/Modules/Build.lua\n@@ -1,3 +1,2 @@\n a\n b\n-c\n",
+                     encoding="utf-8")
+    files = pobpatch.parse_patch(patch.read_text(encoding="utf-8"))
+    lines, _ = pobpatch._split(target.read_bytes())
+    out, changed, present = pobpatch._patch_file("Modules/Build.lua", lines, files[0][1], reverse=False)
+    assert out == ["a", "b", ""] and (changed, present) == (1, 0)
+    out2, changed2, present2 = pobpatch._patch_file("Modules/Build.lua", out, files[0][1], reverse=False)
+    assert out2 == out and (changed2, present2) == (0, 1)
+
+
+def test_a_running_pob_is_reported(tmp_path, monkeypatch):
+    monkeypatch.setattr(pobapp, "is_running", lambda: True)
+    assert pobpatch.apply_patch(unpatched_pob(tmp_path / "pob"), PATCH)["pob_running"] is True
+
+
+@pytest.mark.skipif(not (LOCAL_POB / "Classes" / "ImportTab.lua").is_file(), reason="no local PoB in POB\\")
+def test_the_patch_round_trips_on_the_local_pob(tmp_path):
+    """The real PoB files (CRLF): a copy is patched, reported applied, and reverted byte for byte."""
+    pob = tmp_path / "pob"
+    for rel in ("Classes/ImportTab.lua", "Modules/Build.lua", "manifest.xml"):
+        (pob / rel).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(LOCAL_POB / rel, pob / rel)
+    before = file_bytes(pob)
+    if pobpatch.status(pob)["state"] == "applied":
+        pobpatch.apply_patch(pob, PATCH, reverse=True)
+        assert pobpatch.status(pob)["state"] == "missing"
+        before = file_bytes(pob)
+    assert pobpatch.apply_patch(pob, PATCH)["status"]["state"] == "applied"
+    pobpatch.apply_patch(pob, PATCH, reverse=True)
+    assert file_bytes(pob) == before
+
+
+# ---------------------------------------------------------------- window and command line
+
+
+def test_settings_button_applies_and_restarts_idle_workers(conn, tmp_path, monkeypatch):
+    pob = unpatched_pob(tmp_path / "pob")
+    monkeypatch.setattr(evaluator, "find_pob_dir", lambda conn: pob)
+    closed = []
+    monkeypatch.setattr(evaluator.POOL, "close_all", lambda: closed.append(True))
+    api = desktop.Api()
+    assert api.settings()["pob_patch"]["can_apply"] is True
+    out = api.apply_pob_patch()
+    assert out["changed"] is True and out["status"]["state"] == "applied" and closed == [True]
+    assert api.settings()["pob_patch"]["state"] == "applied"
+    assert api.apply_pob_patch()["changed"] is False and closed == [True]
+
+
+def test_settings_button_reports_a_mismatch_as_an_error(conn, tmp_path, monkeypatch):
+    pob = make_pob(tmp_path / "pob", version="0.27.0", fixes=())
+    monkeypatch.setattr(evaluator, "find_pob_dir", lambda conn: pob)
+    out = desktop.Api().apply_pob_patch()
+    assert out["kind"] == "PatchError" and "nothing was changed" in out["error"]
+
+
+def test_command_line(conn, tmp_path, capsys):
+    pob = unpatched_pob(tmp_path / "pob")
+    assert cli.main(["pob-patch", "--pob-dir", str(pob)]) == 0
+    assert json.loads(capsys.readouterr().out)["state"] == "missing"
+    assert cli.main(["pob-patch", "--pob-dir", str(pob), "--apply"]) == 0
+    assert json.loads(capsys.readouterr().out)["status"]["state"] == "applied"
+    assert cli.main(["pob-patch", "--pob-dir", str(pob), "--revert"]) == 0
+    assert json.loads(capsys.readouterr().out)["status"]["state"] == "missing"
+    write_manifest(pob, "0.27.0")
+    (pob / "Modules" / "Build.lua").write_text("-- other\n", encoding="utf-8")
+    assert cli.main(["pob-patch", "--pob-dir", str(pob), "--apply"]) == 1
+    assert "does not match" in capsys.readouterr().err
+
+
+def test_a_write_failure_changes_nothing_and_leaves_no_temp_file(tmp_path, monkeypatch):
+    pob = unpatched_pob(tmp_path / "pob")
+    before = file_bytes(pob)
+    real = Path.write_bytes
+
+    def write_bytes(self, data):
+        if self.name == "Build.lua.poe2c-tmp":
+            real(self, data[:10])  # a partly written temporary file
+            raise PermissionError(13, "Access is denied")
+        return real(self, data)
+
+    monkeypatch.setattr(Path, "write_bytes", write_bytes)
+    with pytest.raises(pobpatch.PatchError, match="Access is denied"):
+        pobpatch.apply_patch(pob, PATCH)
+    assert file_bytes(pob) == before and not list(pob.rglob("*.poe2c-tmp"))

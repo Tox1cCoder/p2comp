@@ -152,6 +152,15 @@ class Api:
             return None
         return _call(character.configure, None, Path(picked[0]))
 
+    def apply_pob_patch(self) -> dict[str, Any]:
+        """Apply this app's patch to PoB's Lua files (the player pressed Vá PoB in Settings)."""
+        def run(conn):
+            out = pobpatch.apply_patch(evaluator.find_pob_dir(conn))
+            if out["changed"]:
+                evaluator.POOL.close_all()  # idle calculation workers loaded the old files: start fresh ones
+            return out
+        return _call(run)
+
     def open_pob(self) -> dict[str, Any]:
         return _call(pobapp.open_pob)
 

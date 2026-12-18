@@ -299,8 +299,9 @@ def get_status() -> dict[str, Any]:
     folder, how many builds and snapshots exist, the stash per league (counts, revision, when the
     player confirmed it complete), whether Path of Building's calculation engine is usable,
     whether PoB carries this app's patch (`pob_patch`: state applied | partial | missing | no_pob, per
-    fix, and the command to apply it), recent optimisation runs, and campaign progress (`campaign`: catalog patch and coverage,
-    tracked characters, Client.txt files read and play sessions not yet assigned)."""
+    fix, and `apply`: how the player applies it; this server never changes PoB's files), recent
+    optimisation runs, and campaign progress (`campaign`: catalog patch and coverage, tracked
+    characters, Client.txt files read and play sessions not yet assigned)."""
     with closing(_conn()) as conn:
         try:
             current = stash.current_league(conn)

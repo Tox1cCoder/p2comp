@@ -1088,7 +1088,8 @@ const POB_PATCH_FIXES = {
   stats_weapon_set: "File save ghi bộ vũ khí PoB dùng để tính chỉ số",
 };
 
-function pobPatchField(p) {
+// btn: settingsBody's button maker (disables the button while it runs, toasts errors).
+function pobPatchField(p, btn) {
   if (!p) return null;
   const [cls, label] = POB_PATCH_STATES[p.state] || ["muted", p.state];
   const fixMark = (f) => f.applied === true ? "✓" : f.applied === false ? "✗" : "?";
@@ -1100,12 +1101,16 @@ function pobPatchField(p) {
       (p.fixes || []).map((f) => h("div", { class: "small", text: `${fixMark(f)} ${POB_PATCH_FIXES[f.id] || f.label}` })),
       p.state !== "no_pob" && !p.version_matches ? h("div", { class: "warntext small",
         text: p.state === "applied" ? "PoB khác phiên bản bản vá, nhưng các chỗ sửa vẫn còn." :
-          "PoB khác phiên bản bản vá: lệnh dưới có thể không áp được, cần sửa bản vá cho PoB mới." }) : null,
+          "PoB khác phiên bản bản vá: có thể không vá được. Nếu không khớp, app không sửa file nào." }) : null,
       (p.errors || []).map((e) => h("div", { class: "warntext small", text: e })),
-      p.apply ? h("div", { style: "margin-top:6px" },
-        h("div", { class: "faint small", text: "Đóng PoB, mở terminal ở thư mục này, chạy lệnh, rồi mở lại PoB:" }),
-        h("div", { class: "path", text: p.apply.cwd }),
-        h("div", { class: "path", text: p.apply.command })) : null,
+      p.state === "missing" || p.state === "partial" ? h("div", { class: "row", style: "margin-top:6px" },
+        p.can_apply ? btn("Vá PoB", async () => {
+          const r = await api("apply_pob_patch");
+          toast(!r.changed ? "PoB đã có đủ bản vá" :
+            r.pob_running ? "Đã vá PoB. Khởi động lại PoB để dùng bản vá." : "Đã vá PoB");
+          render(); loadOverview(false, true);
+        }, "btn primary") : h("span", { class: "warntext small", text: "Không thấy file bản vá cạnh app." }),
+        h("span", { class: "faint small", text: "Sửa file Lua trong thư mục PoB. Nên đóng PoB trước, hoặc mở lại PoB sau khi vá." })) : null,
       h("div", { class: "faint small", text: "Cập nhật PoB sẽ ghi đè bản vá: kiểm tra lại mục này sau mỗi lần PoB tự cập nhật." })));
 }
 
@@ -1136,7 +1141,7 @@ function settingsBody(s) {
             h("span", { class: `pill ${s.pob_exe ? "ok" : "bad"}`, text: s.pob_exe ? "có" : "không thấy" }),
             btn("Chọn file…", async () => { const r = await api("choose_pob_exe"); if (r) { toast("Đã lưu"); render(); } }),
             h("span", { class: "faint small", text: "Dùng cho nút “Mở PoB” ở thanh trên." })))),
-      pobPatchField(s.pob_patch),
+      pobPatchField(s.pob_patch, btn),
       h("div", { class: "field" }, h("label", { text: "Import thủ công" }),
         h("div", {}, codeInput, h("div", { class: "row", style: "margin-top:6px" },
           btn("Import nhân vật", async () => {

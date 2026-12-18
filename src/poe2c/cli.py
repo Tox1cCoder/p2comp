@@ -64,6 +64,12 @@ def main(argv: list[str] | None = None) -> int:
     cl.add_argument("--keep-snapshots", type=int, metavar="N",
                     help="also delete character snapshots older than the newest N per character")
 
+    pp = sub.add_parser("pob-patch", help="whether PoB carries this app's patch; apply or remove it")
+    pp_how = pp.add_mutually_exclusive_group()
+    pp_how.add_argument("--apply", action="store_true", help="apply the patch to PoB's Lua files (close PoB first)")
+    pp_how.add_argument("--revert", action="store_true", help="take the patch out again")
+    pp.add_argument("--pob-dir", type=Path, help="PoB program folder (default: the one the app uses)")
+
     sub.add_parser("mcp", help="run the MCP server on stdio (started by Claude Code)")
     app = sub.add_parser("app", help="open the desktop window")
     app.add_argument("--debug", action="store_true", help="enable WebView2 developer tools")
@@ -117,6 +123,13 @@ def main(argv: list[str] | None = None) -> int:
                     _print(character.history(conn))
             elif args.cmd == "compare":
                 _print(character.compare(conn, args.build, args.level))
+            elif args.cmd == "pob-patch":
+                from . import evaluator, pobpatch
+                pob_dir = args.pob_dir or evaluator.find_pob_dir(conn)
+                if args.apply or args.revert:
+                    _print(pobpatch.apply_patch(pob_dir, reverse=args.revert))
+                else:
+                    _print(pobpatch.status(pob_dir))
         except (LookupError, ValueError, FileNotFoundError, OSError) as e:
             print(f"error: {e}", file=sys.stderr)
             return 1
