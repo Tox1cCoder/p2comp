@@ -405,23 +405,6 @@ class Api:
     def campaign_actions(self, scope_id: int) -> Any:
         return _call(campaign.actions, int(scope_id), 20)
 
-    # Screenshots: recognized locally; nothing is stored until the player confirms the fields.
-
-    def campaign_screen_status(self) -> dict[str, Any]:
-        from . import campaign_ocr
-        return campaign_ocr.engine_status()
-
-    def campaign_screen_recognize(self, scope_id: int, data_url: str, screen: str = "auto",
-                                  keep_image: bool = False) -> dict[str, Any]:
-        from . import campaign_ocr
-        return _call(lambda conn: campaign_ocr.recognize(conn, int(scope_id), data_url or "", screen or "auto",
-                                                         keep_image=bool(keep_image)))
-
-    def campaign_screen_confirm(self, scope_id: int, preview: dict[str, Any],
-                                observations: list[dict[str, Any]]) -> dict[str, Any]:
-        from . import campaign_ocr
-        return _call(campaign_ocr.confirm, int(scope_id), preview or {}, list(observations or []))
-
     # Client.txt: read only when the player asks (import) or while following is on.
 
     def campaign_log_discover(self) -> Any:

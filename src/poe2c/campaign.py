@@ -4,7 +4,8 @@ Progress is kept per profile, character and league (a scope) and compared with t
 scope's game patch (poe2c/campaign_data). Evidence comes from three places:
 - Client.txt events of the play sessions the player assigned to the scope (campaign_log). They only
   prove that an area loaded, plus level-up lines for the character level.
-- Observations the player confirmed: manual entries, corrections and screenshot results.
+- Observations the player confirmed: manual entries and corrections (and screenshot results kept from
+  versions that read screenshots).
 - The PoB quest configuration, when the player selects which enabled bonuses to record.
 campaign_progress turns the evidence into states, rewards and next actions; this module selects,
 filters and pages them. No result ever carries raw log lines, seeds or chat.
@@ -692,7 +693,7 @@ def _check_ids(ev: Evaluation, obs: dict[str, Any]) -> dict[str, Any]:
 
 def record(conn: sqlite3.Connection, scope_id: int, observations: list[dict[str, Any]], *, source: str = "manual",
            kind: str = "record", summary: str | None = None) -> dict[str, Any]:
-    """Store observations the player confirmed (manual entry or a reviewed screenshot) as one action."""
+    """Store observations the player confirmed (manual entry, a correction, PoB rewards) as one action."""
     if not observations:
         raise CampaignError("nothing to record")
     ev = evaluate(conn, scope_id)

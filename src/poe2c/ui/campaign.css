@@ -117,14 +117,7 @@
 .campaign .camp-hint { margin: 0 4px 4px 0; }
 .campaign .camp-hint-me { border-color: var(--accent-dim); color: var(--accent); }
 
-/* screenshots and manual entry */
-.campaign .camp-shot { display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-start; margin-top: 12px; }
-.campaign .camp-shot img { max-width: 320px; max-height: 200px; border: 1px solid var(--line); border-radius: 4px; object-fit: contain; background: #000; }
-.campaign .camp-preview { margin-top: 12px; overflow-x: auto; }
-.campaign .camp-preview select { max-width: 240px; display: block; margin-bottom: 4px; }
-.campaign .camp-preview input[type=text] { width: 120px; }
-.campaign tr.camp-need td { background: color-mix(in srgb, var(--warn) 10%, transparent); }
-.campaign tr.camp-need td:first-child { box-shadow: inset 3px 0 0 var(--warn); }
+/* manual entry */
 .campaign .camp-manual input[type=text] { min-width: 280px; }
 .campaign .camp-results { display: flex; flex-direction: column; gap: 2px; margin-top: 6px; max-height: 260px; overflow-y: auto; }
 .campaign .camp-pick {

@@ -4,7 +4,7 @@ Only touches things this project creates:
 - Python caches and build output inside the project folder (never `.venv/`, `POB/`, or `dist/`,
   which holds the built app);
 - temporary files and folders the app made in the system temp directory (PoB worker folders,
-  screenshots being read, the window's browser profile) whose owner process has ended;
+  screenshots left by older versions, the window's browser profile) whose owner process has ended;
 - the packaging cache that `build.ps1` keeps outside the project (rebuilt on the next build);
 - the SQLite database: merges the write-ahead log and reclaims free space;
 - optionally, old character snapshots beyond the newest N per character.

@@ -1,5 +1,9 @@
 # Campaign Progress Tracker (Tiến độ) — tiến độ triển khai
 
+> **2026-12-18:** đã gỡ phần nhận ảnh chụp (OCR, `campaign_ocr.py`) theo yêu cầu: Tiến độ chỉ còn
+> Client.txt, PoB và ghi nhận tay. Quan sát nguồn `screenshot` đã lưu trước đó vẫn được tính và hiển thị.
+> Các mục OCR bên dưới là lịch sử.
+
 Nhánh `feature/campaign-tracker`, worktree `../poe2c-campaign-tracker` (tách khỏi checkout chính và khỏi
 `feature/battlefield-optimizer`). Không commit/push khi chưa được yêu cầu. Tài liệu này được cập nhật
 liên tục để tiếp tục được sau khi mất ngữ cảnh.

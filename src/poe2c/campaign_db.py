@@ -45,7 +45,7 @@ CREATE TABLE IF NOT EXISTS campaign_actions(
 );
 CREATE INDEX IF NOT EXISTS campaign_actions_scope ON campaign_actions(scope_id, id);
 
--- Observations from screenshots, the player and PoB. Log events are not copied here: they are read
+-- Observations from the player and PoB (and screenshots, in older versions). Log events are not copied here: they are read
 -- from campaign_log_events of the sessions assigned to the scope. Undo sets revoked_at, never deletes.
 CREATE TABLE IF NOT EXISTS campaign_evidence(
     id              INTEGER PRIMARY KEY,

@@ -2,8 +2,8 @@
 /* ================================================================ campaign progress (Tiến độ)
 
    Inlined after app.js in the same <script>: uses its h(), api(), toast(), section(), empty(), fmt(),
-   ago(), state, render() and VIEWS. Every top-level name here starts with camp/CAMP. Catalog, log and
-   OCR text only ever reaches the page through h() / textContent. */
+   ago(), state, render() and VIEWS. Every top-level name here starts with camp/CAMP. Catalog and log
+   text only ever reaches the page through h() / textContent. */
 
 const CAMP_STATE_VI = {
   unknown: "Chưa rõ",
@@ -120,17 +120,11 @@ const CAMP_ACTION_VI = {
 const CAMP_RESTART_VI = {
   replaced: "file đã được thay mới, đọc lại từ đầu", truncated: "file bị cắt ngắn, đọc lại từ đầu",
 };
-// Screen codes of campaign_ocr.SCREENS.
-const CAMP_SCREENS = [
-  ["auto", "Tự nhận"], ["campaign_map", "Bản đồ chiến dịch"], ["quest_journal", "Nhật ký quest"],
-  ["rewards", "Phần thưởng vĩnh viễn"], ["battle_result", "Kết quả trận"],
-];
 const CAMP_TABS = [
   ["overview", "Tổng quan"], ["act", "Theo Act"], ["rewards", "Phần thưởng"],
   ["battles", "Conquerors"], ["log", "Log game"], ["record", "Ghi nhận"],
 ];
 const CAMP_PARENT = { missed: "overview", troops: "battles", timeline: "record" };
-const CAMP_IMAGE_MAX = 20 * 1024 * 1024;  // campaign_ocr.MAX_IMAGE_BYTES
 
 const campState = {
   // scopeId: the progress shown; scopePicked: one the player chose (else the followed character's)
@@ -138,13 +132,12 @@ const campState = {
   tab: "overview", act: null,
   actFilters: { categories: [], state: "", mandatory: "", query: "" },
   actCache: null, actListEl: null,
-  lists: {}, objIdx: null, screenStatus: null,
+  lists: {}, objIdx: null,
   filters: {
     missed: { act: "", category: "", checks: true }, rewards: { type: "" },
     timeline: { kind: "", source: "", act: "" }, sessions: { status: "unassigned" },
   },
   logCandidates: null, logResult: null, logSel: new Set(),
-  shot: null, screenType: "auto", keepImage: false, shotEl: null,
   manual: { query: "", objective: null, kind: "completed", reward: "", note: "" }, manualEl: null,
 };
 
@@ -461,8 +454,6 @@ function campSwitchScope(id) {
 // Do not let drafts or a pending session selection follow a different character.
 function campForgetDrafts() {
   campState.creating = false;
-  campState.shot = null;
-  campState.shotEl = null;
   campState.manualEl = null;
   campState.manual = { query: "", objective: null, kind: "completed", reward: "", note: "" };
   campState.act = null;
@@ -1307,231 +1298,15 @@ function campSessionTable(items, sc, scopes) {
     h("div", { class: "toolbar" }, assign, unassign, ignore, hint), table);
 }
 
-/* ================================================================ screenshots and manual entry */
+/* ================================================================ manual entry */
 
 function campTabRecord() {
-  const shotEl = h("div", {});
   const manualEl = h("div", {});
-  campState.shotEl = shotEl;
   campState.manualEl = manualEl;
-  campDrawShot();
   campDrawManual();
   return h("div", {},
-    section("Ảnh chụp màn hình", "nhận dạng trên máy, không gửi đi đâu", shotEl),
-    section("Ghi nhận tay", "không cần ảnh", manualEl),
+    section("Ghi nhận tay", null, manualEl),
     section("Lịch sử thao tác", "mỗi thao tác hoàn tác được", campActionsList()));
-}
-
-function campScreenStatus() {
-  let s = campState.screenStatus;
-  if (!s || s.error) {
-    s = campState.screenStatus = { data: null, error: null };
-    s.promise = api("campaign_screen_status").then((d) => { s.data = d || {}; }).catch((e) => { s.error = e; });
-  }
-  return s;
-}
-
-function campDrawShot() {
-  const el = campState.shotEl;
-  if (!el) return;
-  const s = campScreenStatus();
-  if (!s.data && !s.error) {
-    el.replaceChildren(campLoading("Đang kiểm tra bộ nhận dạng ảnh…"));
-    s.promise.then(() => { if (campState.shotEl === el) campDrawShot(); });
-    return;
-  }
-  const d = s.data || {};
-  const ready = !s.error && Boolean(d.available);
-  const reason = s.error ? s.error.message || String(s.error) : d.reason || "";
-  const sh = campState.shot;
-  el.replaceChildren(h("div", { class: "card" },
-    ready ? h("div", { class: "faint small", text: `Nhận dạng chữ trên máy: ${d.engine || "?"}${(d.languages || []).length ? ` · ${d.languages.join(", ")}` : ""}` })
-      : h("div", { class: "warntext small", text: `Chưa nhận dạng ảnh được${reason ? `: ${reason}` : ""}. Dùng mục Ghi nhận tay bên dưới.` }),
-    campShotInputs(ready),
-    sh ? campShotView(sh) : null));
-}
-
-function campShotInputs(ready) {
-  const file = h("input", {
-    type: "file", accept: "image/*", disabled: !ready,
-    onchange: (e) => { const f = e.target.files && e.target.files[0]; if (f) campShotFile(f); },
-  });
-  const keep = h("input", { type: "checkbox", onchange: (e) => { campState.keepImage = e.target.checked; } });
-  keep.checked = campState.keepImage;
-  return h("div", { class: "toolbar camp-line" },
-    campSelect(CAMP_SCREENS, campState.screenType, (v) => { campState.screenType = v; }, { title: "Loại màn hình trong ảnh" }),
-    h("label", { class: "row small", title: "Mặc định chỉ lưu dữ liệu đã xác nhận, không lưu ảnh" }, keep, "Giữ ảnh trên máy"),
-    file,
-    h("span", { class: "faint small", text: ready ? "hoặc dán ảnh (Ctrl+V) khi đang ở màn Tiến độ" : "" }));
-}
-
-function campShotFile(f) {
-  if (!f.type || !f.type.startsWith("image/")) { toast("File không phải ảnh", true); return; }
-  if (f.size > CAMP_IMAGE_MAX) { toast("Ảnh quá lớn (tối đa 20 MB)", true); return; }
-  const reader = new FileReader();
-  const scope = campScope();
-  reader.onload = () => {
-    if (scope.id !== campScope()?.id || scope.patch !== campScope()?.patch) return;
-    campState.shot = { dataUrl: String(reader.result), name: f.name || "ảnh dán", preview: null, rows: [], busy: false, error: null };
-    campGo("record");
-    campRecognize();
-  };
-  reader.onerror = () => toast("Không đọc được ảnh", true);
-  reader.readAsDataURL(f);
-}
-
-// Ctrl+V of an image while the Tiến độ screen is open; text pastes are left alone.
-function campOnPaste(e) {
-  if (state.view !== "campaign" || !campScope() || campState.root.querySelector("dialog[open]")) return;
-  const items = (e.clipboardData && e.clipboardData.items) || [];
-  for (const it of items) {
-    if (it.kind === "file" && it.type && it.type.startsWith("image/")) {
-      const f = it.getAsFile();
-      if (!f) continue;
-      e.preventDefault();
-      campShotFile(f);
-      return;
-    }
-  }
-}
-
-async function campRecognize() {
-  const sh = campState.shot;
-  if (!sh) return;
-  sh.busy = true;
-  sh.error = null;
-  campDrawShot();
-  try {
-    sh.preview = await api("campaign_screen_recognize", campState.scopeId, sh.dataUrl, campState.screenType, campState.keepImage);
-    sh.rows = (sh.preview.fields || []).map((f, i) => campShotRowState(f, i));
-  } catch (e) {
-    sh.error = e;
-  }
-  sh.busy = false;
-  if (campState.shot === sh) campDrawShot();
-}
-
-function campShotRowState(f, i) {
-  return {
-    index: Number.isInteger(f.index) ? f.index : i, field: f.field, value: f.value, text: f.text, outcomeText: f.outcome_text,
-    confidence: f.confidence, score: f.score, objective_id: f.objective_id || "", reward_id: f.reward_id || "",
-    area_id: f.area_id || "", kind: f.kind || "", note: "", act: null,
-    needs: Boolean(f.needs_confirmation), include: !f.needs_confirmation,
-    alternatives: f.alternatives || [],
-  };
-}
-
-function campShotView(sh) {
-  const head = h("div", { class: "camp-shot" },
-    h("img", { src: sh.dataUrl, alt: sh.name }),
-    h("div", { class: "small" }, h("div", { text: sh.name }),
-      h("div", { class: "row camp-line" },
-        h("button", { class: "btn small", disabled: sh.busy, onclick: () => campRecognize() }, "Nhận dạng lại"),
-        h("button", { class: "btn small", onclick: () => { campState.shot = null; campDrawShot(); } }, "Bỏ ảnh"))));
-  if (sh.busy) return h("div", {}, head, campLoading("Đang nhận dạng ảnh…"));
-  if (sh.error) return h("div", {}, head, campErr("Không nhận dạng được", sh.error, () => campRecognize()));
-  if (!sh.preview) return head;
-  return h("div", {}, head, campPreview(sh));
-}
-
-function campPreview(sh) {
-  const p = sh.preview;
-  const idx = campObjIndex();
-  if (!idx.list && !idx.error) {
-    idx.promise.then(() => { if (campState.shot === sh) campDrawShot(); });
-    return campLoading("Đang tải danh mục để sửa kết quả…");
-  }
-  if (idx.error) return campErr("Không tải được danh mục", idx.error, () => { campState.objIdx = null; campDrawShot(); });
-  sh.rows.forEach((r) => { if (r.act === null) r.act = campRowAct(r); });
-  const screen = (CAMP_SCREENS.find(([k]) => k === p.screen) || [p.screen, p.screen || "?"])[1];
-  const unsupported = p.unsupported || [];
-  return h("div", { class: "camp-preview" },
-    h("div", { class: "faint small camp-line", text: `Màn hình: ${screen} · đọc được ${p.lines_found ?? 0} dòng${p.kept_image ? " · đã giữ ảnh trên máy" : ""}. Sửa dòng nào sai. Chỉ dòng được tích mới được lưu; dòng tô vàng cần bạn tự kiểm tra rồi tích.` }),
-    sh.rows.length ? h("table", { class: "list compact camp-table" },
-      h("tr", {}, ["Lưu", "Đọc được", "Mục tiêu", "Sự kiện", "Phần thưởng", "Tin cậy", "Ghi chú"].map((t) => h("th", { text: t }))),
-      sh.rows.map((r) => campShotRow(r))) : h("div", { class: "muted small camp-line", text: "Không đọc được trường nào trong ảnh. Ghi tay ở mục bên dưới." }),
-    unsupported.length ? h("div", { class: "small warntext camp-line", text: `Lưu ý từ bộ nhận dạng: ${unsupported.map(String).join("; ")}` }) : null,
-    sh.rows.length ? h("div", { class: "row camp-line" },
-      h("button", { class: "btn primary", onclick: (e) => campShotSave(e.currentTarget, sh) }, "Lưu"),
-      h("span", { class: "faint small", text: "Dòng bạn sửa được tính là lời bạn xác nhận (tin cậy cao); dòng giữ nguyên dùng độ tin cậy của bộ nhận dạng." })) : null);
-}
-
-function campRowAct(r) {
-  const idx = campState.objIdx;
-  const oid = r.objective_id || idx.rewardOwner[r.reward_id];
-  if (oid && idx.byId[oid]) return idx.byId[oid].act;
-  const sc = campScope();
-  const cur = campState.ov.overview.current || {};
-  return (sc && sc.current_act) || cur.act || null;
-}
-
-function campObjOptions(act, current) {
-  const list = (campState.objIdx.list || []).filter((o) => o.act === act || o.id === current);
-  return [["", "(không gắn mục tiêu)"], ...list.map((o) => [o.id, `${o.name} · ${campLabel(CAMP_CATEGORY_VI, o.category)}`])];
-}
-
-function campAltButton(r, a, redraw) {
-  if (typeof a === "string") return h("span", { class: "chip", text: a });
-  const label = a.value || campObjName(a.objective_id) || a.reward_id || a.area_id || "?";
-  return h("button", {
-    class: "chip toggle", title: `Dùng phương án này${a.score !== undefined ? ` (khớp ${Math.round(a.score * 100)}%)` : ""}`,
-    onclick: () => {
-      r.objective_id = a.objective_id || "";
-      r.reward_id = a.reward_id || "";
-      r.area_id = a.area_id || "";
-      r.value = a.value || r.value;
-      r.act = campRowAct(r);
-      r.include = true;
-      redraw();
-    },
-  }, label);
-}
-
-function campShotRow(r) {
-  const tr = h("tr", { class: r.needs ? "camp-need" : "" });
-  const redraw = () => tr.replaceWith(campShotRow(r));
-  const idx = campState.objIdx;
-  const tick = h("input", { type: "checkbox", title: r.needs ? "Cần bạn kiểm tra rồi tích" : "Lưu dòng này", onchange: (e) => { r.include = e.target.checked; } });
-  tick.checked = r.include;
-  const actSel = campSelect(campActOptions("Act?"), r.act ?? "", (v) => { r.act = v === "" ? null : Number(v); redraw(); });
-  const objSel = campSelect(campObjOptions(r.act, r.objective_id), r.objective_id, (v) => { r.objective_id = v; r.reward_id = ""; redraw(); });
-  const obj = idx.byId[r.objective_id || idx.rewardOwner[r.reward_id]];
-  const rewards = obj ? obj.rewards : [];
-  const rewardSel = rewards.length
-    ? campSelect([["", "(không)"], ...rewards.map((x) => [x.id, campRewardText(x)])], r.reward_id, (v) => { r.reward_id = v; })
-    : h("span", { class: "faint", text: "–" });
-  const kindSel = campSelect([["", "(chọn)"], ...CAMP_KINDS], r.kind, (v) => { r.kind = v; });
-  const note = h("input", { type: "text", value: r.note, placeholder: "tùy chọn", oninput: (e) => { r.note = e.target.value; } });
-  const alts = (r.alternatives || []).map((a) => campAltButton(r, a, redraw));
-  tr.append(
-    h("td", {}, tick, r.needs ? h("div", { class: "warntext small", text: "cần xác nhận" }) : null),
-    h("td", { class: "small" }, h("div", { class: "faint", text: r.field || "" }),
-      h("div", { title: "Dòng chữ như đã đọc", text: r.text || "" }),
-      r.outcomeText ? h("div", { class: "faint", text: `Kết quả đọc được: ${r.outcomeText}` }) : null,
-      h("div", { class: "accent", text: r.value ? `→ ${r.value}` : "→ chưa chắc là mục nào" }),
-      r.area_id && !r.objective_id ? h("div", { class: "faint", text: `khu vực ${r.area_id}` }) : null,
-      alts.length ? h("div", { class: "camp-line" }, h("span", { class: "faint", text: "Hoặc: " }), alts) : null),
-    h("td", { class: "small" }, actSel, objSel),
-    h("td", {}, kindSel),
-    h("td", { class: "small" }, rewardSel),
-    h("td", { class: "small", text: `${campLabel(CAMP_CONF_VI, r.confidence)}${typeof r.score === "number" ? ` · khớp ${Math.round(r.score * 100)}%` : ""}` }),
-    h("td", {}, note));
-  return tr;
-}
-
-async function campShotSave(btn, sh) {
-  const rows = sh.rows.filter((r) => r.include);
-  if (!rows.length) { toast("Chưa tích dòng nào để lưu", true); return; }
-  const bad = rows.find((r) => !r.kind || (!r.objective_id && !r.reward_id && !r.area_id));
-  if (bad) { toast(`Dòng "${bad.text || bad.field}" cần chọn mục tiêu và sự kiện`, true); return; }
-  const observations = rows.map((r) => ({
-    index: r.index, objective_id: r.objective_id || null, reward_id: r.reward_id || null, area_id: r.area_id || null,
-    kind: r.kind, confidence: r.confidence, note: r.note.trim() || null,
-  }));
-  const res = await campDo(btn, () => api("campaign_screen_confirm", campState.scopeId, sh.preview, observations));
-  if (!res || sh !== campState.shot) return;
-  campState.shot = null;
-  campChanged(`Đã lưu ${observations.length} quan sát từ ảnh (hoàn tác được)`);
 }
 
 function campDrawManual() {
@@ -1621,4 +1396,3 @@ function campActionsList() {
 /* ================================================================ registration */
 
 VIEWS.campaign = renderCampaign;
-document.addEventListener("paste", campOnPaste);

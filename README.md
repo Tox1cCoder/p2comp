@@ -35,7 +35,7 @@ and the window's helpers stop when you close it.
 | **Stash (Kho đồ)** | Keeps a list of the gear you own, per league. Items come from in-game Ctrl+C while scanning is on, from pasted text, or from a PoB save. Copies wait for your review, and every change can be undone. |
 | **Item appraisal** | Rates every modifier line against the tiers its base can roll (PoB data), highlights the best (★) and second (☆) tiers, says whether the item looks worth listing on the market, and suggests crafts, the 1.0 league's reforging materials included. No prices. |
 | **Gear optimisation (Tối ưu đồ)** | Compares items, finds upgrades slot by slot, and optimises a whole set for DPS, balance or survival with Life/resistance thresholds. It uses Path of Building's own calculation running headless. Small searches are exhaustive; large ones are bounded and say so. |
-| **Campaign progress (Tiến độ)** | Tracks quests, bosses, permanent rewards, trials, waypoints, Conquerors battles and troop unlocks per character and league, from Client.txt, screenshots and your own entries. It lists confirmed gaps apart from items to check, and suggests where to go next. |
+| **Campaign progress (Tiến độ)** | Tracks quests, bosses, permanent rewards, trials, waypoints, Conquerors battles and troop unlocks per character and league, from Client.txt, your PoB save and your own entries. It lists confirmed gaps apart from items to check, and suggests where to go next. |
 | **Battle Optimizer (Trận đánh)** | Pick an act and a Conquerors battle, enter your Your Army and Reserve Troops cards once per character and league, then see which whole cards to keep, bring in and send back to reach the battle's required Power with the fewest moves. Advice only, before you place troops. |
 
 ## Requirements
@@ -44,7 +44,6 @@ and the window's helpers stop when you close it.
 - [uv](https://docs.astral.sh/uv/) to run from source. Python 3.10 or later; development uses 3.13.
 - Optional: a [Path of Building (PoE2)](https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2)
   install, used for character saves and for calculations.
-- Optional: an English Windows OCR language, used to read screenshots in Tiến độ. Manual entry works without it.
 
 ## Installation
 
@@ -82,7 +81,7 @@ The window has nine screens:
 | Nhân vật | Equipment laid out like the in-game inventory, with in-game style tooltips |
 | Kho đồ | Your gear list: scan, paste, import from PoB, review, archive, undo |
 | Tối ưu đồ | Item comparison, upgrade search, whole-set optimisation, build comparison with your gear |
-| Tiến độ | Campaign progress, missed rewards, next actions, Client.txt and screenshot intake |
+| Tiến độ | Campaign progress, missed rewards, next actions, Client.txt and manual entries |
 | Trận đánh | Battle picker by act, troop cards per character and league, card-swap recommendation |
 | Cây passive | Passive tree map and allocation order |
 | Guide | The guide's stages |
@@ -186,8 +185,7 @@ and category; percentages appear only where the catalog is complete.
 | Evidence | What it can prove |
 |---|---|
 | **Client.txt**, read only when you press *Đọc log* or while *Theo dõi* is on | That an area loaded (shown as "seen, needs confirmation"), and the character level from level-up lines. It never proves that a boss, quest, battle or reward is done. |
-| **Screenshots**, pasted or picked; read with Windows OCR on your PC | Whatever fields you confirm. Every field can be edited, uncertain ones need a tick, and images are not kept unless you ask. |
-| **Your entries and corrections** | Anything. Each one can be undone. |
+| **Your entries and corrections** | Anything. Each one can be undone. Observations recorded from screenshots by earlier versions still count. |
 | **PoB save** | In **Tiến độ → Phần thưởng → Quest Rewards trong PoB**, review the active configuration of the matching character and league. Select the bonuses you have collected and record them together as one action you can undo. |
 
 The log is split into play sessions. **You assign each session to a character**; names from level-up lines
@@ -226,7 +224,7 @@ by hand. The screen uses the same character and league as Tiến độ.
 The troop and battle catalog (`src/poe2c/campaign_data/battlefield-1.0.json`) ships with the app and
 works offline. It comes from the [PoE2DB league page](https://poe2db.tw/us/Conquerors_of_Wraeclast_league)
 checked on 2026-12-17 (77 troop types, 22 battles); `tools/make_battlefield_catalog.py` regenerates it.
-Not in this version: reading screenshots, placing cards on battlefield slots, the Atlas and recruiting.
+Not in this version: placing cards on battlefield slots, the Atlas and recruiting.
 
 ## Command line
 
@@ -293,10 +291,9 @@ troops and battle conditions; those actions stay in the window.
   links you import.
 - **Client.txt:** only parsed fields are stored (area id, area level, area name, level-ups, deaths, times).
   Chat, seeds and raw lines are never stored.
-- **Screenshots:** read on your PC and deleted after recognition unless you choose to keep them.
 - **Display:** the WebView2 profile is temporary. GPU acceleration is off to save memory; set
   `POE2C_GPU=1` to turn it on.
-- **Temporary files:** the PoB worker folder, a screenshot being read and the WebView2 profile go to
+- **Temporary files:** the PoB worker folder and the WebView2 profile go to
   the system temp folder as `poe2c-<kind>-<process id>-*` and are deleted when they are done with. If
   the app is killed or Windows shuts down with it open, the next start of the window (or
   `poe2c clean`) removes the ones whose process has ended.
@@ -318,7 +315,7 @@ src/poe2c/
   campaign_data/                      versioned campaign catalog (JSON) with loader and validator
   campaign_log.py                     Client.txt discovery, incremental import, play sessions
   campaign_progress.py                evidence -> objective states, rewards, recommendations
-  campaign_ocr.py, campaign_mcp.py    screenshot recognition, campaign MCP tools
+  campaign_mcp.py                     campaign MCP tools
   battlefield.py                      Battle Optimizer service shared by the window and MCP (catalog,
                                       preparations, recommendations)
   battlefield_db.py, army.py          battlefield tables (own schema version), troop cards and revisions

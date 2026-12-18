@@ -36,7 +36,7 @@ def test_page_inlines_the_campaign_screen():
 
 def test_every_bridge_call_exists_on_the_api():
     names = set(re.findall(r'api\("(\w+)"', JS))
-    assert {"campaign_overview", "campaign_correct", "campaign_screen_confirm", "campaign_log_assign"} <= names
+    assert {"campaign_overview", "campaign_correct", "campaign_record", "campaign_log_assign"} <= names
     missing = sorted(n for n in names if not callable(getattr(desktop.Api, n, None)))
     assert missing == []
     # Every call names its method literally, so the check above sees all of them.
@@ -79,10 +79,11 @@ def test_vocabularies_cover_the_contracts():
         assert re.search(rf"\b{src}: \"", JS), src
 
 
-def test_screen_types_match_the_recognizer():
-    ocr = pytest.importorskip("poe2c.campaign_ocr")
-    m = re.search(r"const CAMP_SCREENS = \[(.*?)\];", JS, re.DOTALL)
-    assert set(re.findall(r'\["(\w+)", "', m.group(1))) == set(ocr.SCREENS)
+def test_no_screenshot_intake_is_left():
+    # Screen recognition was removed; observations recorded from screenshots by older versions still show.
+    assert "campaign_screen_" not in JS and "image/" not in JS and 'addEventListener("paste"' not in JS
+    assert 'screenshot: "' in JS
+    assert not any(n.startswith("campaign_screen_") for n in dir(desktop.Api))
 
 
 def _rules(css: str):
