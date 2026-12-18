@@ -14,6 +14,7 @@ import hashlib
 import json
 import os
 import sqlite3
+import sys
 import tempfile
 import threading
 import time
@@ -620,7 +621,75 @@ def _shutdown() -> None:
     evaluator.POOL.shutdown()
 
 
+SINGLE_INSTANCE_MUTEX = "Local\\poe2c-companion-window"
+ERROR_ALREADY_EXISTS = 183
+_instance_handle: int | None = None  # held until the process ends; Windows releases it then
+
+
+def _find_app_window() -> int | None:
+    """A visible top-level window titled exactly like ours, owned by another process."""
+    import ctypes
+    from ctypes import wintypes
+    user32 = ctypes.windll.user32
+    own = os.getpid()
+    found: list[int] = []
+
+    @ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+    def visit(hwnd, _):
+        n = user32.GetWindowTextLengthW(hwnd)
+        if n == len(APP_TITLE):
+            buf = ctypes.create_unicode_buffer(n + 1)
+            user32.GetWindowTextW(hwnd, buf, n + 1)
+            pid = wintypes.DWORD()
+            user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+            if buf.value == APP_TITLE and pid.value != own and user32.IsWindowVisible(hwnd):
+                found.append(hwnd)
+                return False
+        return True
+
+    user32.EnumWindows(visit, 0)
+    return found[0] if found else None
+
+
+def _focus_window(hwnd: int) -> None:
+    import ctypes
+    user32 = ctypes.windll.user32
+    user32.ShowWindow(hwnd, 9 if user32.IsIconic(hwnd) else 5)  # SW_RESTORE when minimized, else SW_SHOW
+    user32.SetForegroundWindow(hwnd)
+
+
+def claim_single_instance(name: str = SINGLE_INSTANCE_MUTEX, find: Callable[[], int | None] = _find_app_window,
+                          focus: Callable[[int], None] = _focus_window, wait: float = 5.0) -> bool:
+    """True when this process may open the window. When one is already open, bring it to the front
+    and return False. A first instance still starting (or closing) gets `wait` seconds to show its
+    window; after that this one opens anyway rather than leave the player with nothing."""
+    global _instance_handle
+    if sys.platform != "win32":
+        return True
+    import ctypes
+    k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    k32.CreateMutexW.restype = ctypes.c_void_p
+    k32.CloseHandle.argtypes = [ctypes.c_void_p]
+    deadline = time.monotonic() + wait
+    while True:
+        handle = k32.CreateMutexW(None, False, name)
+        if handle and ctypes.get_last_error() != ERROR_ALREADY_EXISTS:
+            _instance_handle = handle
+            return True
+        if handle:
+            k32.CloseHandle(handle)  # someone else holds it; keep only theirs
+        hwnd = find()
+        if hwnd:
+            focus(hwnd)
+            return False
+        if time.monotonic() >= deadline:
+            return True
+        time.sleep(0.2)
+
+
 def main(debug: bool = False) -> None:
+    if not claim_single_instance():
+        return  # the open window was brought to the front
     _startup_cleanup()
     webview, _ = _open_window()
     # private_mode: WebView2's profile folder is deleted on exit; UI preferences live in the database.

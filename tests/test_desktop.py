@@ -1,4 +1,9 @@
+import os
 import re
+import sys
+import time
+
+import pytest
 
 from poe2c import character, desktop
 
@@ -245,3 +250,19 @@ def test_engine_check_is_shown_only_for_the_engine_it_checked(conn):
     assert evaluator.verification(conn, "pob-0.25.0-master+adapter-aaa") == rec
     assert evaluator.verification(conn, "pob-0.26.0-master+adapter-aaa") is None  # PoB updated since
     assert evaluator.verification(conn, None) is None
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="named mutexes are a Windows feature")
+def test_second_launch_brings_the_open_window_forward(monkeypatch):
+    name = f"Local\\poe2c-test-{os.getpid()}-{time.monotonic_ns()}"
+    monkeypatch.setattr(desktop, "_instance_handle", None)
+    assert desktop.claim_single_instance(name, find=lambda: None, focus=lambda h: None, wait=0) is True
+    first = desktop._instance_handle
+    focused = []
+    # The mutex is held: a second launch focuses the window it finds and does not open another.
+    assert desktop.claim_single_instance(name, find=lambda: 4242, focus=focused.append, wait=0) is False
+    assert focused == [4242] and desktop._instance_handle == first
+    # Held but no window yet (first one still starting): open anyway once the wait is over.
+    assert desktop.claim_single_instance(name, find=lambda: None, focus=focused.append, wait=0) is True
+    assert focused == [4242]
+

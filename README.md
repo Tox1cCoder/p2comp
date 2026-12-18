@@ -87,7 +87,8 @@ The window has nine screens:
 | Guide | The guide's stages |
 | Cài đặt | Character, PoB folder and program, imports, game data, cleanup |
 
-The window looks for new PoB saves each time it gets focus. **Mở PoB** opens Path of Building; after
+Only one window runs at a time: opening the app again brings the open window to the front (restored
+if it was minimized). The window looks for new PoB saves each time it gets focus. **Mở PoB** opens Path of Building; after
 *Import* and *Save* there, the window picks up the new save.
 
 ### Shared slots and guide notes
