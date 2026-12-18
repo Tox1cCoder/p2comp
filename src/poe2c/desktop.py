@@ -579,7 +579,7 @@ def _icon() -> str | None:
     return str(icon) if icon.is_file() else None
 
 
-def _open_window(**kwargs: Any):
+def _open_window(title: str = APP_TITLE, **kwargs: Any):
     import webview
 
     # Software rendering by default: the UI is text and tables, and the GPU stays with the game.
@@ -589,7 +589,7 @@ def _open_window(**kwargs: Any):
                               "--disable-gpu --disable-features=ElasticOverscroll")
     api = Api()
     window = webview.create_window(
-        APP_TITLE, html=page_html(), js_api=api, width=1180, height=800, min_size=(860, 560),
+        title, html=page_html(), js_api=api, width=1180, height=800, min_size=(860, 560),
         background_color="#101113", text_select=True, **kwargs,
     )
     api._window = window
@@ -732,10 +732,15 @@ def _engine_check() -> dict[str, Any]:
         conn.close()
 
 
+SELF_TEST_TITLE = f"{APP_TITLE} (self-test)"
+
+
 def self_test(report: Path, timeout: float = 30.0) -> int:
     """Open the window minimized, wait for the first screen, record the result, close. Exit code 0 = ok."""
     result: dict[str, Any] = {"ok": False}
-    webview, window = _open_window(minimized=True)
+    # Its own title: a real launch during a build must open its own window, not find and restore
+    # this one (which then clicks through every screen and closes under the player).
+    webview, window = _open_window(SELF_TEST_TITLE, minimized=True)
 
     def check() -> None:
         started = time.monotonic()
