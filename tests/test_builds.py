@@ -164,6 +164,69 @@ def test_extracted_folder_name_is_the_title(conn, tmp_path):
     assert builds.import_paths(conn, files)[0]["title"] == folder.name
 
 
+def _write_guide(folder, link="https://mobalytics.gg/poe-2/builds/x", gear="Thawing Charm"):
+    folder.mkdir(parents=True, exist_ok=True)
+    for file_name, stage_name in (("a.build", "lvl 1-14 - Ice Shot Deadeye Leve"),
+                                  ("b.build", "lvl 15-30 - Ice Shot Deadeye Levelin")):
+        (folder / file_name).write_text(json.dumps({
+            "author": "Fubgun", "link": link, "name": stage_name, "ascendancy": "Ranger1",
+            "skills": [], "passives": [],
+            "inventory_slots": [{"inventory_id": "Belt", "additional_text": gear, "slot_x": 0, "slot_y": 0}],
+        }), encoding="utf-8")
+    return folder
+
+
+def _zip_folder(folder, archive):
+    with zipfile.ZipFile(archive, "w") as zf:
+        for f in sorted(folder.glob("*.build")):
+            zf.write(f, f.name)
+    return archive
+
+
+def test_folder_named_otherwise_updates_the_guide(conn, tmp_path):
+    # Stage files extracted into Downloads (or any folder): the folder name is not the title.
+    archive = _zip_folder(_write_guide(tmp_path / "src"), tmp_path / "Ice Shot Deadeye Leveling Guide by Fubgun.zip")
+    first = builds.import_path(conn, archive)
+    downloads = _write_guide(tmp_path / "Downloads", gear="Golden Charm")
+    second = builds.import_path(conn, downloads)
+    assert second["status"] == "updated" and second["build_id"] == first["build_id"]
+    assert second["title"] == archive.stem
+    assert [r["title"] for r in conn.execute("SELECT title FROM builds")] == [archive.stem]
+
+
+def test_folder_named_after_the_guide_is_the_title(conn, tmp_path):
+    folder = _write_guide(tmp_path / "Ice Shot Deadeye Leveling Guide by Fubgun")
+    assert buildfile.read(folder).title == folder.name
+    assert buildfile.read(_write_guide(tmp_path / "Downloads")).title == "Ice Shot Deadeye Levelin"
+
+
+def test_browser_copy_suffix_is_not_part_of_the_title(tmp_path):
+    archive = _zip_folder(_write_guide(tmp_path / "src"), tmp_path / "Ice Shot Deadeye Leveling Guide by Fubgun (1).zip")
+    assert buildfile.read(archive).title == "Ice Shot Deadeye Leveling Guide by Fubgun"
+
+
+def test_guide_moved_to_a_new_link_updates_the_guide(conn, tmp_path):
+    old = _zip_folder(_write_guide(tmp_path / "old", link="https://mobalytics.gg/poe-2/profile/fubgun/builds/0-5-x"),
+                      tmp_path / "Ice Shot Deadeye Leveling Guide by Fubgun.zip")
+    first = builds.import_path(conn, old)
+    moved = _write_guide(tmp_path / "Downloads", link="https://mobalytics.gg/poe-2/builds/x", gear="Golden Charm")
+    second = builds.import_path(conn, moved)
+    assert second["status"] == "updated" and second["build_id"] == first["build_id"]
+    assert second["changes"] == ["changed gear in: lvl 1-14 - Ice Shot Deadeye Leve",
+                                 "changed gear in: lvl 15-30 - Ice Shot Deadeye Levelin"]
+    row = conn.execute("SELECT count(*), max(link) FROM builds").fetchone()
+    assert tuple(row) == (1, "https://mobalytics.gg/poe-2/builds/x")
+
+
+def test_other_guide_by_the_same_author_stays_separate(conn, tmp_path):
+    builds.import_path(conn, _write_guide(tmp_path / "Ice Shot Deadeye Leveling Guide by Fubgun"))
+    other = tmp_path / "Downloads"
+    other.mkdir()
+    _write_stage(other, "a.build", "lvl 1-14 - Lightning Arrow Deadeye")
+    assert builds.import_path(conn, other)["status"] == "imported"
+    assert conn.execute("SELECT count(*) FROM builds").fetchone()[0] == 2
+
+
 def test_import_paths_reports_a_bad_file_and_imports_the_rest(conn, tmp_path):
     bad = tmp_path / "broken.zip"
     bad.write_bytes(b"not a zip")

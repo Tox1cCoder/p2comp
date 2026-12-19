@@ -160,14 +160,27 @@ def _same_guide(conn: sqlite3.Connection, guide: buildfile.Guide) -> sqlite3.Row
     """The stored build this guide updates, if any.
 
     The same guide imported from its zip has the whole title, and from its extracted `.build` files a
-    title cut short. Matched on the guide link plus one title starting with the other.
+    title cut short. Matched on the guide link plus one title starting with the other. Mobalytics also
+    moves guides to new links: then the same author, one title starting with the other and a stage
+    name in common (stage names carry the title) make it the same guide.
     """
     row = conn.execute("SELECT * FROM builds WHERE title=?", (guide.title,)).fetchone()
-    if row or not guide.link:
+    if row:
         return row
-    for r in conn.execute("SELECT * FROM builds WHERE link=? ORDER BY length(title) DESC", (guide.link,)):
-        if guide.title.startswith(r["title"]) or (guide.title_cut and r["title"].startswith(guide.title)):
-            return r
+
+    def titles_match(r: sqlite3.Row) -> bool:
+        return guide.title.startswith(r["title"]) or (guide.title_cut and r["title"].startswith(guide.title))
+
+    if guide.link:
+        for r in conn.execute("SELECT * FROM builds WHERE link=? ORDER BY length(title) DESC", (guide.link,)):
+            if titles_match(r):
+                return r
+    if guide.author:
+        stage_names = {s.name for s in guide.stages}
+        for r in conn.execute("SELECT * FROM builds WHERE author=? ORDER BY length(title) DESC", (guide.author,)):
+            if titles_match(r) and any(n["name"] in stage_names for n in conn.execute(
+                    "SELECT name FROM build_stages WHERE build_id=?", (r["id"],))):
+                return r
     return None
 
 

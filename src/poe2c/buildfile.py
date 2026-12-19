@@ -121,22 +121,35 @@ def _title_from_stage_name(name: str, fallback: str) -> str:
     return rest.strip() if sep and rest.strip() else fallback
 
 
+def _whole_title(guide: Guide, name: str) -> Guide:
+    """Use a zip or folder name as the whole title when it is the guide's title.
+
+    Mobalytics names its zip after the guide, and extracting it usually keeps that name, but the user
+    may have renamed it or extracted the files elsewhere (Downloads). The name counts only when it
+    starts with the title the stage names carry; a browser's " (1)" copy suffix is dropped first.
+    """
+    name = re.sub(r"\s*\(\d+\)$", "", name).strip()
+    if guide.title_cut and name.startswith(guide.title):
+        guide.title, guide.title_cut = name, False
+    return guide
+
+
 def read(path: Path) -> Guide:
     """Read a downloaded zip, a single `.build` file, or a folder of `.build` files."""
     path = Path(path)
     if path.is_dir():
         files = [(p.name, p.read_bytes()) for p in sorted(path.glob("*.build"))]
-        title = path.name
+        name = path.name
     elif zipfile.is_zipfile(path):
         with zipfile.ZipFile(path) as zf:
             files = [(Path(n).name, zf.read(n)) for n in sorted(zf.namelist()) if n.lower().endswith(".build")]
-        title = path.stem
+        name = path.stem
     else:
         files = [(path.name, path.read_bytes())]
-        title = ""
+        name = ""
     if not files:
         raise ValueError(f"no .build files found in {path}")
-    return _guide(files, title, path.name, path.stem)
+    return _whole_title(_guide(files, "", path.name, path.stem), name)
 
 
 def read_files(paths: list[Path]) -> Guide:
@@ -146,11 +159,8 @@ def read_files(paths: list[Path]) -> Guide:
         raise ValueError("no .build files given")
     files = [(p.name, p.read_bytes()) for p in paths]
     folder = paths[0].parent.name
-    guide = _guide(files, "", folder, paths[0].stem)
     # Extracted to a folder named after the zip: that name is the whole title.
-    if guide.title_cut and len(folder) > len(guide.title) and folder.startswith(guide.title):
-        guide.title, guide.title_cut = folder, False
-    return guide
+    return _whole_title(_guide(files, "", folder, paths[0].stem), folder)
 
 
 def _guide(files: list[tuple[str, bytes]], title: str, source_name: str, fallback_title: str) -> Guide:
