@@ -165,8 +165,8 @@ CREATE TABLE IF NOT EXISTS stash_events(
     scope_id      INTEGER NOT NULL REFERENCES stash_scopes(id) ON DELETE CASCADE,
     session_id    INTEGER,
     item_id       INTEGER,
-    kind          TEXT NOT NULL,          -- add | update | archive | restore | resolve
-    before_data   BLOB,                   -- db.pack of the item row before the change, NULL for add
+    kind          TEXT NOT NULL,          -- add | update | archive | restore | resolve | delete
+    before_data   BLOB,                   -- db.pack of the item row before the change (whole row for delete), NULL for add
     after_version INTEGER,                -- item version right after the change (undo only if still equal)
     created_at    TEXT NOT NULL,
     undone_at     TEXT

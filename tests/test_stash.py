@@ -101,8 +101,8 @@ def test_crafted_again_replaces_the_old_version(scoped):
     new = stash.add_text(conn, crafted, scope_id=scope["id"])
     assert new["status"] == "review" and new["reason"] == "changed" and new["duplicate_of"] == old["item_id"]
     stash.resolve_review(conn, new["item_id"], "replace")
-    assert stash.get_item(conn, old["item_id"])["status"] == "archived"
-    assert stash.get_item(conn, old["item_id"])["archived_reason"] == "replaced"
+    with pytest.raises(LookupError):  # the old version is deleted
+        stash.get_item(conn, old["item_id"])
     assert stash.get_item(conn, new["item_id"])["status"] == "available"
 
 
@@ -145,6 +145,62 @@ def test_tab_archive_restore_and_undo(scoped):
         stash.get_item(conn, item)
     with pytest.raises(LookupError):
         stash.undo(conn, scope["id"])
+
+
+def test_delete_items_and_undo_the_batch(scoped):
+    conn, scope = scoped
+    sid = scope["id"]
+    ids = [stash.add_text(conn, text(n), scope_id=sid, tab="T")["item_id"] for n in ("quiver_rare.txt", "bow_rare.txt", "body_rare.txt")]
+    before = stash.get_item(conn, ids[1], include_raw=True)
+    revision = stash.scope_by_id(conn, sid)["revision"]
+    out = stash.delete_items(conn, sid, ids[:2])
+    assert out["deleted"] == 2 and len(out["event_ids"]) == 2
+    assert stash.list_items(conn, sid)["total"] == 1
+    for i in ids[:2]:
+        with pytest.raises(LookupError):
+            stash.get_item(conn, i)
+    assert stash.scope_by_id(conn, sid)["revision"] > revision
+    latest = stash.recent_events(conn, sid)[0]
+    assert latest["kind"] == "delete" and latest["name"]  # named from the deleted copy
+    assert stash.undo_many(conn, sid, out["event_ids"])["undone"] == 2
+    back = stash.get_item(conn, ids[1], include_raw=True)
+    keys = ("name", "raw", "tab", "mods", "version", "status")
+    assert {k: back[k] for k in keys} == {k: before[k] for k in keys}
+    assert stash.list_items(conn, sid)["total"] == 3
+    with pytest.raises(stash.Conflict):  # each event is undone once
+        stash.undo_many(conn, sid, out["event_ids"])
+    with pytest.raises(LookupError):  # all or none
+        stash.delete_items(conn, sid, [ids[0], 999999])
+    assert stash.list_items(conn, sid)["total"] == 3
+
+
+def test_undo_delete_when_the_id_was_taken_meanwhile(scoped):
+    conn, scope = scoped
+    sid = scope["id"]
+    last = stash.add_text(conn, text("bow_rare.txt"), scope_id=sid)["item_id"]
+    ev = stash.delete_items(conn, sid, [last])["event_ids"][0]
+    newer = stash.add_text(conn, text("quiver_rare.txt"), scope_id=sid)["item_id"]
+    assert newer == last  # SQLite hands the highest id out again
+    back = stash.undo(conn, sid, ev)
+    assert back["undone"] == "delete" and back["item_id"] not in (last, None)
+    assert stash.get_item(conn, back["item_id"])["name"] == "Blood Song"
+    assert stash.list_items(conn, sid)["total"] == 2
+
+
+def test_resolving_a_review_deletes_the_copy_that_is_not_kept(scoped):
+    conn, scope = scoped
+    sid = scope["id"]
+    first = stash.add_text(conn, text("quiver_normal.txt"), scope_id=sid)["item_id"]
+    second = stash.add_text(conn, text("quiver_normal.txt"), scope_id=sid)["item_id"]
+    resolved = stash.resolve_review(conn, second, "same")
+    assert resolved["deleted"] is True and resolved["event_id"]
+    assert stash.scope_view(conn, stash.scope_by_id(conn, sid))["counts"] == {"pending": 0, "available": 1, "archived": 0}
+    stash.undo(conn, sid)  # the deleted copy comes back, still waiting for review
+    assert stash.get_item(conn, second)["status"] == "pending"
+    assert stash.resolve_review(conn, second, "not_owned")["deleted"] is True
+    with pytest.raises(LookupError):
+        stash.get_item(conn, second)
+    assert stash.get_item(conn, first)["status"] == "available"
 
 
 def test_undo_does_not_overwrite_a_newer_change(scoped):

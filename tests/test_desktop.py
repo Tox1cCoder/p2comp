@@ -126,6 +126,14 @@ def test_stash_through_the_desktop_api(shop):
     assert api.stash_list(scope_id)["total"] == 2
     assert api.stash_undo(scope_id)["undone"] == "archive"
     assert api.stash_list(scope_id)["total"] == 3
+    ids = [i["id"] for i in api.stash_list(scope_id)["items"]]
+    batch = api.stash_delete(scope_id, ids[:2])
+    assert batch["deleted"] == 2 and api.stash_list(scope_id)["total"] == 1
+    assert api.stash_undo_many(scope_id, batch["event_ids"])["undone"] == 2
+    assert api.stash_list(scope_id)["total"] == 3
+    api.stash_set_status(ids[0], "archived", "sold")  # archived by an older version of the app
+    assert api.stash_delete_archived(scope_id)["deleted"] == 1
+    assert api.stash_overview()["scope"]["counts"]["archived"] == 0
     # Problems come back as data for the page, not exceptions.
     assert "error" in api.stash_item(999999)
     assert "error" in api.stash_set_status(ring_a["id"], "archived", "lost in a fire")
@@ -266,3 +274,11 @@ def test_second_launch_brings_the_open_window_forward(monkeypatch):
     assert desktop.claim_single_instance(name, find=lambda: None, focus=focused.append, wait=0) is True
     assert focused == [4242]
 
+
+
+def test_every_bridge_call_of_the_main_screens_exists_on_the_api():
+    from importlib import resources
+    js = (resources.files("poe2c") / "ui" / "app.js").read_text(encoding="utf-8")
+    names = set(re.findall(r'api\("(\w+)"', js))
+    assert {"stash_delete", "stash_undo_many", "stash_delete_archived"} <= names
+    assert sorted(n for n in names if not callable(getattr(desktop.Api, n, None))) == []

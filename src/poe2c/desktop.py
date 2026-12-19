@@ -247,6 +247,20 @@ class Api:
     def stash_set_status(self, item_id: int, status: str, reason: str | None = None, version: int | None = None) -> dict[str, Any]:
         return _call(stash.set_status, int(item_id), status, reason, _int(version))
 
+    def stash_delete(self, scope_id: int, item_ids: list[int]) -> dict[str, Any]:
+        """Delete items from the stash; the returned event_ids undo it (stash_undo_many)."""
+        return _call(stash.delete_items, int(scope_id), list(item_ids or []))
+
+    def stash_delete_archived(self, scope_id: int) -> dict[str, Any]:
+        """Delete every item an older version of the app archived (they are no longer shown in the stash)."""
+        def run(conn):
+            ids = stash.archived_ids(conn, int(scope_id))
+            return stash.delete_items(conn, int(scope_id), ids) if ids else {"deleted": 0, "event_ids": []}
+        return _call(run)
+
+    def stash_undo_many(self, scope_id: int, event_ids: list[int]) -> dict[str, Any]:
+        return _call(stash.undo_many, int(scope_id), list(event_ids or []))
+
     def stash_resolve(self, item_id: int, action: str, version: int | None = None) -> dict[str, Any]:
         return _call(stash.resolve_review, int(item_id), action, _int(version))
 

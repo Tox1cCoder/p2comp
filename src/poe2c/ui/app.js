@@ -44,13 +44,16 @@ async function api(name, ...args) {
 }
 
 let toastTimer;
-function toast(msg, isError) {
+// action (optional): { label, run } drawn as a button in the toast, e.g. "Hoàn tác" after a delete.
+function toast(msg, isError, action) {
   const t = $("#toast");
-  t.textContent = msg;
-  t.className = "toast" + (isError ? " error" : "");
+  t.replaceChildren(h("span", { text: msg }), action ? h("button", {
+    class: "link", onclick: () => { t.hidden = true; action.run(); }, text: action.label,
+  }) : null);
+  t.className = "toast" + (isError ? " error" : "") + (action ? " has-action" : "");
   t.hidden = false;
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => (t.hidden = true), isError ? 7000 : 3500);
+  toastTimer = setTimeout(() => (t.hidden = true), isError ? 7000 : action ? 8000 : 3500);
 }
 
 function ago(iso) {
@@ -1223,14 +1226,20 @@ const REVIEW_VI = {
 const ARCHIVE_VI = { sold: "Đã bán", discarded: "Đã vứt", replaced: "Đã thay bằng bản mới", merged: "Trùng, đã gộp", not_owned: "Không phải đồ của tôi" };
 const STATUS_VI = { available: "Có sẵn", pending: "Chờ xem lại", archived: "Đã cất" };
 const ADD_VI = { added: "Đã thêm", review: "Cần xem lại", already: "Đã có trong kho", ignored: "Bỏ qua (không phải trang bị)" };
-const EVENT_VI = { add: "Thêm", update: "Sửa", archive: "Cất", restore: "Khôi phục", resolve: "Xử lý" };
+const EVENT_VI = { add: "Thêm", update: "Sửa", archive: "Cất", restore: "Khôi phục", resolve: "Xử lý", delete: "Xoá" };
 
 const stashState = {
   // scopeId: the stash shown; scopePicked: one the player chose (else the current league's follows the character)
   scopeId: null, scopePicked: null, pendingSel: null, ov: null, filters: { status: "", q: "", category: "", slot: "", tab: "", rarity: "", max_level: "" },
   items: [], next: null, total: 0, sel: null, detail: null, raw: false, cmp: null, scanTimer: null, lastAdded: -1,
   panel: null, // "paste" | "pob" | null
+  checked: new Set(), lastChecked: null, // ticked rows (item ids), and the row index last ticked (shift-click ranges)
+  lastBatch: null, // { scopeId, eventIds } of the last quick delete: the toast's "Hoàn tác" and Ctrl+Z take it back
+  eventsOpen: false,
 };
+// "Đã cất" only holds items archived by older versions of the app (deleting is for good now).
+const STATUS_TABS = [["", "Trong kho"], ["pending", "Chờ xem"], ["archived", "Đã cất (bản cũ)"]];
+const SCAN_HELP = "Bấm Bắt đầu quét → chuyển sang PoE2 → rê chuột lên món đồ → Ctrl+C. Chỉ đọc clipboard khi cửa sổ game đang ở trước; thứ đang có trong clipboard lúc bắt đầu bị bỏ qua. Tự dừng sau 5 phút không có món mới. Ứng dụng không gửi phím vào game và không đọc bộ nhớ game.";
 
 function slotName(s) { return SLOT_VI[s] || s; }
 function slotShort(s) { return s === "Ring 1" || s === "Ring 2" ? "Nhẫn" : slotName(s); }
@@ -1340,23 +1349,32 @@ function stashBody(ov) {
     class: "btn small", title: "Bấm khi danh sách đã khớp với kho trong game. Thời điểm này hiện cạnh mọi kết quả tối ưu.",
     onclick: async () => { try { await api("stash_confirm", sc.scope_id); toast("Đã ghi nhận kho đồ đầy đủ"); render(); } catch (e) { toast(e.message, true); } },
   }, "Kho đã đủ");
-  stashState.countsEl = h("span", { class: "row", style: "gap:6px" }, stashCounts(sc.counts));
-  const head = h("div", { class: "stage-bar" },
+  const head = h("div", { class: "stage-bar stash-head" },
     h("div", { class: "stage-title" }, "Kho đồ ", h("span", { class: "levels", text: sc.league })),
     leagueSel,
-    stashState.countsEl,
     h("span", { class: "spacer", style: "flex:1" }),
     h("span", { class: "faint small", text: sc.confirmed_at ? `xác nhận đủ ${ago(sc.confirmed_at)}` : "chưa xác nhận kho đủ" }),
     confirmBtn);
-  stashState.scanEl = h("div", { class: "card scan" });
+  // Every way to add items in one bar: clipboard scan on the left, paste and PoB import on the right.
+  stashState.scanEl = h("div", { class: "scan" });
   drawScan(ov.scan, ov.scan_platform);
+  const panelBtn = (key, label) => h("button", {
+    class: `btn small${stashState.panel === key ? " on" : ""}`, "data-panel": key,
+    onclick: () => { stashState.panel = stashState.panel === key ? null : key; drawAddPanel(); },
+  }, label);
+  stashState.addEl = h("div", {});
+  const addBar = h("div", { class: "card add-bar" },
+    h("div", { class: "add-row" }, stashState.scanEl,
+      h("div", { class: "row add-btns" }, panelBtn("paste", "Dán item"), panelBtn("pob", "Nhập từ PoB"))),
+    stashState.addEl);
+  drawAddPanel();
+  stashState.statusEl = h("div", { class: "seg status-tabs" });
+  drawStatusTabs(sc.counts);
   stashState.listEl = h("div", { class: "stash-list" });
   stashState.detailEl = h("div", { class: "stash-detail" });
   drawDetail();
-  stashState.addEl = h("div", {});
-  drawAddPanel();
-  return [head, stashState.scanEl, stashToolbar(sc), h("div", { class: "stash-main" }, stashState.listEl, stashState.detailEl),
-    stashState.addEl, stashEvents(ov.events || [], sc)];
+  return [head, addBar, stashToolbar(sc), h("div", { class: "stash-main" }, stashState.listEl, stashState.detailEl),
+    stashEvents(ov.events || [])];
 }
 
 /* ---------------- clipboard scanning */
@@ -1371,23 +1389,23 @@ function drawScan(scan, platformProblem) {
   }
   if (!scan.running) {
     const prefs = state.prefs;
-    const tab = h("input", { type: "text", placeholder: "Tên tab (tuỳ chọn)", value: prefs.scanTab || "", style: "width:150px" });
+    const tab = h("input", { type: "text", placeholder: "Tên tab (tuỳ chọn)", value: prefs.scanTab || "", class: "compact", style: "width:140px" });
     const sound = h("input", { type: "checkbox" });
     sound.checked = prefs.scanSound !== false;
     const last = scan.session;
     el.replaceChildren(
       h("div", { class: "row" },
         h("button", {
-          class: "btn primary", onclick: async () => {
+          class: "btn primary small", onclick: async () => {
             state.prefs.scanTab = tab.value; state.prefs.scanSound = sound.checked;
             api("set_prefs", state.prefs).catch(() => {});
             try { const s = await api("scan_start", stashState.scopeId, tab.value || null, sound.checked); drawScan(s); pollScan(); }
             catch (e) { toast(e.message, true); }
           },
         }, "Bắt đầu quét"),
-        tab, h("label", { class: "row muted small" }, sound, "Âm báo khi lưu"),
-        last ? h("span", { class: "faint small", text: `Lần quét trước: +${last.added} món, ${last.review} cần xem, ${last.duplicates} trùng (${scanEndVi(last.end_reason)})` }) : null),
-      h("div", { class: "faint small", style: "margin-top:8px", text: "Bấm Bắt đầu quét → chuyển sang PoE2 → rê chuột lên món đồ → Ctrl+C. Chỉ đọc clipboard khi cửa sổ game đang ở trước; thứ đang có trong clipboard lúc bắt đầu bị bỏ qua. Tự dừng sau 5 phút không có món mới. Ứng dụng không gửi phím vào game và không đọc bộ nhớ game." }));
+        tab, h("label", { class: "row muted small", style: "gap:4px" }, sound, "Âm báo"),
+        h("span", { class: "help", title: SCAN_HELP, text: "?" }),
+        last ? h("span", { class: "faint small", text: `Lần trước: +${last.added} món, ${last.review} cần xem, ${last.duplicates} trùng (${scanEndVi(last.end_reason)})` }) : null));
     return;
   }
   const s = scan.session || {};
@@ -1400,8 +1418,8 @@ function drawScan(scan, platformProblem) {
       sk.other_app ? h("span", { class: "faint small", text: `${sk.other_app} lần copy ngoài game (không đọc)` }) : null,
       h("span", { class: "spacer", style: "flex:1" }),
       h("span", { class: "faint small", text: `tự dừng sau ${Math.ceil((scan.stops_in_seconds || 0) / 60)} phút nếu không có món mới` }),
-      h("button", { class: "btn", onclick: async () => { const r = await api("scan_stop"); drawScan(r); toast(`Đã dừng quét: +${(r.session || {}).added || 0} món`); refreshStashCounts(); } }, "Dừng quét")),
-    (scan.events || []).length ? h("div", { class: "scan-events" }, scan.events.slice(0, 6).map((ev) => h("div", { class: "row small" },
+      h("button", { class: "btn small", onclick: async () => { const r = await api("scan_stop"); drawScan(r); toast(`Đã dừng quét: +${(r.session || {}).added || 0} món`); refreshStashCounts(); } }, "Dừng quét")),
+    (scan.events || []).length ? h("div", { class: "scan-events" }, scan.events.slice(0, 4).map((ev) => h("div", { class: "row small" },
       h("span", { class: `pill ${ev.status === "added" ? "ok" : ev.status === "review" ? "warn" : "muted"}`, text: ADD_VI[ev.status] || ev.status }),
       h("span", { class: rarityClass(ev), text: ev.name || "?" }),
       ev.reason && REVIEW_VI[ev.reason] ? h("span", { class: "faint", text: REVIEW_VI[ev.reason] }) : null,
@@ -1432,26 +1450,62 @@ async function refreshStashCounts() {
 
 function stashToolbar(sc) {
   const f = stashState.filters;
+  const FILTER_KEYS = ["q", "category", "slot", "tab", "rarity", "max_level"];
+  const clear = h("button", { class: "link small", text: "Bỏ lọc", onclick: () => {
+    FILTER_KEYS.forEach((k) => { f[k] = ""; });
+    render();
+  } });
+  const changed = () => { clear.hidden = !FILTER_KEYS.some((k) => f[k] !== "" && f[k] !== null); loadStashList(true); };
   let timer;
-  const search = h("input", { type: "text", placeholder: "Tìm tên, base hoặc mod…", value: f.q, style: "width:220px",
-    oninput: (e) => { clearTimeout(timer); timer = setTimeout(() => { f.q = e.target.value; loadStashList(true); }, 250); } });
-  const sel = (key, options, label) => h("select", { title: label, onchange: (e) => { f[key] = e.target.value; loadStashList(true); } },
-    [["", label], ...options].map(([v, t]) => { const o = h("option", { value: v, text: t }); if (String(f[key]) === String(v)) o.selected = true; return o; }));
-  const lvl = h("input", { type: "number", min: 1, max: 100, value: f.max_level, placeholder: "lv", title: "Chỉ hiện đồ yêu cầu level ≤ số này",
-    onchange: (e) => { f.max_level = e.target.value; loadStashList(true); } });
+  const search = h("input", { type: "text", class: "compact search", placeholder: "Tìm tên, base hoặc mod…", value: f.q,
+    oninput: (e) => { clearTimeout(timer); timer = setTimeout(() => { f.q = e.target.value; changed(); }, 250); } });
+  const opt = (v, t, on) => { const o = h("option", { value: v, text: t }); if (on) o.selected = true; return o; };
+  const sel = (key, options, label) => h("select", { class: "compact", title: label, onchange: (e) => { f[key] = e.target.value; changed(); } },
+    [["", label], ...options].map(([v, t]) => opt(v, t, String(f[key]) === String(v))));
+  // One list for the slot and the item group: they answer the same question ("what kind of item").
+  const kind = h("select", { class: "compact", title: "Ô trang bị hoặc nhóm đồ", onchange: (e) => {
+    const [k, v] = e.target.value.split(":");
+    f.slot = k === "slot" ? v : "";
+    f.category = k === "cat" ? v : "";
+    changed();
+  } },
+    opt("", "Mọi loại", !f.slot && !f.category),
+    h("optgroup", { label: "Ô trang bị" }, SLOT_FILTERS.map(([v, t]) => opt(`slot:${v}`, t, f.slot === v))),
+    h("optgroup", { label: "Nhóm" }, Object.entries(CATEGORY_VI).map(([v, t]) => opt(`cat:${v}`, t, !f.slot && f.category === v))));
+  const lvl = h("input", { type: "number", class: "compact", min: 1, max: 100, value: f.max_level, placeholder: "Lv ≤",
+    title: "Chỉ hiện đồ yêu cầu level ≤ số này", onchange: (e) => { f.max_level = e.target.value; changed(); } });
   const charLv = state.overview && state.overview.character && state.overview.character.level;
+  clear.hidden = !FILTER_KEYS.some((k) => f[k] !== "" && f[k] !== null);
   return h("div", { class: "toolbar" },
-    search,
-    sel("status", [["pending", "Chờ xem lại"], ["available", "Chỉ có sẵn"], ["archived", "Đã cất"]], "Có sẵn + chờ xem"),
-    sel("category", Object.entries(CATEGORY_VI), "Mọi loại"),
-    sel("slot", SLOT_FILTERS, "Mọi ô"),
-    sc.tabs.length ? sel("tab", sc.tabs.map((t) => [t, t]), "Mọi tab") : null,
+    stashState.statusEl,
+    search, kind,
     sel("rarity", [["NORMAL", "Normal"], ["MAGIC", "Magic"], ["RARE", "Rare"], ["UNIQUE", "Unique"]], "Mọi độ hiếm"),
-    h("label", { class: "row muted small" }, "Yêu cầu lv ≤", lvl),
-    charLv ? h("button", { class: "link small", onclick: () => { f.max_level = charLv; render(); }, text: `lv nhân vật (${charLv})` }) : null,
-    h("span", { class: "spacer", style: "flex:1" }),
-    h("button", { class: "btn small", onclick: () => { stashState.panel = stashState.panel === "paste" ? null : "paste"; drawAddPanel(); } }, "Dán item"),
-    h("button", { class: "btn small", onclick: () => { stashState.panel = stashState.panel === "pob" ? null : "pob"; drawAddPanel(); } }, "Nhập từ PoB"));
+    sc.tabs.length ? sel("tab", sc.tabs.map((t) => [t, t]), "Mọi tab") : null,
+    lvl,
+    charLv ? h("button", { class: "link small", title: "Chỉ hiện đồ nhân vật mặc được bây giờ",
+      onclick: () => { f.max_level = charLv; lvl.value = charLv; changed(); }, text: `≤ lv nhân vật (${charLv})` }) : null,
+    clear);
+}
+
+// Status tabs with their counts: Trong kho (available + waiting for review), Chờ xem, Đã cất.
+function drawStatusTabs(c) {
+  const el = stashState.statusEl;
+  if (!el) return;
+  const f = stashState.filters;
+  const n = { "": c.available + c.pending, pending: c.pending, archived: c.archived };
+  setChildren(el, STATUS_TABS.filter(([v]) => !v || n[v] || f.status === v).map(([v, label]) =>
+    h("button", {
+      class: `${f.status === v ? "active" : ""}${v === "pending" && c.pending ? " warn" : ""}`,
+      onclick: () => {
+        if (f.status === v) return;
+        f.status = v;
+        stashState.sel = null;
+        stashState.detail = null;
+        drawStatusTabs(c);
+        drawDetail();
+        loadStashList(true);
+      },
+    }, label, h("b", { text: String(n[v]) }))));
 }
 
 async function loadStashList(reset) {
@@ -1461,7 +1515,10 @@ async function loadStashList(reset) {
   const filters = {};
   if (f.status) filters.status = [f.status]; else filters.status = ["available", "pending"];
   ["q", "category", "slot", "tab", "rarity", "max_level"].forEach((k) => { if (f[k] !== "" && f[k] !== null) filters[k] = f[k]; });
-  if (reset) { stashState.items = []; stashState.next = null; el.replaceChildren(h("div", { class: "muted small", style: "padding:12px", text: "Đang tải…" })); }
+  if (reset) {
+    stashState.items = []; stashState.next = null; stashState.checked.clear(); stashState.lastChecked = null;
+    el.replaceChildren(h("div", { class: "muted small", style: "padding:12px", text: "Đang tải…" }));
+  }
   try {
     const page = await api("stash_list", stashState.scopeId, filters, reset ? null : stashState.next, 60);
     stashState.items = reset ? page.items : [...stashState.items, ...page.items];
@@ -1475,30 +1532,192 @@ async function loadStashList(reset) {
 
 function drawList() {
   const el = stashState.listEl;
+  if (!el) return;
   const items = stashState.items;
+  const checked = stashState.checked;
+  const archivedView = stashState.filters.status === "archived";
   if (!items.length) {
-    const any = stashState.ov && stashState.ov.scope && (stashState.ov.scope.counts.available + stashState.ov.scope.counts.pending);
-    el.replaceChildren(h("div", { class: "empty" }, any ? "Không có món nào khớp bộ lọc." : "Kho đồ trống.",
-      any ? null : [h("br"), "Bấm “Bắt đầu quét” rồi Ctrl+C trong game, hoặc “Dán item” / “Nhập từ PoB”."]));
+    const c = stashState.ov && stashState.ov.scope && stashState.ov.scope.counts;
+    const any = c && (c.available + c.pending + c.archived);
+    el.replaceChildren(h("div", { class: "empty" }, any ? (archivedView ? "Không còn món nào đã cất." : "Không có món nào khớp bộ lọc.") : "Kho đồ trống.",
+      any ? null : [h("br"), "Bấm “Bắt đầu quét” rồi Ctrl+C trong game, hoặc “Dán item” / “Nhập từ PoB”.",
+        h("div", { class: "faint small", style: "max-width:520px;margin:8px auto 0", text: SCAN_HELP })]));
     return;
   }
-  el.replaceChildren(
-    h("div", { class: "faint small list-meta", text: `${items.length} / ${stashState.total} món` }),
-    h("table", { class: "list stash-table" },
-      h("tr", {}, h("th", { text: "Món đồ" }), h("th", { text: "Ô" }), h("th", { text: "Lv" }), h("th", { text: "Tab" })),
-      items.map((it) => h("tr", {
-        class: `clickable${it.id === stashState.sel ? " sel" : ""}`, onclick: () => selectItem(it.id),
-      },
-        h("td", {}, h("div", { class: rarityClass(it) + " iname", text: it.name || it.base }),
-          it.name && it.base && it.name !== it.base ? h("div", { class: "faint small", text: it.base }) : null,
+  const ids = () => items.filter((it) => checked.has(it.id)).map((it) => it.id);
+  const all = h("input", { type: "checkbox", title: "Chọn mọi món đang hiện", onclick: (e) => {
+    if (e.target.checked) items.forEach((it) => checked.add(it.id)); else checked.clear();
+    drawList();
+  } });
+  all.checked = checked.size > 0 && checked.size === items.length;
+  all.indeterminate = checked.size > 0 && checked.size < items.length;
+  const bar = checked.size
+    ? h("div", { class: "list-bar bulk" },
+      h("b", { text: `Đã chọn ${checked.size} món` }),
+      h("button", { class: "btn small danger", title: "Xoá khỏi kho (hoàn tác được)", onclick: () => stashDelete(ids()) }, "Xoá"),
+      h("button", { class: "link small", text: "Bỏ chọn", onclick: () => { checked.clear(); drawList(); } }),
+      h("span", { class: "spacer" }),
+      h("span", { class: "faint small", text: "Delete: xoá · Esc: bỏ chọn" }))
+    : h("div", { class: "list-bar" },
+      h("span", { class: "faint small", text: `${items.length} / ${stashState.total} món` }),
+      h("span", { class: "spacer" }),
+      archivedView
+        ? h("button", { class: "link small danger", text: "Xoá hết", onclick: stashDeleteArchived })
+        : h("span", { class: "faint small", text: "↑ ↓ chọn món · Delete xoá · Shift+click chọn nhiều" }));
+  const rows = items.map((it, i) => {
+    const cb = h("input", { type: "checkbox", onclick: (e) => { e.stopPropagation(); toggleCheck(i, e.target.checked, e.shiftKey); } });
+    cb.checked = checked.has(it.id);
+    const quick = h("button", { class: "row-act del", title: "Xoá khỏi kho (hoàn tác được)", text: "Xoá",
+      onclick: (e) => { e.stopPropagation(); stashDelete([it.id]); } });
+    const showBase = it.name && it.base && it.name !== it.base;
+    return h("tr", {
+      class: `clickable${it.id === stashState.sel ? " sel" : ""}${checked.has(it.id) ? " checked" : ""}`,
+      "data-id": it.id, onclick: () => selectItem(it.id),
+    },
+      h("td", { class: "cb" }, cb),
+      h("td", { class: "iname-cell" },
+        h("div", { class: "iline" },
+          h("span", { class: rarityClass(it) + " iname", text: it.name || it.base }),
+          showBase ? h("span", { class: "faint small ibase", text: it.base }) : null,
           it.status === "pending" ? h("span", { class: "pill warn", text: "chờ xem" }) : null,
           it.status === "archived" ? h("span", { class: "pill muted", text: ARCHIVE_VI[it.archived_reason] || "đã cất" }) : null,
-          it.corrupted ? h("span", { class: "tt-flag small", text: " Corrupted" }) : null),
-        h("td", { class: "small", text: (it.slots || []).filter((s) => !s.endsWith("Swap")).slice(0, 1).map(slotShort).join("") || CATEGORY_VI[it.category] || "" }),
-        h("td", { class: "small", text: it.required_level || "" }),
-        h("td", { class: "small muted", text: it.tab || "" })))),
-    stashState.next ? h("button", { class: "btn small", style: "margin-top:8px", onclick: () => loadStashList(false) }, "Tải thêm") : null);
+          it.corrupted ? h("span", { class: "tt-flag small", text: "Corrupted" }) : null)),
+      h("td", { class: "small", text: (it.slots || []).filter((s) => !s.endsWith("Swap")).slice(0, 1).map(slotShort).join("") || CATEGORY_VI[it.category] || "" }),
+      h("td", { class: "small num", text: it.required_level || "" }),
+      h("td", { class: "small muted", text: it.tab || "" }),
+      h("td", { class: "act" }, quick));
+  });
+  setChildren(el, bar,
+    h("table", { class: "list stash-table" },
+      h("tr", {}, h("th", { class: "cb" }, all), h("th", { text: "Món đồ" }), h("th", { text: "Ô" }), h("th", { text: "Lv" }), h("th", { text: "Tab" }), h("th", {})),
+      rows),
+    stashState.next ? h("div", { class: "list-more" }, h("button", { class: "btn small", onclick: () => loadStashList(false) }, "Tải thêm")) : null);
 }
+
+// Tick a row; with Shift, every row between it and the one ticked before.
+function toggleCheck(i, on, range) {
+  const items = stashState.items;
+  const last = stashState.lastChecked;
+  const [from, to] = range && last !== null && last < items.length ? [Math.min(last, i), Math.max(last, i)] : [i, i];
+  for (let k = from; k <= to; k++) { if (on) stashState.checked.add(items[k].id); else stashState.checked.delete(items[k].id); }
+  stashState.lastChecked = i;
+  drawList();
+}
+
+/* ---------------- quick delete */
+
+// Answer a review. Keeping the item reloads it; "same" and "not mine" delete it (undo brings it back).
+async function resolveReview(d, action) {
+  try {
+    const r = await api("stash_resolve", d.id, action, d.version);
+    if (r.deleted) {
+      dropFromList([d.id]);
+      toast(`Đã xoá ${d.name || d.base || "món này"}`, false, setBatch([r.event_id]));
+      return;
+    }
+    toast("Đã xử lý");
+    await selectItem(d.id);
+    loadStashList(true);
+    refreshCountsQuiet();
+  } catch (e) { toast(e.message, true); }
+}
+
+// Rows that left the current view (deleted, restored): drop them in place, so the list keeps the
+// pages loaded and its scroll; the selection moves to the next row for deleting one after another.
+function dropFromList(ids) {
+  const gone = new Set(ids);
+  const items = stashState.items;
+  const selIndex = items.findIndex((it) => it.id === stashState.sel);
+  stashState.items = items.filter((it) => !gone.has(it.id));
+  stashState.total = Math.max(0, stashState.total - (items.length - stashState.items.length));
+  ids.forEach((id) => stashState.checked.delete(id));
+  stashState.lastChecked = null;
+  if (gone.has(stashState.sel)) {
+    const rest = stashState.items;
+    const next = rest.length ? rest[Math.min(selIndex, rest.length - 1)] : null;
+    if (next) selectItem(next.id);
+    else { stashState.sel = null; stashState.detail = null; drawDetail(); drawList(); }
+  } else drawList();
+  refreshCountsQuiet();
+}
+
+function itemsLabel(ids) {
+  if (ids.length !== 1) return `${ids.length} món`;
+  const it = stashState.items.find((x) => x.id === ids[0]) || (stashState.detail && stashState.detail.id === ids[0] ? stashState.detail : null);
+  return it ? `“${it.name || it.base}”` : "1 món";
+}
+
+function setBatch(eventIds) {
+  stashState.lastBatch = eventIds && eventIds.length ? { scopeId: stashState.scopeId, eventIds } : null;
+  return stashState.lastBatch ? { label: "Hoàn tác", run: undoLastBatch } : null;
+}
+
+// Delete: the items leave the stash for good, with no question asked. A slip is taken back with the
+// toast's "Hoàn tác", Ctrl+Z, or later from Thay đổi gần đây (the event keeps the deleted item).
+async function stashDelete(ids) {
+  if (!ids.length) return;
+  const label = itemsLabel(ids);
+  try {
+    const r = await api("stash_delete", stashState.scopeId, ids);
+    dropFromList(ids);
+    toast(`Đã xoá ${label}`, false, setBatch(r.event_ids));
+  } catch (e) { toast(e.message, true); }
+}
+
+// Items archived by an older version of the app: all of them in one go.
+async function stashDeleteArchived() {
+  try {
+    const r = await api("stash_delete_archived", stashState.scopeId);
+    const undo = setBatch(r.event_ids);
+    stashState.filters.status = "";
+    stashState.sel = null;
+    stashState.detail = null;
+    render();
+    toast(`Đã xoá ${r.deleted} món đã cất`, false, undo);
+  } catch (e) { toast(e.message, true); }
+}
+
+async function undoLastBatch() {
+  const b = stashState.lastBatch;
+  if (!b) return;
+  stashState.lastBatch = null;
+  try {
+    const r = await api("stash_undo_many", b.scopeId, b.eventIds);
+    toast(`Đã hoàn tác ${r.undone} món`);
+    if (state.view === "stash") { loadStashList(true); refreshCountsQuiet(); if (stashState.sel) selectItem(stashState.sel); }
+  } catch (e) { toast(e.message, true); }
+}
+
+// Keys on the Kho đồ screen (not while typing): ↑/↓ move the selection, Delete deletes the ticked
+// rows or the selected one, Esc clears the ticks, Ctrl+Z takes back the last delete.
+document.addEventListener("keydown", (e) => {
+  if (state.view !== "stash" || !stashState.listEl || !stashState.listEl.isConnected || document.querySelector("dialog[open]")) return;
+  const t = e.target;
+  if (t && (t.isContentEditable || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || (t.tagName === "INPUT" && t.type !== "checkbox"))) return;
+  const items = stashState.items;
+  if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+    if (!items.length) return;
+    e.preventDefault();
+    const i = items.findIndex((it) => it.id === stashState.sel);
+    const next = items[i < 0 ? 0 : Math.max(0, Math.min(items.length - 1, i + (e.key === "ArrowDown" ? 1 : -1)))];
+    if (next.id === stashState.sel) return;
+    selectItem(next.id);
+    const row = stashState.listEl.querySelector(`tr[data-id="${next.id}"]`);
+    if (row) row.scrollIntoView({ block: "nearest" });
+  } else if (e.key === "Delete") {
+    const ids = stashState.checked.size ? items.filter((it) => stashState.checked.has(it.id)).map((it) => it.id)
+      : items.some((it) => it.id === stashState.sel) ? [stashState.sel] : [];
+    if (!ids.length) return;
+    e.preventDefault();
+    stashDelete(ids);
+  } else if (e.key === "Escape" && stashState.checked.size) {
+    stashState.checked.clear();
+    drawList();
+  } else if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === "z" && stashState.lastBatch) {
+    e.preventDefault();
+    undoLastBatch();
+  }
+});
 
 async function selectItem(id) {
   stashState.sel = id;
@@ -1525,34 +1744,50 @@ function drawDetail() {
     try { await fn(); if (msg) toast(msg); await selectItem(d.id); loadStashList(true); refreshCountsQuiet(); }
     catch (e) { toast(e.message, true); }
   };
-  const parts = [stashTooltip(d, `${STATUS_VI[d.status] || d.status}${d.tab ? " · " + d.tab : ""}`, d.value), marketBox(d.value)];
+  const parts = [stashTooltip(d, `${STATUS_VI[d.status] || d.status}${d.status === "archived" && d.archived_reason ? " · " + (ARCHIVE_VI[d.archived_reason] || d.archived_reason) : ""}`, d.value)];
   if (d.status === "pending") {
-    const choices = [["distinct", "Là món khác, giữ cả hai"], ["same", "Là cùng một món, bỏ bản này"]];
-    if (d.review_reason === "changed") choices.push(["replace", "Bản mới của món cũ (cất món cũ)"]);
+    const choices = [["distinct", "Là món khác, giữ cả hai"], ["same", "Là cùng một món, xoá bản này"]];
+    if (d.review_reason === "changed") choices.push(["replace", "Bản mới của món cũ (xoá món cũ)"]);
     choices.push(["not_owned", "Không phải đồ của tôi"]);
     if (d.review_reason === "unidentified" || d.review_reason === "unknown_base" || d.review_reason === "equipped") choices[0] = ["distinct", "Vẫn lưu vào kho"];
     parts.push(h("div", { class: "card warnbox" },
-      h("div", { style: "margin-bottom:8px", text: REVIEW_VI[d.review_reason] || "Cần xem lại" }),
-      d.duplicate_of ? h("button", { class: "link small", onclick: () => selectItem(d.duplicate_of), text: `Xem món đã lưu (#${d.duplicate_of})` }) : null,
-      h("div", { class: "row", style: "margin-top:8px" }, choices.map(([a, label]) => h("button", {
-        class: "btn small", onclick: () => act(() => api("stash_resolve", d.id, a, d.version), "Đã xử lý"),
+      h("div", { class: "row", style: "margin-bottom:8px" }, h("span", { text: REVIEW_VI[d.review_reason] || "Cần xem lại" }),
+        d.duplicate_of ? h("button", { class: "link small", onclick: () => selectItem(d.duplicate_of), text: `Xem món đã lưu (#${d.duplicate_of})` }) : null),
+      h("div", { class: "row", style: "gap:6px" }, choices.map(([a, label]) => h("button", {
+        class: "btn small", onclick: () => resolveReview(d, a),
       }, label)))));
   }
-  const tabInput = h("input", { type: "text", value: d.tab || "", placeholder: "Tab", style: "width:120px" });
-  const reasonSel = h("select", {}, Object.entries(ARCHIVE_VI).filter(([k]) => k !== "merged").map(([k, v]) => h("option", { value: k, text: v })));
-  parts.push(h("div", { class: "row detail-actions" },
-    tabInput, h("button", { class: "btn small", onclick: () => act(() => api("stash_set_tab", d.id, tabInput.value, d.version), "Đã đổi tab") }, "Đổi tab"),
-    d.status === "archived"
-      ? h("button", { class: "btn small", onclick: () => act(() => api("stash_set_status", d.id, "available", null, d.version), "Đã khôi phục") }, "Khôi phục")
-      : [reasonSel, h("button", { class: "btn small", onclick: () => act(() => api("stash_set_status", d.id, "archived", reasonSel.value, d.version), "Đã cất (có thể hoàn tác)") }, "Cất đi")]));
   const canCompare = (d.slots || []).some((s) => !s.endsWith("Swap") && !s.startsWith("Flask") && !s.startsWith("Charm"));
-  parts.push(h("div", { class: "row" },
-    canCompare ? h("button", { class: "btn primary small", onclick: () => runCompare({ item_id: d.id }) }, "So sánh với đồ đang mặc") : null,
+  parts.push(h("div", { class: "row detail-actions" },
+    d.status === "archived"
+      ? [h("button", { class: "btn small", title: "Đưa lại vào kho",
+        onclick: () => act(() => api("stash_set_status", d.id, "available", null, d.version), "Đã khôi phục") }, "Khôi phục"),
+        h("button", { class: "btn small danger", title: "Xoá khỏi kho (hoàn tác được) · phím Delete", onclick: () => stashDelete([d.id]) }, "Xoá")]
+      : [canCompare ? h("button", { class: "btn primary small", onclick: () => runCompare({ item_id: d.id }) }, "So sánh với đồ đang mặc") : null,
+        h("span", { class: "spacer" }),
+        h("button", { class: "btn small danger", title: "Xoá khỏi kho (hoàn tác được) · phím Delete", onclick: () => stashDelete([d.id]) }, "Xoá")]));
+  parts.push(marketBox(d.value));
+  // The tab is saved when the field is left or Enter is pressed: no separate button.
+  const tabInput = h("input", { type: "text", class: "compact", value: d.tab || "", placeholder: "chưa đặt", style: "width:110px",
+    title: "Tab trong kho game. Enter để lưu.", onkeydown: (e) => { if (e.key === "Enter") e.target.blur(); },
+    onchange: async (e) => {
+      try {
+        const it = await api("stash_set_tab", d.id, e.target.value, d.version);
+        Object.assign(d, { tab: it.tab, version: it.version });
+        const row = stashState.items.find((x) => x.id === d.id);
+        if (row) Object.assign(row, { tab: it.tab, version: it.version });
+        drawList();
+        toast(it.tab ? `Đã chuyển sang tab ${it.tab}` : "Đã bỏ tab");
+      } catch (err) { toast(err.message, true); e.target.value = d.tab || ""; }
+    } });
+  parts.push(h("div", { class: "row detail-meta" },
+    h("label", { class: "row small muted", style: "gap:6px" }, "Tab", tabInput),
     h("button", { class: "link small", onclick: async () => {
       stashState.raw = !stashState.raw;
       if (stashState.raw && !d.raw) { try { Object.assign(d, await api("stash_item", d.id, true)); } catch (e) { toast(e.message, true); } }
       drawDetail();
-    }, text: stashState.raw ? "Ẩn văn bản gốc" : "Xem văn bản gốc" }),
+    }, text: stashState.raw ? "Ẩn văn bản gốc" : "Văn bản gốc" }),
+    h("span", { class: "spacer" }),
     h("span", { class: "faint small", text: `thêm ${ago(d.created_at)} · ${d.source === "clipboard" ? "Ctrl+C" : d.source === "pob" ? "từ PoB" : "dán tay"}` })));
   if (stashState.raw && d.raw) parts.push(h("pre", { class: "rawtext", text: d.raw }));
   if (stashState.cmp) parts.push(compareView(stashState.cmp));
@@ -1563,17 +1798,12 @@ function drawDetail() {
   setChildren(el, parts);
 }
 
-function stashCounts(c) {
-  return [h("span", { class: "chip" }, "Có sẵn ", h("b", { text: String(c.available) })),
-    c.pending ? h("span", { class: "chip warnchip" }, "Chờ xem lại ", h("b", { text: String(c.pending) })) : null,
-    h("span", { class: "chip" }, "Đã cất ", h("b", { text: String(c.archived) }))];
-}
-
 async function refreshCountsQuiet() {
   try {
     const ov = await api("stash_overview", stashState.scopeId);
     stashState.ov = ov;
-    if (ov.scope && stashState.countsEl) setChildren(stashState.countsEl, stashCounts(ov.scope.counts));
+    if (ov.scope) drawStatusTabs(ov.scope.counts);
+    drawEvents(ov.events || []);
   } catch (e) { /* the list stays usable */ }
 }
 
@@ -1656,14 +1886,24 @@ function compareView(c) {
 function drawAddPanel() {
   const el = stashState.addEl;
   if (!el) return;
+  document.querySelectorAll(".add-btns button[data-panel]").forEach((b) => b.classList.toggle("on", b.dataset.panel === stashState.panel));
   if (stashState.panel === "paste") el.replaceChildren(pastePanel());
   else if (stashState.panel === "pob") el.replaceChildren(pobImportPanel());
   else el.replaceChildren();
 }
 
+// A panel under the add bar (paste, PoB import), closed again with its ✕ or its button.
+function addPanel(title, meta, ...body) {
+  return h("div", { class: "add-panel" },
+    h("div", { class: "section-head" }, h("h2", { text: title }), meta ? h("span", { class: "meta", text: meta }) : null,
+      h("span", { class: "spacer", style: "flex:1" }),
+      h("button", { class: "link small", title: "Đóng", onclick: () => { stashState.panel = null; drawAddPanel(); }, text: "Đóng" })),
+    body);
+}
+
 function pastePanel() {
   const ta = h("textarea", { placeholder: "Dán văn bản item (Ctrl+C trong game, hoặc item từ PoB)…", style: "min-height:140px" });
-  const tab = h("input", { type: "text", placeholder: "Tab (tuỳ chọn)", style: "width:150px" });
+  const tab = h("input", { type: "text", placeholder: "Tab (tuỳ chọn)", class: "compact", style: "width:140px" });
   const out = h("div", {});
   const preview = async () => {
     out.replaceChildren(h("div", { class: "muted small", text: "Đang đọc…" }));
@@ -1692,9 +1932,8 @@ function pastePanel() {
       if (r.status === "added" || r.status === "review") { ta.value = ""; out.replaceChildren(); loadStashList(true); refreshCountsQuiet(); if (r.item_id) selectItem(r.item_id); }
     } catch (e) { toast(e.message, true); }
   };
-  return section("Dán item", "văn bản Ctrl+C trong game hoặc item của PoB", h("div", { class: "card" },
-    ta, h("div", { class: "row", style: "margin-top:8px" }, h("button", { class: "btn", onclick: preview }, "Xem trước"), tab,
-      h("button", { class: "link small", onclick: () => { stashState.panel = null; drawAddPanel(); }, text: "Đóng" })), out));
+  return addPanel("Dán item", "văn bản Ctrl+C trong game hoặc item của PoB",
+    ta, h("div", { class: "row", style: "margin-top:8px" }, h("button", { class: "btn small", onclick: preview }, "Xem trước"), tab), out);
 }
 
 function pobImportPanel() {
@@ -1703,7 +1942,7 @@ function pobImportPanel() {
   api("stash_import_preview", stashState.scopeId, null).then((p) => {
     const choices = p.items.filter((e) => e.importable);
     const boxes = new Map();
-    const tab = h("input", { type: "text", placeholder: "Tab (tuỳ chọn)", style: "width:150px" });
+    const tab = h("input", { type: "text", placeholder: "Tab (tuỳ chọn)", class: "compact", style: "width:140px" });
     body.replaceChildren(
       h("div", { class: "faint small", style: "margin-bottom:8px", text: `Bản Save ${ago(p.saved_at)}. Đồ đang mặc được đọc trực tiếp từ bản Save nên không cần nhập. Chỉ chọn món bạn thật sự còn giữ: PoB có thể chứa đồ thử nghiệm.` }),
       choices.length ? h("table", { class: "list" },
@@ -1724,25 +1963,34 @@ function pobImportPanel() {
             toast(`Đã nhập ${r.added} món${r.review ? `, ${r.review} món cần xem lại` : ""}`);
             stashState.panel = null; render();
           } catch (e) { toast(e.message, true); }
-        } }, "Nhập các món đã chọn") : null, choices.length ? tab : null,
-        h("button", { class: "link small", onclick: () => { stashState.panel = null; drawAddPanel(); }, text: "Đóng" })));
+        } }, "Nhập các món đã chọn") : null, choices.length ? tab : null));
   }).catch((e) => body.replaceChildren(h("div", { class: "error small", text: e.message })));
-  return section("Nhập từ Path of Building", "xem trước, chưa lưu gì", h("div", { class: "card" }, body));
+  return addPanel("Nhập từ Path of Building", "xem trước, chưa lưu gì", body);
 }
 
-function stashEvents(events, sc) {
-  if (!events.length) return null;
-  return section("Thay đổi gần đây", null, h("div", { class: "card" },
-    h("table", { class: "list" }, events.map((e) => h("tr", {},
+// Recent changes, folded away: each can be undone on its own (the list is the stash's history).
+function stashEvents(events) {
+  stashState.eventsEl = h("details", { class: "stash-events", ontoggle: (e) => { stashState.eventsOpen = e.target.open; } });
+  if (stashState.eventsOpen) stashState.eventsEl.open = true;
+  drawEvents(events);
+  return stashState.eventsEl;
+}
+
+function drawEvents(events) {
+  const el = stashState.eventsEl;
+  if (!el) return;
+  el.hidden = !events.length;
+  setChildren(el, h("summary", {}, "Thay đổi gần đây ", h("span", { class: "faint small", text: `(${events.length})` })),
+    h("table", { class: "list compact" }, events.map((e) => h("tr", {},
       h("td", { class: "small", text: EVENT_VI[e.kind] || e.kind }),
       h("td", { class: "small", text: e.name || e.base || `#${e.item_id}` }),
       h("td", { class: "small faint", text: ago(e.created_at) }),
-      h("td", {}, e.undone_at ? h("span", { class: "faint small", text: "đã hoàn tác" }) : h("button", {
+      h("td", { class: "act" }, e.undone_at ? h("span", { class: "faint small", text: "đã hoàn tác" }) : h("button", {
         class: "link small", onclick: async () => {
-          try { await api("stash_undo", sc.scope_id, e.id); toast("Đã hoàn tác"); stashState.sel = null; render(); }
+          try { await api("stash_undo", stashState.scopeId, e.id); toast("Đã hoàn tác"); stashState.lastBatch = null; stashState.sel = null; render(); }
           catch (err) { toast(err.message, true); }
         }, text: "Hoàn tác",
-      })))))));
+      }))))));
 }
 
 /* ================================================================ optimiser (Tối ưu đồ) */

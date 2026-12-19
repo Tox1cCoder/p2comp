@@ -10,11 +10,13 @@ in a Path of Building save that the player confirms they still own. Rules (docs/
 - Only `available` items take part in comparisons and optimisation. Equipped items come from the
   character snapshot, never from the stash.
 - Every change records an event with the row as it was; undo restores it only while the item has
-  not been changed again since (its `version` still matches).
+  not been changed again since (its `version` still matches). A deleted item's event keeps the whole
+  row, so undo can put it back.
 """
 
 from __future__ import annotations
 
+import base64
 import sqlite3
 from datetime import datetime, timedelta, timezone
 from typing import Any, Iterable
@@ -515,55 +517,119 @@ def set_tab(conn: sqlite3.Connection, item_id: int, tab: str | None, expected_ve
     return item_view(row)
 
 
-def set_status(conn: sqlite3.Connection, item_id: int, status: str, reason: str | None = None,
-               expected_version: int | None = None) -> dict[str, Any]:
-    """Confirm (pending -> available), archive (sold, discarded...) or restore an item."""
+def _check_status(status: str, reason: str | None) -> None:
     if status not in STATUSES:
         raise StashError(f"unknown status {status}")
     if status == "archived" and reason not in ARCHIVE_REASONS:
         raise StashError(f"archive reason must be one of {', '.join(ARCHIVE_REASONS)}")
-    row = get_row(conn, item_id)
+
+
+def _set_status(conn: sqlite3.Connection, row: sqlite3.Row, status: str, reason: str | None,
+                expected_version: int | None) -> sqlite3.Row:
+    """set_status inside the caller's transaction."""
     kind = "archive" if status == "archived" else "restore" if row["status"] == "archived" else "update"
     fields: dict[str, Any] = {"status": status, "archived_reason": reason if status == "archived" else None}
     if status == "available":
         fields["review_reason"] = None
+    if status != "archived" and row["external_id"]:
+        other = conn.execute("SELECT id FROM stash_items WHERE scope_id=? AND external_id=? AND status!='archived' AND id!=?",
+                             (row["scope_id"], row["external_id"], row["id"])).fetchone()
+        if other:
+            raise Conflict(f"item {other['id']} is the same game item and is already in the stash")
+    return _change(conn, row, kind, expected_version, **fields)
+
+
+def set_status(conn: sqlite3.Connection, item_id: int, status: str, reason: str | None = None,
+               expected_version: int | None = None) -> dict[str, Any]:
+    """Confirm (pending -> available), archive (sold, discarded...) or restore an item."""
+    _check_status(status, reason)
+    row = get_row(conn, item_id)
     with conn:
-        if status != "archived" and row["external_id"]:
-            other = conn.execute("SELECT id FROM stash_items WHERE scope_id=? AND external_id=? AND status!='archived' AND id!=?",
-                                 (row["scope_id"], row["external_id"], row["id"])).fetchone()
-            if other:
-                raise Conflict(f"item {other['id']} is the same game item and is already in the stash")
-        row = _change(conn, row, kind, expected_version, **fields)
+        row = _set_status(conn, row, status, reason, expected_version)
     return item_view(row)
+
+
+def _scope_rows(conn: sqlite3.Connection, scope_id: int, item_ids: Iterable[int]) -> list[sqlite3.Row]:
+    ids = sorted({int(i) for i in item_ids})
+    if not ids:
+        raise StashError("no items given")
+    rows = conn.execute(f"SELECT * FROM stash_items WHERE scope_id=? AND id IN ({','.join('?' * len(ids))}) ORDER BY id",
+                        (scope_id, *ids)).fetchall()
+    if len(rows) != len(ids):
+        missing = sorted(set(ids) - {r["id"] for r in rows})
+        raise LookupError(f"no stash item {missing[0]} in this league")
+    return rows
+
+
+def _row_copy(row: sqlite3.Row) -> dict[str, Any]:
+    """The whole row as JSON (the parsed blob as base64), kept in a delete event so undo can put it back."""
+    return {k: {"b64": base64.b64encode(row[k]).decode("ascii")} if isinstance(row[k], bytes) else row[k]
+            for k in row.keys()}
+
+
+def _row_restore(copy: dict[str, Any]) -> dict[str, Any]:
+    return {k: base64.b64decode(v["b64"]) if isinstance(v, dict) and "b64" in v else v for k, v in copy.items()}
+
+
+def _delete(conn: sqlite3.Connection, row: sqlite3.Row, expected_version: int | None = None) -> int:
+    """Delete one item inside the caller's transaction; returns the event id that can undo it."""
+    if expected_version is not None and row["version"] != int(expected_version):
+        raise Conflict(f"item {row['id']} changed since it was read (version {row['version']}, expected {expected_version})")
+    # Same guard as _change: only the version that was read is deleted.
+    if conn.execute("DELETE FROM stash_items WHERE id=? AND version=?", (row["id"], row["version"])).rowcount != 1:
+        raise Conflict(f"item {row['id']} changed since it was read; reload and try again")
+    event_id = conn.execute(
+        "INSERT INTO stash_events(scope_id, session_id, item_id, kind, before_data, after_version, created_at) "
+        "VALUES(?,?,?,?,?,?,?)", (row["scope_id"], None, row["id"], "delete", db.pack(_row_copy(row)), None, _now())).lastrowid
+    _bump(conn, row["scope_id"])
+    return event_id
+
+
+def delete_items(conn: sqlite3.Connection, scope_id: int, item_ids: Iterable[int]) -> dict[str, Any]:
+    """Delete items from the stash, in one transaction: all or none.
+
+    Each deletion keeps a copy of the row in its event, so `undo_many(event_ids)` (or undo of one
+    event) puts the items back as they were.
+    """
+    rows = _scope_rows(conn, scope_id, item_ids)
+    with conn:
+        event_ids = [_delete(conn, row) for row in rows]
+    return {"deleted": len(event_ids), "event_ids": event_ids}
+
+
+def archived_ids(conn: sqlite3.Connection, scope_id: int) -> list[int]:
+    """Items archived by older versions of the app (before deleting replaced archiving)."""
+    return [r["id"] for r in conn.execute("SELECT id FROM stash_items WHERE scope_id=? AND status='archived'", (scope_id,))]
 
 
 def resolve_review(conn: sqlite3.Connection, item_id: int, action: str, expected_version: int | None = None) -> dict[str, Any]:
     """Answer a pending item's question.
 
-    distinct: a different physical item (keep both); same: the same item copied again (drop this copy);
-    replace: this is the newer version of `duplicate_of` after crafting (archive the old one);
-    not_owned: not the player's item (archive it).
+    distinct: a different physical item (keep both); same: the same item copied again (delete this copy);
+    replace: this is the newer version of `duplicate_of` after crafting (delete the old one);
+    not_owned: not the player's item (delete it). Deleted items can be put back with undo.
     """
     row = get_row(conn, item_id)
     if row["status"] != "pending":
         raise StashError("only items waiting for review can be resolved")
+    orig = None
+    if row["duplicate_of"]:  # may have been deleted since
+        orig = conn.execute("SELECT * FROM stash_items WHERE id=?", (row["duplicate_of"],)).fetchone()
     with conn:
         if action == "distinct":
             row = _change(conn, row, "resolve", expected_version, status="available", review_reason=None, duplicate_of=None)
         elif action == "same":
-            if row["duplicate_of"]:
-                orig = get_row(conn, row["duplicate_of"])
+            if orig is not None:
                 _change(conn, orig, "update", None, last_seen=_now())
-            row = _change(conn, row, "resolve", expected_version, status="archived", archived_reason="merged")
+            return {"id": item_id, "deleted": True, "event_id": _delete(conn, row, expected_version)}
         elif action == "replace":
             if not row["duplicate_of"]:
                 raise StashError("this item does not replace another one")
-            orig = get_row(conn, row["duplicate_of"])
-            if orig["status"] != "archived":
-                _change(conn, orig, "archive", None, status="archived", archived_reason="replaced")
+            if orig is not None:
+                _delete(conn, orig)
             row = _change(conn, row, "resolve", expected_version, status="available", review_reason=None, duplicate_of=None)
         elif action == "not_owned":
-            row = _change(conn, row, "resolve", expected_version, status="archived", archived_reason="not_owned")
+            return {"id": item_id, "deleted": True, "event_id": _delete(conn, row, expected_version)}
         else:
             raise StashError(f"unknown action {action}")
     return item_view(row)
@@ -578,42 +644,88 @@ def undo(conn: sqlite3.Connection, scope_id: int, event_id: int | None = None) -
         ev = conn.execute("SELECT * FROM stash_events WHERE id=? AND scope_id=?", (int(event_id), scope_id)).fetchone()
     if ev is None:
         raise LookupError("nothing to undo")
+    with conn:
+        return _undo_event(conn, scope_id, ev)
+
+
+def undo_many(conn: sqlite3.Connection, scope_id: int, event_ids: Iterable[int]) -> dict[str, Any]:
+    """Undo a batch (delete_items' event_ids), newest first, in one transaction: all or none."""
+    ids = sorted({int(i) for i in event_ids}, reverse=True)
+    if not ids:
+        raise LookupError("nothing to undo")
+    evs = conn.execute(f"SELECT * FROM stash_events WHERE scope_id=? AND id IN ({','.join('?' * len(ids))}) ORDER BY id DESC",
+                       (scope_id, *ids)).fetchall()
+    if len(evs) != len(ids):
+        raise LookupError("some of these changes no longer exist")
+    with conn:
+        done = [_undo_event(conn, scope_id, ev) for ev in evs]
+    return {"undone": len(done), "item_ids": [d["item_id"] for d in done]}
+
+
+def _undo_event(conn: sqlite3.Connection, scope_id: int, ev: sqlite3.Row) -> dict[str, Any]:
+    """Undo one event inside the caller's transaction."""
     if ev["undone_at"]:
         raise Conflict("this change was already undone")
+    if ev["kind"] == "delete":
+        return _undo_delete(conn, scope_id, ev)
     row = conn.execute("SELECT * FROM stash_items WHERE id=?", (ev["item_id"],)).fetchone()
     if row is None:
         raise Conflict("the item no longer exists")
     if row["version"] != ev["after_version"]:
         raise Conflict(f"{row['name'] or row['base'] or 'the item'} was changed again after this; undo that first")
     now = _now()
-    with conn:
-        # Checked again under the write lock: another undo or change may have come in since the read.
-        if conn.execute("UPDATE stash_events SET undone_at=? WHERE id=? AND undone_at IS NULL",
-                        (now, ev["id"])).rowcount != 1:
-            raise Conflict("this change was already undone")
-        if ev["kind"] == "add":
-            changed = conn.execute("DELETE FROM stash_items WHERE id=? AND version=?", (row["id"], ev["after_version"]))
-        else:
-            before = db.unpack(ev["before_data"])
-            fields = {k: before.get(k) for k in _ROW_FIELDS}
-            # Back to the version it had before the change: the row is exactly as it was then, so the
-            # previous event can be undone next, and anyone holding the newer version gets a conflict.
-            changed = conn.execute(
-                f"UPDATE stash_items SET {', '.join(f'{k}=?' for k in fields)}, updated_at=?, version=? "
-                "WHERE id=? AND version=?", (*fields.values(), now, before["version"], row["id"], ev["after_version"]))
-        if changed.rowcount != 1:
-            raise Conflict(f"{row['name'] or row['base'] or 'the item'} was changed again after this; undo that first")
-        _bump(conn, scope_id)
+    # Checked again under the write lock: another undo or change may have come in since the read.
+    if conn.execute("UPDATE stash_events SET undone_at=? WHERE id=? AND undone_at IS NULL",
+                    (now, ev["id"])).rowcount != 1:
+        raise Conflict("this change was already undone")
+    if ev["kind"] == "add":
+        changed = conn.execute("DELETE FROM stash_items WHERE id=? AND version=?", (row["id"], ev["after_version"]))
+    else:
+        before = db.unpack(ev["before_data"])
+        fields = {k: before.get(k) for k in _ROW_FIELDS}
+        # Back to the version it had before the change: the row is exactly as it was then, so the
+        # previous event can be undone next, and anyone holding the newer version gets a conflict.
+        changed = conn.execute(
+            f"UPDATE stash_items SET {', '.join(f'{k}=?' for k in fields)}, updated_at=?, version=? "
+            "WHERE id=? AND version=?", (*fields.values(), now, before["version"], row["id"], ev["after_version"]))
+    if changed.rowcount != 1:
+        raise Conflict(f"{row['name'] or row['base'] or 'the item'} was changed again after this; undo that first")
+    _bump(conn, scope_id)
     return {"undone": ev["kind"], "event_id": ev["id"], "item_id": ev["item_id"],
             "name": row["name"] or row["base"]}
 
 
+def _undo_delete(conn: sqlite3.Connection, scope_id: int, ev: sqlite3.Row) -> dict[str, Any]:
+    """Put a deleted item back as it was (a new id if its old one was taken since)."""
+    if conn.execute("UPDATE stash_events SET undone_at=? WHERE id=? AND undone_at IS NULL",
+                    (_now(), ev["id"])).rowcount != 1:
+        raise Conflict("this change was already undone")
+    item = _row_restore(db.unpack(ev["before_data"]))
+    if conn.execute("SELECT 1 FROM stash_items WHERE id=?", (item["id"],)).fetchone():
+        del item["id"]
+    try:
+        new_id = conn.execute(f"INSERT INTO stash_items({', '.join(item)}) VALUES({', '.join('?' * len(item))})",
+                              tuple(item.values())).lastrowid
+    except sqlite3.IntegrityError:  # the unique game id: the same item was added again since
+        raise Conflict(f"{item.get('name') or item.get('base') or 'the item'} is already in the stash again") from None
+    _bump(conn, scope_id)
+    return {"undone": "delete", "event_id": ev["id"], "item_id": new_id, "name": item.get("name") or item.get("base")}
+
+
 def recent_events(conn: sqlite3.Connection, scope_id: int, limit: int = 20) -> list[dict[str, Any]]:
     rows = conn.execute(
-        "SELECT e.id, e.kind, e.item_id, e.created_at, e.undone_at, i.name, i.base FROM stash_events e "
+        "SELECT e.id, e.kind, e.item_id, e.created_at, e.undone_at, i.name, i.base, e.before_data FROM stash_events e "
         "LEFT JOIN stash_items i ON i.id=e.item_id WHERE e.scope_id=? ORDER BY e.id DESC LIMIT ?",
         (scope_id, limit)).fetchall()
-    return [dict(r) for r in rows]
+    out = []
+    for r in rows:
+        e = dict(r)
+        blob = e.pop("before_data")
+        if e["name"] is None and e["base"] is None and e["kind"] == "delete" and blob:
+            gone = db.unpack(blob)  # the item no longer exists: its name comes from the deleted copy
+            e["name"], e["base"] = gone.get("name"), gone.get("base")
+        out.append(e)
+    return out
 
 
 # ---------------------------------------------------------------- scan sessions
