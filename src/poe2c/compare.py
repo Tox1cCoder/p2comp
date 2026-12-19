@@ -13,9 +13,9 @@ from __future__ import annotations
 import re
 import sqlite3
 import threading
-from typing import Any, Callable
+from typing import Any, Callable, Iterable
 
-from . import character, db, evaluator, itemtext, stash
+from . import character, db, evaluator, itemtext, pobfile, stash
 
 NUMBER = re.compile(r"[+-]?\d+(?:\.\d+)?")
 FLAT_ATTR = [
@@ -141,6 +141,9 @@ class Context:
         for src, dst in self.shared.items():
             self.by_slot[dst] = self.by_slot[src]
         self.bases = itemtext.BaseTypes.load(conn)
+        # Jewels are compared in the sockets allocated on the tree, apart from the gear list.
+        self.jewel_slots = jewel_sockets(conn, self.snap, self.xml, self.bases)
+        self.by_slot.update({s: e for s, e in self.jewel_slots.items() if e})
         self.engine = evaluator.engine_status(conn)
         if self.xml is None:
             self.engine = {**self.engine, "available": False,
@@ -177,9 +180,30 @@ def _item_input(conn: sqlite3.Connection, ctx: Context, item_id: int | None, tex
     return parsed, parsed["raw"], {"item_id": None}
 
 
-def _slots_to_try(parsed: dict[str, Any], slot: str | None, weapon_set: int = 1) -> list[str]:
+def jewel_sockets(conn: sqlite3.Connection, snap: dict[str, Any], xml: str | None,
+                  bases: itemtext.BaseTypes) -> dict[str, dict[str, Any] | None]:
+    """PoB slot ("Jewel <node id>") of every jewel socket allocated in the save, with the jewel in it
+    (an equipped-item entry) or None when it is empty."""
+    tree = snap.get("tree") or {}
+    allocated = set(tree.get("nodes") or [])
+    for nodes in (tree.get("weapon_sets") or {}).values():
+        allocated.update(nodes)
+    sockets = sorted(r["skill"] for r in conn.execute("SELECT skill FROM passives WHERE kind='jewel'")
+                     if r["skill"] in allocated)
+    worn: dict[int, dict[str, Any]] = {}
+    for it in pobfile.list_items(xml) if xml else []:
+        for node in it["socket_nodes"]:
+            worn[node] = {"slot": f"Jewel {node}", "xml_id": it["xml_id"], "text": it["text"],
+                          "item": itemtext.parse_pob(it["text"], bases)}
+    return {f"Jewel {n}": worn.get(n) for n in sockets}
+
+
+def _slots_to_try(parsed: dict[str, Any], slot: str | None, weapon_set: int = 1,
+                  jewel_slots: Iterable[str] = ()) -> list[str]:
     if slot:
         return [slot]
+    if parsed.get("category") == "jewel":
+        return list(jewel_slots)
     slots = [s for s in parsed.get("slots") or [] if not s.endswith("Swap")]
     if weapon_set == 2:
         slots = [SWAP_SLOTS.get(s, s) for s in slots]
@@ -259,9 +283,12 @@ def compare_item(conn: sqlite3.Connection, item_id: int | None = None, text: str
                  simulate: bool = True) -> dict[str, Any]:
     ctx = Context(conn, snapshot_id, calc)
     parsed, raw, meta = _item_input(conn, ctx, item_id, text)
-    slots = _slots_to_try(parsed, slot, weapon_set)
+    slots = _slots_to_try(parsed, slot, weapon_set, ctx.jewel_slots)
     if not slots:
-        raise ValueError("this item does not go in an equipment slot the character can compare")
+        if parsed.get("category") == "jewel":
+            raise LookupError("a jewel goes in a jewel socket on the passive tree, and the PoB save has none "
+                              "allocated: allocate one in PoB and save")
+        raise LookupError("this item does not go in an equipment slot the character can compare")
     stats = ctx.snap.get("stats") or {}
     out: dict[str, Any] = {
         "item": {**itemtext.summary(parsed), **meta}, "snapshot": ctx.snapshot_info(),

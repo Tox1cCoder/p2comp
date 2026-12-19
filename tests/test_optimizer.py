@@ -286,6 +286,49 @@ def test_compare_item_without_engine(conn, monkeypatch):
     assert out["slots"][1]["raw"]["gained"] == ["+40 to maximum Life"]
 
 
+JEWEL = """Item Class: Jewels
+Rarity: Rare
+Dusk Bliss
+Sapphire
+--------
+Item Level: 54
+--------
+10% increased Damage with Bows
+12% increased Life Recovery from Flasks"""
+
+
+def _save_with_jewel_sockets(conn, tmp_path, nodes: str) -> None:
+    """The fixture save with `nodes` allocated; 26725 holds its jewel, 7960 and 50000 are sockets too."""
+    for skill in (26725, 7960, 50000):
+        conn.execute("INSERT INTO passives(string_id, skill, name, kind, ascendancy, stats) VALUES(?,?,?,?,?,?)",
+                     (f"jewel_slot{skill}", skill, "Jewel Socket", "jewel", None, ""))
+    conn.commit()
+    save = tmp_path / "jewels.xml"
+    save.write_text((FIX / "minimal_pob.xml").read_text(encoding="utf-8").replace('nodes="1,2,3"', f'nodes="{nodes}"'),
+                    encoding="utf-8")
+    character.import_source(conn, str(save))
+
+
+def test_jewel_is_compared_in_allocated_sockets(conn, monkeypatch, tmp_path):
+    from poe2c import evaluator
+    monkeypatch.setattr(evaluator, "engine_status", lambda c: {"available": False, "reason": "no PoB", "engine_version": None})
+    _save_with_jewel_sockets(conn, tmp_path, "1,2,3,26725,7960")
+    out = compare.compare_item(conn, text=JEWEL)
+    assert [s["slot"] for s in out["slots"]] == ["Jewel 7960", "Jewel 26725"]  # 50000 is not allocated
+    empty, worn = out["slots"]
+    assert empty["equipped"] is None and empty["raw"]["gained"] == ["10% increased Damage with Bows",
+                                                                     "12% increased Life Recovery from Flasks"]
+    assert worn["equipped"]["name"] == "Sapphire Jewel of the Test"
+    assert worn["raw"]["lost"] == ["+10% to Cold Resistance"]
+
+
+def test_jewel_without_a_socket_says_why(conn, tmp_path):
+    from poe2c import mcp_server
+    _save_with_jewel_sockets(conn, tmp_path, "1,2,3")
+    out = mcp_server.evaluate_loot(JEWEL)
+    assert "jewel socket" in out["error"]
+
+
 def test_find_upgrades(env):
     conn, _, add, _ = env
     add(item("Ring A", "Ruby Ring", ["+40 to maximum Life"]))

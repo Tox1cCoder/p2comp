@@ -60,7 +60,9 @@ def _guard(fn, *args, **kwargs) -> Any:
     try:
         with closing(_conn()) as conn:
             return fn(conn, *args, **kwargs)
-    except (LookupError, pobfile.PobError, itemtext.ItemTextError, stash.StashError, evaluator.EngineError) as e:
+    except (LookupError, ValueError, pobfile.PobError, itemtext.ItemTextError, stash.StashError,
+            evaluator.EngineError) as e:
+        # Input the tools refuse (an item that fits no slot, a bad argument) says why, not "Error executing tool".
         return {"error": str(e)}
 
 
