@@ -182,3 +182,17 @@ def test_cli_chooses_a_stage(conn, phase_guide, capsys):
     assert '"selected_by": "chosen"' in capsys.readouterr().out
     assert cli.main(["diff", "--from-stage", "Early", "--to-stage", "Uber"]) == 0
     assert '"label": "Uber Endgame"' in capsys.readouterr().out
+
+
+def test_app_chooses_a_stage_and_marks_it(conn, phase_guide):
+    api = desktop.Api()
+    bid = phase_guide[1]["build_id"]
+    character.import_source(conn, to_code(pob_xml(level=66)), "Hero")
+    assert api.set_stage(bid, "3")["current_stage"]["label"] == "Hybrid swap"
+    ov = api.overview(sync=False)
+    assert ov["builds"][0]["current"]["label"] == "Hybrid swap"
+    assert ov["compare"]["stage"]["label"] == "Hybrid swap"
+    assert api.stage(None, bid, 2)["stage"]["label"] == "Midgame"
+    assert api.stage_changes(None, None, bid, 1, 2)["to_stage"]["label"] == "Midgame"
+    assert "error" in api.set_stage(bid, "Act 3")
+    assert api.set_stage(bid, "auto")["current_stage"] is None

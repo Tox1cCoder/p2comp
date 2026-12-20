@@ -81,6 +81,7 @@ textarea { width: 100%; min-height: 70px; resize: vertical; font-family: Consola
 .section-head .meta { color: var(--muted); font-size: 12px; }
 
 .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 14px; }
+.card.hint { border-color: var(--accent); }
 .grid { display: grid; gap: 10px; }
 .grid.cols-2 { grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); }
 .grid.cols-3 { grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); }

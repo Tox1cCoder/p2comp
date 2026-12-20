@@ -542,6 +542,20 @@ function resistBlock(ks) {
     h("div", { class: "faint small", style: "margin-top:6px", text: "Giới hạn hiển thị 75%. Giá trị tính từ chỉ số PoB lưu, có thể lệch nếu đang vượt cap." }));
 }
 
+// The stage the player is at, kept for this guide (and used by the MCP tools too). "auto": follow the level.
+function stagePicker(build) {
+  const phasesOnly = build.stages.every((s) => s.phase);
+  const auto = h("option", { value: "auto", text: phasesOnly ? "Chưa chọn (giai đoạn đầu)" : "Tự động theo level" });
+  return h("label", { class: "row muted" }, "Đang ở",
+    h("select", { "aria-label": "Giai đoạn đang chơi", onchange: async (e) => {
+      try {
+        await api("set_stage", build.id, e.target.value);
+        state.levelOverride = null;
+        await loadOverview(false);
+      } catch (err) { toast(err.message, true); }
+    } }, auto, build.stages.map((s) => h("option", { value: String(s.number), text: s.label, selected: s.key === build.chosen_stage }))));
+}
+
 function renderCompare() {
   const ov = state.overview;
   if (!ov) return empty("Đang tải…");
@@ -558,6 +572,7 @@ function renderCompare() {
   const buildSelect = ov.builds.length > 1 ? h("select", {
     onchange: (e) => { state.buildId = e.target.value; loadOverview(false); },
   }, ov.builds.map((b) => { const o = h("option", { value: b.id, text: b.title }); if (b.title === c.build) o.selected = true; return o; })) : null;
+  const build = ov.builds.find((b) => b.title === c.build);
 
   const sk = c.skills;
   const counts = { ok: 0, supports_differ: 0, missing: 0, disabled: 0 };
@@ -565,12 +580,15 @@ function renderCompare() {
 
   return h("div", { class: "view-inner" },
     h("div", { class: "stage-bar" },
-      h("div", { class: "stage-title" }, "Giai đoạn ", h("span", { class: "levels", text: `lv ${c.stage.levels}` })),
+      h("div", { class: "stage-title" }, "Giai đoạn ", h("span", { class: "levels", text: c.stage.label })),
       h("span", { class: "muted", text: c.build }),
       h("span", { class: "spacer", style: "flex:1" }),
       buildSelect,
+      build ? stagePicker(build) : null,
       h("label", { class: "row muted" }, "So ở level", levelInput),
       state.levelOverride ? h("button", { class: "link", onclick: () => { state.levelOverride = null; loadOverview(false); }, text: "dùng level nhân vật" }) : null),
+    c.stage_hint ? h("div", { class: "card hint", style: "margin-bottom:16px",
+      text: "Guide này chia theo giai đoạn (Early, Midgame…), không theo level. Đang so với giai đoạn đầu: chọn giai đoạn bạn đang chơi ở ô bên trên." }) : null,
     c.warning ? h("div", { class: "card error", style: "margin-bottom:16px", text: c.warning }) : null,
     guideNotes(c),
 
@@ -682,7 +700,7 @@ function renderTree() {
 
 function treeBody(plan) {
   const L = treeState.layout;
-  const charStage = plan.character ? plan.stages.filter((s) => parseInt(s.levels, 10) <= plan.character.level).pop() : null;
+  const charStage = plan.current; // the stage chosen, else the one for the character's level
   const pick = (idx) => { treeState.stage = idx; treeState.view = null; render(); };
   const map = treeCanvas(plan);
   const { yours, guide } = plan.points;
@@ -721,7 +739,7 @@ function treeBody(plan) {
   return [
     h("div", { class: "tabs" }, plan.stages.map((s) => h("button", {
       class: s.idx === plan.stage.idx ? "active" : "", onclick: () => pick(s.idx),
-    }, `lv ${s.levels}`, charStage && s.idx === charStage.idx ? h("span", { class: "cur", text: "●" }) : null))),
+    }, s.label, charStage && s.idx === charStage.idx ? h("span", { class: "cur", text: "●" }) : null))),
     h("div", { class: "tree-legend" },
       legend("alloc", "Đã cộng"), legend("target", `Cần thêm ${plan.order.length} node`),
       plan.next.length ? legend("next", "Cộng được ngay") : null,
@@ -954,8 +972,10 @@ function treeCanvas(plan) {
 
 /* ================================================================ guide view */
 
+const stageNoteLabel = (stage) => stage.phase ? `Giai đoạn ${stage.phase}` : `Cấp ${stage.levels}`;
+
 function editGuideNote(st, common) {
-  const levels = common ? "" : st.stage.levels;
+  const key = common ? "" : st.stage.key;
   const field = h("textarea", { rows: 12, maxlength: 100000, autofocus: true,
     "aria-label": "Nội dung ghi chú", placeholder: "Dán đoạn hướng dẫn từ Mobalytics hoặc nhập ghi chú của bạn…" });
   field.value = common ? st.guide_notes.common : st.guide_notes.stage;
@@ -978,16 +998,18 @@ function editGuideNote(st, common) {
       field.value = next;
       // A saved page shows the stage tab that was open: warn when it is not the stage being edited.
       const tabLevel = page.variant && page.variant.match(/\d+/);
-      const mismatch = !common && tabLevel && parseInt(tabLevel[0], 10) !== parseInt(levels, 10);
+      const mismatch = !common && page.variant && (st.stage.phase
+        ? page.variant.trim().toLowerCase() !== st.stage.phase.toLowerCase()
+        : tabLevel && parseInt(tabLevel[0], 10) !== parseInt(st.stage.levels, 10));
       status.textContent = mismatch
-        ? `Chú ý: trang này lưu ở tab “${page.variant}”, không phải cấp ${levels}. Kiểm tra lại trước khi lưu.`
+        ? `Chú ý: trang này lưu ở tab “${page.variant}”, không phải ${stageNoteLabel(st.stage).toLowerCase()}. Kiểm tra lại trước khi lưu.`
         : "Đã thêm vào cuối ghi chú" + (page.variant ? ` (tab “${page.variant}”)` : "") + ". Kiểm tra và sửa nội dung trước khi lưu.";
     } catch (e) { status.textContent = e.message; }
     finally { field.readOnly = false; file.disabled = false; }
   } });
-  editDialog(common ? "Ghi chú chung cho cả guide" : `Ghi chú cấp ${levels}`, "Lưu ghi chú", async () => {
+  editDialog(common ? "Ghi chú chung cho cả guide" : `Ghi chú ${stageNoteLabel(st.stage).toLowerCase()}`, "Lưu ghi chú", async () => {
     if (field.readOnly) throw new Error("Đang đọc file, vui lòng đợi.");
-    await api("save_guide_note", st.build.id, levels, field.value);
+    await api("save_guide_note", st.build.id, key, field.value);
     return () => loadOverview(false);
   }, h("div", { class: "row" },
     h("button", { class: "btn small", onclick: () => file.click() }, "Thêm từ HTML hoặc file chữ…"), file,
@@ -1000,7 +1022,7 @@ function guideNotes(st, editable = false) {
   if (!editable && !notes.common && !notes.stage) return null;
   const entry = (common) => {
     const body = common ? notes.common : notes.stage;
-    const label = common ? "Cả guide" : `Cấp ${st.stage.levels}`;
+    const label = common ? "Cả guide" : stageNoteLabel(st.stage);
     return body ? h("details", { open: !common },
       h("summary", { text: label }), h("div", { class: "guide-note-body", text: body })) : null;
   };
@@ -1015,15 +1037,17 @@ function renderGuide() {
   const ov = state.overview;
   if (!ov || !ov.builds || !ov.builds.length) return empty("Chưa có build guide nào.", "Vào Cài đặt → Import build.");
   const build = ov.builds.find((b) => String(b.id) === String(state.buildId)) || ov.builds[0];
-  const ch = ov.character && !ov.character.error ? ov.character : null;
-  const levelOf = (s) => parseInt(s.levels.split("-")[0], 10);
-  const current = ch ? build.stages.findIndex((s, i) => {
-    const next = build.stages[i + 1];
-    return levelOf(s) <= ch.level && (!next || levelOf(next) > ch.level);
-  }) : -1;
+  const current = build.current ? build.current.idx : -1; // the stage chosen, else the one for the character's level
   if (state.guideStage === null || state.guideStage >= build.stages.length) state.guideStage = Math.max(0, current);
   const idx = state.guideStage;
   const stage = build.stages[idx];
+  const chosen = stage.key === build.chosen_stage;
+  const choose = async (value) => {
+    try {
+      await api("set_stage", build.id, value);
+      await loadOverview(false);
+    } catch (e) { toast(e.message, true); }
+  };
 
   const body = h("div", {}, h("div", { class: "muted", text: "Đang tải…" }));
   const root = h("div", { class: "view-inner" },
@@ -1038,12 +1062,16 @@ function renderGuide() {
       build.link ? h("button", { class: "link", onclick: () => api("open_url", build.link).catch((e) => toast(e.message, true)), text: "Mở guide ↗" }) : null),
     h("div", { class: "tabs" }, build.stages.map((s, i) => h("button", {
       class: i === idx ? "active" : "", onclick: () => { state.guideStage = i; render(); },
-    }, `lv ${s.levels}`, i === current ? h("span", { class: "cur", text: "●" }) : null))),
+      title: i === current ? "Giai đoạn bạn đang ở" : "",
+    }, s.label, i === current ? h("span", { class: "cur", text: "●" }) : null))),
+    h("div", { class: "row muted small", style: "margin:-8px 0 16px" },
+      chosen ? [h("span", { text: "Bạn đã chọn giai đoạn này." }), h("button", { class: "link", onclick: () => choose("auto"),
+        text: build.stages.every((s) => s.phase) ? "Bỏ chọn" : "Bỏ chọn (theo level)" })]
+        : h("button", { class: "link", onclick: () => choose(String(stage.number)), text: `Tôi đang ở giai đoạn ${stage.label}` })),
     body);
 
-  const lv = levelOf(stage);
-  const calls = [api("stage", lv, build.id)];
-  if (idx > 0) calls.push(api("stage_changes", levelOf(build.stages[idx - 1]), lv, build.id));
+  const calls = [api("stage", null, build.id, stage.number)];
+  if (idx > 0) calls.push(api("stage_changes", null, null, build.id, build.stages[idx - 1].number, stage.number));
   Promise.all(calls).then(([st, ch2]) => setChildren(body, guideStageBody(st, ch2))).catch((e) => body.replaceChildren(h("div", { class: "error", text: e.message })));
   return root;
 }
@@ -1158,7 +1186,7 @@ function settingsBody(s) {
     section("Build guide", null, h("div", { class: "card" },
       s.builds.length ? h("table", { class: "list" },
         h("tr", {}, h("th", { text: "Guide" }), h("th", { text: "Giai đoạn" }), h("th", { text: "Import lúc" })),
-        s.builds.map((b) => h("tr", {}, h("td", { text: b.title }), h("td", { text: b.stages.map((x) => x.levels).join(", ") }), h("td", { class: "small muted", text: ago(b.imported_at) })))) : h("div", { class: "muted", text: "Chưa có guide nào." }),
+        s.builds.map((b) => h("tr", {}, h("td", { text: b.title }), h("td", { text: b.stages.map((x) => x.label).join(", ") }), h("td", { class: "small muted", text: ago(b.imported_at) })))) : h("div", { class: "muted", text: "Chưa có guide nào." }),
       h("div", { class: "row", style: "margin-top:10px" },
         btn("Import build (.zip / .build)…", async () => {
           const r = await api("import_build_dialog");

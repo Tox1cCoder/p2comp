@@ -74,12 +74,14 @@ class Api:
     def overview(self, level: int | None = None, build: str | int | None = None, sync: bool = True) -> dict[str, Any]:
         """Settings, builds, the character (after syncing new PoB saves) and the guide comparison."""
         def run(conn):
-            out: dict[str, Any] = {"settings": character.settings(conn), "builds": builds.list_builds(conn),
+            out: dict[str, Any] = {"settings": character.settings(conn),
                                    "pob_patch": pobpatch.status(evaluator.find_pob_dir(conn))}
             try:
                 out["character"] = character.character_view(conn, sync=sync)
             except LookupError as e:
                 out["character"] = {"error": str(e)}
+            # `current` of each guide: the stage the views use for this character (chosen, else by level).
+            out["builds"] = builds.list_builds(conn, (out["character"] or {}).get("level"))
             if out["builds"] and "error" not in out["character"]:
                 try:
                     out["compare"] = character.compare(conn, build or None, level or None, sync=False)
@@ -88,8 +90,13 @@ class Api:
             return out
         return _call(run)
 
-    def stage(self, level: int, build: str | int | None = None) -> dict[str, Any]:
-        return _call(builds.stage_view, int(level), build or None)
+    def stage(self, level: int | None = None, build: str | int | None = None,
+              stage: str | int | None = None) -> dict[str, Any]:
+        return _call(builds.stage_view, None if level is None else int(level), build or None, stage)
+
+    def set_stage(self, build: str | int | None, stage: str | int | None) -> dict[str, Any]:
+        """The stage the player is at, by number or name; "auto" follows the character's level again."""
+        return _call(builds.set_current_stage, stage, build or None)
 
     def guide_html_preview(self, html: str) -> dict[str, Any]:
         try:
@@ -101,8 +108,10 @@ class Api:
     def save_guide_note(self, build_id: int, levels: str, text: str) -> dict[str, Any]:
         return _call(builds.save_guide_note, build_id, levels, text)
 
-    def stage_changes(self, from_level: int, to_level: int, build: str | int | None = None) -> dict[str, Any]:
-        return _call(builds.stage_changes, int(from_level), int(to_level), build or None)
+    def stage_changes(self, from_level: int | None = None, to_level: int | None = None, build: str | int | None = None,
+                      from_stage: str | int | None = None, to_stage: str | int | None = None) -> dict[str, Any]:
+        return _call(builds.stage_changes, None if from_level is None else int(from_level),
+                     None if to_level is None else int(to_level), build or None, from_stage, to_stage)
 
     def history(self) -> Any:
         return _call(character.history)
