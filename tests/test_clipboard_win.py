@@ -96,6 +96,21 @@ def test_scan_copied_twice_and_too_long(conn, scope):
     assert stash.list_items(conn, scope["id"])["total"] == 1
 
 
+def test_scan_stores_waystone(conn, scope):
+    clip = FakeClipboard()
+    scanner = Scanner(scope["id"], source=clip, poll=0.01, sound=False)
+    scanner.start()
+    try:
+        raw = FIX.joinpath("waystone_magic.txt").read_text(encoding="utf-8")
+        clip.copy(raw.replace("\n", "\r\n"))
+        assert wait_for(lambda: len(scanner.events) == 1)
+        assert scanner.events[0]["status"] == "added"
+    finally:
+        scanner.stop()
+    items = stash.list_items(conn, scope["id"], {"category": "waystone"})["items"]
+    assert len(items) == 1 and items[0]["source"] == "clipboard"
+
+
 def test_scan_stops_when_idle(conn, scope):
     clip = FakeClipboard()
     s = Scanner(scope["id"], source=clip, poll=0.01, idle_timeout=0.2)

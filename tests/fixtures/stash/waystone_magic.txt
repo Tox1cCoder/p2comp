@@ -1,0 +1,15 @@
+Item Class: Waystones
+Rarity: Magic
+Waystone (Tier 1) of the Prism
+--------
+Monster Level: 65
+Revives Available: 5
+Item Rarity: +14% (augmented)
+Waystone Drop Chance: +10% (augmented)
+--------
+Item Level: 64
+--------
+{ Suffix Modifier "of the Prism" (Tier: 1) }
++22(20-24)% Monster Elemental Resistances
+--------
+Can be used in a Map Device, allowing you to enter a Map. Waystones can only be used once.

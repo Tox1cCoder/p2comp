@@ -1,4 +1,4 @@
-"""Stash: equipment the player owns, shared by the desktop window and the MCP server.
+"""Stash: equipment and Waystones the player owns, shared by the desktop window and the MCP server.
 
 Items come from three places: in-game copies (Ctrl+C) during a scan, text pasted by hand, and items
 in a Path of Building save that the player confirms they still own. Rules (docs/stash-design.md):
@@ -7,7 +7,7 @@ in a Path of Building save that the player confirms they still own. Rules (docs/
 - Equal fingerprints only mean "possibly the same item": nothing is merged or counted twice on its
   own; the item waits for the player (`pending`, `review_reason = duplicate`). An item that matches
   something the character wears is held the same way, so one ring is never used twice.
-- Only `available` items take part in comparisons and optimisation. Equipped items come from the
+- Only `available` equipment takes part in comparisons and optimisation. Equipped items come from the
   character snapshot, never from the stash.
 - Every change records an event with the row as it was; undo restores it only while the item has
   not been changed again since (its `version` still matches). A deleted item's event keeps the whole
@@ -204,10 +204,14 @@ def _insert(conn: sqlite3.Connection, scope_id: int, parsed: dict[str, Any], *, 
     return item_id
 
 
+def _can_store(parsed: dict[str, Any]) -> bool:
+    return parsed["is_equipment"] or parsed["type"] == "Waystone"
+
+
 def classify(conn: sqlite3.Connection, scope_id: int, parsed: dict[str, Any], session_id: int | None,
              equipped: list[dict[str, Any]]) -> dict[str, Any]:
     """What adding this parsed item would do, without writing anything."""
-    if not parsed.get("is_equipment"):
+    if not _can_store(parsed):
         reason = "not_equipment" if parsed.get("rarity") not in itemtext.EQUIPMENT_RARITIES else "unknown_type"
         return {"action": "ignore", "reason": reason}
     if parsed.get("external_id"):
@@ -233,7 +237,7 @@ def classify(conn: sqlite3.Connection, scope_id: int, parsed: dict[str, Any], se
             return {"action": "review", "reason": "changed", "duplicate_of": older["id"]}
     if parsed.get("unidentified"):
         return {"action": "review", "reason": "unidentified"}
-    if "base_unknown" in parsed.get("warnings", []) or not parsed.get("slots"):
+    if parsed["is_equipment"] and "base_unknown" in parsed.get("warnings", []):
         return {"action": "review", "reason": "unknown_base"}
     return {"action": "add"}
 
@@ -284,7 +288,7 @@ def preview_text(conn: sqlite3.Connection, text: str) -> dict[str, Any]:
         out["would"] = classify(conn, scope["id"], parsed, None, equipped)
         out["scope_id"] = scope["id"]
     except LookupError:
-        out["would"] = {"action": "add" if parsed["is_equipment"] else "ignore"}
+        out["would"] = {"action": "add" if _can_store(parsed) else "ignore"}
     out["equipped_in_slots"] = [{"slot": e["slot"], "name": e["item"].get("name"), "base": e["item"].get("base")}
                                 for e in equipped if e["slot"] in (parsed.get("slots") or [])]
     if row is not None:
