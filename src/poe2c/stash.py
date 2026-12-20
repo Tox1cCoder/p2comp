@@ -407,11 +407,11 @@ def item_view(row: sqlite3.Row, include_raw: bool = False, compact: bool = False
     return out
 
 
-def list_items(conn: sqlite3.Connection, scope_id: int, filters: dict[str, Any] | None = None, cursor: int | None = None,
-               limit: int = 50, include_raw: bool = False, compact: bool = False) -> dict[str, Any]:
-    """A page of items, newest first. `next_cursor` continues the list (None at the end)."""
+_CATEGORY = "coalesce(nullif(category, ''), 'other')"
+
+
+def _item_filter(scope_id: int, filters: dict[str, Any] | None) -> tuple[str, list[Any]]:
     f = filters or {}
-    limit = max(1, min(int(limit or 50), 200))
     where, args = ["scope_id=?"], [scope_id]
     statuses = f.get("status") or ["available", "pending"]
     if isinstance(statuses, str):
@@ -432,7 +432,7 @@ def list_items(conn: sqlite3.Connection, scope_id: int, filters: dict[str, Any] 
         where.append(f"slot IN ({','.join('?' * len(family))})")
         args += sorted(family)
     if f.get("category"):
-        where.append("category=?")
+        where.append(f"{_CATEGORY}=?")
         args.append(f["category"])
     if f.get("tab"):
         where.append("tab=?")
@@ -454,20 +454,56 @@ def list_items(conn: sqlite3.Connection, scope_id: int, filters: dict[str, Any] 
         # raw text covers mods; the parsed blob is compressed and cannot be searched
         where.append(r"(name LIKE ? ESCAPE '\' OR base LIKE ? ESCAPE '\' OR raw LIKE ? ESCAPE '\')")
         args += [like, like, like]
-    scope = scope_by_id(conn, scope_id)
-    total = conn.execute(f"SELECT count(*) FROM stash_items WHERE {' AND '.join(where)}", args).fetchone()[0]
+    return " AND ".join(where), args
+
+
+def _item_page(conn: sqlite3.Connection, where: str, args: list[Any], cursor: int | None, limit: int,
+               include_raw: bool, compact: bool) -> dict[str, Any]:
     if cursor:
-        where.append("id<?")
-        args.append(int(cursor))
-    sql = f"SELECT * FROM stash_items WHERE {' AND '.join(where)} ORDER BY id DESC LIMIT ?"
+        where += " AND id<?"
+        args = [*args, int(cursor)]
+    sql = f"SELECT * FROM stash_items WHERE {where} ORDER BY id DESC LIMIT ?"
     rows = conn.execute(sql, (*args, limit + 1)).fetchall()
     more = len(rows) > limit
     rows = rows[:limit]
+    return {"items": [item_view(r, include_raw, compact) for r in rows],
+            "next_cursor": rows[-1]["id"] if more else None}
+
+
+def list_items(conn: sqlite3.Connection, scope_id: int, filters: dict[str, Any] | None = None, cursor: int | None = None,
+               limit: int = 50, include_raw: bool = False, compact: bool = False) -> dict[str, Any]:
+    """A page of items, newest first. `next_cursor` continues the list (None at the end)."""
+    where, args = _item_filter(scope_id, filters)
+    limit = max(1, min(int(limit or 50), 200))
+    scope = scope_by_id(conn, scope_id)
+    total = conn.execute(f"SELECT count(*) FROM stash_items WHERE {where}", args).fetchone()[0]
     return {"scope_id": scope_id, "league": scope["league"], "revision": scope["revision"],
             "confirmed_at": scope["confirmed_at"], "total": total,
-            "items": [item_view(r, include_raw, compact) for r in rows],
-            "next_cursor": rows[-1]["id"] if more and rows else None,
+            **_item_page(conn, where, args, cursor, limit, include_raw, compact),
             "source": "local stash (items copied in game, pasted, or confirmed from PoB saves)"}
+
+
+def list_groups(conn: sqlite3.Connection, scope_id: int, filters: dict[str, Any] | None = None,
+                limit: int = 12) -> dict[str, Any]:
+    """Return the count and first page of every matching category."""
+    where, args = _item_filter(scope_id, filters)
+    limit = max(1, min(int(limit or 12), 200))
+    with conn:
+        conn.execute("BEGIN")  # read counts and pages from the same snapshot during a clipboard scan
+        scope_by_id(conn, scope_id)
+        counts = conn.execute(f"SELECT {_CATEGORY} AS kind, count(*) AS total FROM stash_items "
+                              f"WHERE {where} GROUP BY kind", args).fetchall()
+        groups = [{"category": row["kind"], "total": row["total"],
+                   **_item_page(conn, f"{where} AND {_CATEGORY}=?", [*args, row["kind"]], None, limit, False, True)}
+                  for row in counts]
+    return {"total": sum(group["total"] for group in groups), "groups": groups}
+
+
+def matching_item_ids(conn: sqlite3.Connection, scope_id: int, filters: dict[str, Any]) -> list[int]:
+    """Select matching items for the same filters used by the desktop list."""
+    where, args = _item_filter(scope_id, filters)
+    scope_by_id(conn, scope_id)
+    return [row["id"] for row in conn.execute(f"SELECT id FROM stash_items WHERE {where}", args)]
 
 
 def get_item(conn: sqlite3.Connection, item_id: int, include_raw: bool = False) -> dict[str, Any]:

@@ -140,6 +140,34 @@ def test_stash_through_the_desktop_api(shop):
     assert "error" in api.stash_add("just some chat text", scope_id)
 
 
+def test_stash_groups_page_and_select_the_same_filtered_items(shop):
+    api, scope_id, _ = shop
+    ring_ids = [api.stash_add(ring(f"Sell Ring {i}", 10 + i), scope_id, "Sell")["item_id"] for i in range(15)]
+    waystone = (FIX / "waystone_magic.txt").read_text(encoding="utf-8")
+    map_id = api.stash_add(waystone, scope_id, "Sell")["item_id"]
+    api.stash_set_status(ring_ids[0], "archived", "sold")
+
+    filters = {"tab": "Sell"}
+    listing = api.stash_groups(scope_id, filters)
+    groups = {g["category"]: g for g in listing["groups"]}
+    assert listing["total"] == 15
+    assert set(groups) == {"jewellery", "waystone"}
+    assert [i["id"] for i in groups["waystone"]["items"]] == [map_id]
+    rings = groups["jewellery"]
+    assert rings["total"] == 14 and [i["id"] for i in rings["items"]] == ring_ids[:2:-1]
+
+    ring_filter = {**filters, "category": "jewellery"}
+    rest = api.stash_list(scope_id, ring_filter, rings["next_cursor"])
+    assert [i["id"] for i in rest["items"]] == ring_ids[2:0:-1]
+    selected = api.stash_matching_ids(scope_id, ring_filter)
+    assert sorted(selected) == ring_ids[1:]
+    batch = api.stash_delete(scope_id, selected)
+    assert batch["deleted"] == 14
+    assert api.stash_groups(scope_id, filters)["groups"][0]["category"] == "waystone"
+    assert api.stash_undo_many(scope_id, batch["event_ids"])["undone"] == 14
+    assert api.stash_groups(scope_id, filters)["total"] == 15
+
+
 def test_same_data_and_ranking_through_both_interfaces(shop):
     api, scope_id, _ = shop
     page = api.stash_list(scope_id)

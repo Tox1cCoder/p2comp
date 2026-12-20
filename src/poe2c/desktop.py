@@ -226,6 +226,12 @@ class Api:
                    limit: int = 60) -> dict[str, Any]:
         return _call(stash.list_items, int(scope_id), filters or {}, _int(cursor), int(limit or 60), False, True)
 
+    def stash_groups(self, scope_id: int, filters: dict[str, Any] | None = None) -> dict[str, Any]:
+        return _call(stash.list_groups, int(scope_id), filters)
+
+    def stash_matching_ids(self, scope_id: int, filters: dict[str, Any]) -> list[int]:
+        return _call(stash.matching_item_ids, int(scope_id), filters)
+
     def stash_item(self, item_id: int, include_raw: bool = False) -> dict[str, Any]:
         """One item with what the character wears in the slots it fits (for the side-by-side view)."""
         def run(conn):

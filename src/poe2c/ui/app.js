@@ -1260,9 +1260,10 @@ const EVENT_VI = { add: "Thêm", update: "Sửa", archive: "Cất", restore: "Kh
 const stashState = {
   // scopeId: the stash shown; scopePicked: one the player chose (else the current league's follows the character)
   scopeId: null, scopePicked: null, pendingSel: null, ov: null, filters: { status: "", q: "", category: "", slot: "", tab: "", rarity: "", max_level: "" },
-  items: [], next: null, total: 0, sel: null, detail: null, raw: false, cmp: null, scanTimer: null, lastAdded: -1,
+  listing: null, collapsedGroups: new Set(), sel: null, detail: null, raw: false, cmp: null, scanTimer: null, lastAdded: -1,
   panel: null, // "paste" | "pob" | null
-  checked: new Set(), lastChecked: null, // ticked rows (item ids), and the row index last ticked (shift-click ranges)
+  checked: new Map(), lastChecked: null, // checked item IDs and their categories, and the last checked ID
+  deleting: false,
   lastBatch: null, // { scopeId, eventIds } of the last quick delete: the toast's "Hoàn tác" and Ctrl+Z take it back
   eventsOpen: false,
 };
@@ -1345,7 +1346,7 @@ async function loadStash(root) {
     if (!ov.scope) { root.replaceChildren(stashNoLeague(ov)); return; }
     stashState.scopeId = ov.scope.scope_id;
     setChildren(root, stashBody(ov));
-    loadStashList(true);
+    loadStashList();
     if (stashState.pendingSel != null) { // opened from another screen (openInStash)
       const id = stashState.pendingSel;
       stashState.pendingSel = null;
@@ -1465,7 +1466,8 @@ function pollScan() {
       const s = await api("scan_status");
       drawScan(s);
       const added = s.session ? s.session.added + s.session.review : 0;
-      if (added !== stashState.lastAdded) { stashState.lastAdded = added; loadStashList(true); }
+      // Keep the current list and selection while the player is working through a batch.
+      if (added !== stashState.lastAdded && !stashState.checked.size) { stashState.lastAdded = added; loadStashList(); }
       if (!s.running) { clearInterval(stashState.scanTimer); refreshStashCounts(); }
     } catch (e) { clearInterval(stashState.scanTimer); }
   }, 1000);
@@ -1484,7 +1486,7 @@ function stashToolbar(sc) {
     FILTER_KEYS.forEach((k) => { f[k] = ""; });
     render();
   } });
-  const changed = () => { clear.hidden = !FILTER_KEYS.some((k) => f[k] !== "" && f[k] !== null); loadStashList(true); };
+  const changed = () => { clear.hidden = !FILTER_KEYS.some((k) => f[k] !== "" && f[k] !== null); loadStashList(); };
   let timer;
   const search = h("input", { type: "text", class: "compact search", placeholder: "Tìm tên, base hoặc mod…", value: f.q,
     oninput: (e) => { clearTimeout(timer); timer = setTimeout(() => { f.q = e.target.value; changed(); }, 250); } });
@@ -1504,10 +1506,16 @@ function stashToolbar(sc) {
   const lvl = h("input", { type: "number", class: "compact", min: 1, max: 100, value: f.max_level, placeholder: "Lv ≤",
     title: "Chỉ hiện đồ yêu cầu level ≤ số này", onchange: (e) => { f.max_level = e.target.value; changed(); } });
   const charLv = state.overview && state.overview.character && state.overview.character.level;
+  const layout = h("select", { class: "compact", "aria-label": "Cách sắp xếp kho", onchange: (e) => {
+    state.prefs.stashLayout = e.target.value;
+    savePrefs();
+    loadStashList();
+  } }, opt("category", "Theo nhóm", state.prefs.stashLayout !== "recent"),
+  opt("recent", "Mới nhất", state.prefs.stashLayout === "recent"));
   clear.hidden = !FILTER_KEYS.some((k) => f[k] !== "" && f[k] !== null);
   return h("div", { class: "toolbar" },
     stashState.statusEl,
-    search, kind,
+    layout, search, kind,
     sel("rarity", [["NORMAL", "Normal"], ["MAGIC", "Magic"], ["RARE", "Rare"], ["UNIQUE", "Unique"]], "Mọi độ hiếm"),
     sc.tabs.length ? sel("tab", sc.tabs.map((t) => [t, t]), "Mọi tab") : null,
     lvl,
@@ -1532,40 +1540,138 @@ function drawStatusTabs(c) {
         stashState.detail = null;
         drawStatusTabs(c);
         drawDetail();
-        loadStashList(true);
+        loadStashList();
       },
     }, label, h("b", { text: String(n[v]) }))));
 }
 
-async function loadStashList(reset) {
+function clearStashChecks() {
+  stashState.checked = new Map();
+  stashState.lastChecked = null;
+}
+
+function stashRows(visibleOnly = false) {
+  const listing = stashState.listing;
+  if (!listing) return [];
+  if (listing.recent) return listing.recent.items;
+  return (listing.groups || []).filter((group) => !visibleOnly || !stashState.collapsedGroups.has(group.category))
+    .flatMap((group) => group.items);
+}
+
+function stashCategory(item) {
+  return item.category || "other";
+}
+
+async function loadStashList() {
   const el = stashState.listEl;
   if (!el) return;
   const f = stashState.filters;
   const filters = {};
   if (f.status) filters.status = [f.status]; else filters.status = ["available", "pending"];
   ["q", "category", "slot", "tab", "rarity", "max_level"].forEach((k) => { if (f[k] !== "" && f[k] !== null) filters[k] = f[k]; });
-  if (reset) {
-    stashState.items = []; stashState.next = null; stashState.checked.clear(); stashState.lastChecked = null;
-    el.replaceChildren(h("div", { class: "muted small", style: "padding:12px", text: "Đang tải…" }));
-  }
+  const listing = { scopeId: stashState.scopeId, filters, total: 0, groups: null, recent: null, changes: 0 };
+  stashState.listing = listing;
+  clearStashChecks();
+  el.replaceChildren(h("div", { class: "muted small", style: "padding:12px", text: "Đang tải…" }));
   try {
-    const page = await api("stash_list", stashState.scopeId, filters, reset ? null : stashState.next, 60);
-    stashState.items = reset ? page.items : [...stashState.items, ...page.items];
-    stashState.next = page.next_cursor;
-    stashState.total = page.total;
-    drawList();
+    if (state.prefs.stashLayout === "recent") {
+      listing.recent = await api("stash_list", listing.scopeId, filters, null, 60);
+      listing.total = listing.recent.total;
+    } else {
+      const result = await api("stash_groups", listing.scopeId, filters);
+      const order = Object.keys(CATEGORY_VI);
+      const rank = (category) => order.includes(category) ? order.indexOf(category) : order.length;
+      listing.groups = result.groups.sort((a, b) => rank(a.category) - rank(b.category));
+      listing.total = result.total;
+    }
+    if (listing === stashState.listing && el === stashState.listEl) drawList();
   } catch (e) {
-    el.replaceChildren(h("div", { class: "error", style: "padding:12px", text: e.message }));
+    if (listing === stashState.listing) el.replaceChildren(h("div", { class: "error", style: "padding:12px", text: e.message }));
   }
+}
+
+async function loadMoreStashRows(page) {
+  if (page.loading || !page.next_cursor) return;
+  const listing = stashState.listing;
+  const changes = listing.changes;
+  const filters = page.category ? { ...listing.filters, category: page.category } : listing.filters;
+  page.loading = true;
+  drawList();
+  try {
+    const more = await api("stash_list", listing.scopeId, filters, page.next_cursor, page.category ? 40 : 60);
+    if (listing !== stashState.listing || listing.changes !== changes) return;
+    listing.total += more.total - page.total;
+    page.total = more.total;
+    page.items.push(...more.items);
+    page.next_cursor = more.next_cursor;
+  } catch (e) {
+    if (listing === stashState.listing) toast(e.message, true);
+  } finally {
+    page.loading = false;
+    if (listing === stashState.listing) drawList();
+  }
+}
+
+async function checkStashGroup(group, on) {
+  const listing = stashState.listing;
+  const checked = stashState.checked;
+  const changes = listing.changes;
+  stashState.lastChecked = null;
+  if (!on) {
+    for (const [id, category] of checked) if (category === group.category) checked.delete(id);
+    drawList();
+    return;
+  }
+  group.selecting = true;
+  drawList();
+  try {
+    const ids = await api("stash_matching_ids", listing.scopeId, { ...listing.filters, category: group.category });
+    if (listing === stashState.listing && checked === stashState.checked && listing.changes === changes) {
+      ids.forEach((id) => checked.set(id, group.category));
+    }
+  } catch (e) {
+    if (listing === stashState.listing) toast(e.message, true);
+  } finally {
+    group.selecting = false;
+    if (listing === stashState.listing) drawList();
+  }
+}
+
+function stashLoadMore(page) {
+  return page.next_cursor ? h("button", { class: "btn small", disabled: page.loading,
+    onclick: () => loadMoreStashRows(page) }, page.loading ? "Đang tải…" : "Tải thêm") : null;
+}
+
+function stashGroupRows(group, renderRow, selected) {
+  const name = CATEGORY_VI[group.category] || group.category;
+  const collapsed = stashState.collapsedGroups.has(group.category);
+  const cb = h("input", { type: "checkbox", disabled: group.selecting, "aria-label": `Chọn cả nhóm ${name}`,
+    title: `Chọn cả nhóm ${name} theo bộ lọc hiện tại`, onchange: (e) => checkStashGroup(group, e.target.checked) });
+  cb.checked = selected > 0 && selected >= group.total;
+  cb.indeterminate = group.selecting || (selected > 0 && !cb.checked);
+  const count = group.items.length < group.total && !collapsed ? `${group.items.length} / ${group.total}` : group.total;
+  const toggle = h("button", { class: "stash-group-toggle", "aria-expanded": String(!collapsed), onclick: () => {
+    if (collapsed) stashState.collapsedGroups.delete(group.category); else stashState.collapsedGroups.add(group.category);
+    stashState.lastChecked = null;
+    drawList();
+    stashState.listEl.querySelector(`[data-category="${CSS.escape(group.category)}"] .stash-group-toggle`)?.focus();
+  } }, h("span", { class: "stash-group-arrow", "aria-hidden": "true", text: collapsed ? "▸" : "▾" }),
+    h("b", { text: name }), h("span", { class: "faint small", text: `${count} món` }));
+  return h("tbody", {},
+    h("tr", { class: "stash-group-heading", "data-category": group.category },
+      h("td", { class: "cb" }, cb), h("th", { colspan: 5, scope: "rowgroup" }, toggle)),
+    collapsed ? null : [group.items.map(renderRow), group.next_cursor ? h("tr", {},
+      h("td", { colspan: 6, class: "stash-group-more" }, stashLoadMore(group))) : null]);
 }
 
 function drawList() {
   const el = stashState.listEl;
-  if (!el) return;
-  const items = stashState.items;
+  const listing = stashState.listing;
+  if (!el || !listing || (!listing.groups && !listing.recent)) return;
+  const items = stashRows(true);
   const checked = stashState.checked;
   const archivedView = stashState.filters.status === "archived";
-  if (!items.length) {
+  if (!listing.groups?.length && !listing.recent?.items.length && !listing.recent?.next_cursor) {
     const c = stashState.ov && stashState.ov.scope && stashState.ov.scope.counts;
     const any = c && (c.available + c.pending + c.archived);
     el.replaceChildren(h("div", { class: "empty" }, any ? (archivedView ? "Không còn món nào đã cất." : "Không có món nào khớp bộ lọc.") : "Kho đồ trống.",
@@ -1573,28 +1679,33 @@ function drawList() {
         h("div", { class: "faint small", style: "max-width:520px;margin:8px auto 0", text: SCAN_HELP })]));
     return;
   }
-  const ids = () => items.filter((it) => checked.has(it.id)).map((it) => it.id);
-  const all = h("input", { type: "checkbox", title: "Chọn mọi món đang hiện", onclick: (e) => {
-    if (e.target.checked) items.forEach((it) => checked.add(it.id)); else checked.clear();
+  const visibleChecked = items.filter((it) => checked.has(it.id)).length;
+  const all = h("input", { type: "checkbox", disabled: !items.length, "aria-label": "Chọn mọi món đang hiện",
+    title: "Chọn mọi món đang hiện", onchange: (e) => {
+    for (const it of items) {
+      if (e.target.checked) checked.set(it.id, stashCategory(it)); else checked.delete(it.id);
+    }
+    stashState.lastChecked = null;
     drawList();
   } });
-  all.checked = checked.size > 0 && checked.size === items.length;
-  all.indeterminate = checked.size > 0 && checked.size < items.length;
+  all.checked = visibleChecked > 0 && visibleChecked === items.length;
+  all.indeterminate = visibleChecked > 0 && visibleChecked < items.length;
   const bar = checked.size
     ? h("div", { class: "list-bar bulk" },
       h("b", { text: `Đã chọn ${checked.size} món` }),
-      h("button", { class: "btn small danger", title: "Xoá khỏi kho (hoàn tác được)", onclick: () => stashDelete(ids()) }, "Xoá"),
-      h("button", { class: "link small", text: "Bỏ chọn", onclick: () => { checked.clear(); drawList(); } }),
+      h("button", { class: "btn small danger", title: "Xoá khỏi kho (hoàn tác được)", onclick: () => stashDelete([...checked.keys()]) }, "Xoá"),
+      h("button", { class: "link small", text: "Bỏ chọn", onclick: () => { clearStashChecks(); drawList(); } }),
       h("span", { class: "spacer" }),
       h("span", { class: "faint small", text: "Delete: xoá · Esc: bỏ chọn" }))
     : h("div", { class: "list-bar" },
-      h("span", { class: "faint small", text: `${items.length} / ${stashState.total} món` }),
+      h("span", { class: "faint small", text: `${listing.total} món` }),
       h("span", { class: "spacer" }),
       archivedView
         ? h("button", { class: "link small danger", text: "Xoá hết", onclick: stashDeleteArchived })
         : h("span", { class: "faint small", text: "↑ ↓ chọn món · Delete xoá · Shift+click chọn nhiều" }));
-  const rows = items.map((it, i) => {
-    const cb = h("input", { type: "checkbox", onclick: (e) => { e.stopPropagation(); toggleCheck(i, e.target.checked, e.shiftKey); } });
+  const row = (it) => {
+    const cb = h("input", { type: "checkbox", "aria-label": `Chọn ${it.name || it.base || "món đồ"}`,
+      onclick: (e) => { e.stopPropagation(); toggleCheck(it.id, e.target.checked, e.shiftKey); } });
     cb.checked = checked.has(it.id);
     const quick = h("button", { class: "row-act del", title: "Xoá khỏi kho (hoàn tác được)", text: "Xoá",
       onclick: (e) => { e.stopPropagation(); stashDelete([it.id]); } });
@@ -1615,21 +1726,27 @@ function drawList() {
       h("td", { class: "small num", text: it.required_level || "" }),
       h("td", { class: "small muted", text: it.tab || "" }),
       h("td", { class: "act" }, quick));
-  });
+  };
+  const selectedByGroup = new Map();
+  for (const category of checked.values()) selectedByGroup.set(category, (selectedByGroup.get(category) || 0) + 1);
   setChildren(el, bar,
     h("table", { class: "list stash-table" },
-      h("tr", {}, h("th", { class: "cb" }, all), h("th", { text: "Món đồ" }), h("th", { text: "Ô" }), h("th", { text: "Lv" }), h("th", { text: "Tab" }), h("th", {})),
-      rows),
-    stashState.next ? h("div", { class: "list-more" }, h("button", { class: "btn small", onclick: () => loadStashList(false) }, "Tải thêm")) : null);
+      h("thead", {}, h("tr", {}, h("th", { class: "cb" }, all), h("th", { text: "Món đồ" }), h("th", { text: "Ô" }), h("th", { text: "Lv" }), h("th", { text: "Tab" }), h("th", {}))),
+      listing.groups ? listing.groups.map((group) => stashGroupRows(group, row, selectedByGroup.get(group.category) || 0))
+        : h("tbody", {}, items.map(row))),
+    listing.recent?.next_cursor ? h("div", { class: "list-more" }, stashLoadMore(listing.recent)) : null);
 }
 
 // Tick a row; with Shift, every row between it and the one ticked before.
-function toggleCheck(i, on, range) {
-  const items = stashState.items;
-  const last = stashState.lastChecked;
-  const [from, to] = range && last !== null && last < items.length ? [Math.min(last, i), Math.max(last, i)] : [i, i];
-  for (let k = from; k <= to; k++) { if (on) stashState.checked.add(items[k].id); else stashState.checked.delete(items[k].id); }
-  stashState.lastChecked = i;
+function toggleCheck(id, on, range) {
+  const items = stashRows(true);
+  const index = items.findIndex((it) => it.id === id);
+  const last = range ? items.findIndex((it) => it.id === stashState.lastChecked) : -1;
+  const [from, to] = last >= 0 ? [Math.min(last, index), Math.max(last, index)] : [index, index];
+  for (const it of items.slice(from, to + 1)) {
+    if (on) stashState.checked.set(it.id, stashCategory(it)); else stashState.checked.delete(it.id);
+  }
+  stashState.lastChecked = id;
   drawList();
 }
 
@@ -1646,24 +1763,46 @@ async function resolveReview(d, action) {
     }
     toast("Đã xử lý");
     await selectItem(d.id);
-    loadStashList(true);
+    loadStashList();
     refreshCountsQuiet();
   } catch (e) { toast(e.message, true); }
 }
 
 // Rows that left the current view (deleted, restored): drop them in place, so the list keeps the
 // pages loaded and its scroll; the selection moves to the next row for deleting one after another.
-function dropFromList(ids) {
+function dropFromList(ids, selected = stashState.checked) {
+  const listing = stashState.listing;
   const gone = new Set(ids);
-  const items = stashState.items;
+  const items = stashRows(true);
   const selIndex = items.findIndex((it) => it.id === stashState.sel);
-  stashState.items = items.filter((it) => !gone.has(it.id));
-  stashState.total = Math.max(0, stashState.total - (items.length - stashState.items.length));
+  const removed = new Map(ids.map((id) => [id, selected.get(id)]));
+  for (const it of stashRows()) if (gone.has(it.id)) removed.set(it.id, stashCategory(it));
+  if (listing) {
+    listing.changes++;
+    if (listing.groups) {
+      const removedByGroup = new Map();
+      for (const category of removed.values()) {
+        removedByGroup.set(category, (removedByGroup.get(category) || 0) + 1);
+      }
+      for (const group of listing.groups) {
+        group.items = group.items.filter((it) => !gone.has(it.id));
+        group.total = Math.max(group.items.length, group.total - (removedByGroup.get(group.category) || 0));
+      }
+      listing.groups = listing.groups.filter((group) => group.total > 0);
+      listing.total = listing.groups.reduce((total, group) => total + group.total, 0);
+    } else if (listing.recent) {
+      const page = listing.recent;
+      const previousCount = page.items.length;
+      page.items = page.items.filter((it) => !gone.has(it.id));
+      page.total -= previousCount - page.items.length;
+      listing.total = page.total;
+    }
+  }
   ids.forEach((id) => stashState.checked.delete(id));
   stashState.lastChecked = null;
   if (gone.has(stashState.sel)) {
-    const rest = stashState.items;
-    const next = rest.length ? rest[Math.min(selIndex, rest.length - 1)] : null;
+    const rest = stashRows(true);
+    const next = rest[Math.max(0, Math.min(selIndex, rest.length - 1))];
     if (next) selectItem(next.id);
     else { stashState.sel = null; stashState.detail = null; drawDetail(); drawList(); }
   } else drawList();
@@ -1672,25 +1811,32 @@ function dropFromList(ids) {
 
 function itemsLabel(ids) {
   if (ids.length !== 1) return `${ids.length} món`;
-  const it = stashState.items.find((x) => x.id === ids[0]) || (stashState.detail && stashState.detail.id === ids[0] ? stashState.detail : null);
+  const it = stashRows().find((x) => x.id === ids[0]) || (stashState.detail && stashState.detail.id === ids[0] ? stashState.detail : null);
   return it ? `“${it.name || it.base}”` : "1 món";
 }
 
-function setBatch(eventIds) {
-  stashState.lastBatch = eventIds && eventIds.length ? { scopeId: stashState.scopeId, eventIds } : null;
+function setBatch(eventIds, scopeId = stashState.scopeId) {
+  stashState.lastBatch = eventIds && eventIds.length ? { scopeId, eventIds } : null;
   return stashState.lastBatch ? { label: "Hoàn tác", run: undoLastBatch } : null;
 }
 
 // Delete: the items leave the stash for good, with no question asked. A slip is taken back with the
 // toast's "Hoàn tác", Ctrl+Z, or later from Thay đổi gần đây (the event keeps the deleted item).
 async function stashDelete(ids) {
-  if (!ids.length) return;
+  if (!ids.length || stashState.deleting) return;
   const label = itemsLabel(ids);
+  const { listing, scopeId } = stashState;
+  const selected = new Map(stashState.checked);
+  stashState.deleting = true;
   try {
-    const r = await api("stash_delete", stashState.scopeId, ids);
-    dropFromList(ids);
-    toast(`Đã xoá ${label}`, false, setBatch(r.event_ids));
+    const r = await api("stash_delete", scopeId, ids);
+    if (scopeId === stashState.scopeId && state.view === "stash") {
+      if (listing === stashState.listing && (listing?.groups || listing?.recent)) dropFromList(ids, selected);
+      else { loadStashList(); refreshCountsQuiet(); }
+    }
+    toast(`Đã xoá ${label}`, false, setBatch(r.event_ids, scopeId));
   } catch (e) { toast(e.message, true); }
+  finally { stashState.deleting = false; }
 }
 
 // Items archived by an older version of the app: all of them in one go.
@@ -1713,7 +1859,9 @@ async function undoLastBatch() {
   try {
     const r = await api("stash_undo_many", b.scopeId, b.eventIds);
     toast(`Đã hoàn tác ${r.undone} món`);
-    if (state.view === "stash") { loadStashList(true); refreshCountsQuiet(); if (stashState.sel) selectItem(stashState.sel); }
+    if (state.view === "stash" && b.scopeId === stashState.scopeId) {
+      loadStashList(); refreshCountsQuiet(); if (stashState.sel) selectItem(stashState.sel);
+    }
   } catch (e) { toast(e.message, true); }
 }
 
@@ -1723,7 +1871,7 @@ document.addEventListener("keydown", (e) => {
   if (state.view !== "stash" || !stashState.listEl || !stashState.listEl.isConnected || document.querySelector("dialog[open]")) return;
   const t = e.target;
   if (t && (t.isContentEditable || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || (t.tagName === "INPUT" && t.type !== "checkbox"))) return;
-  const items = stashState.items;
+  const items = stashRows(true);
   if (e.key === "ArrowDown" || e.key === "ArrowUp") {
     if (!items.length) return;
     e.preventDefault();
@@ -1734,13 +1882,13 @@ document.addEventListener("keydown", (e) => {
     const row = stashState.listEl.querySelector(`tr[data-id="${next.id}"]`);
     if (row) row.scrollIntoView({ block: "nearest" });
   } else if (e.key === "Delete") {
-    const ids = stashState.checked.size ? items.filter((it) => stashState.checked.has(it.id)).map((it) => it.id)
+    const ids = stashState.checked.size ? [...stashState.checked.keys()]
       : items.some((it) => it.id === stashState.sel) ? [stashState.sel] : [];
     if (!ids.length) return;
     e.preventDefault();
     stashDelete(ids);
   } else if (e.key === "Escape" && stashState.checked.size) {
-    stashState.checked.clear();
+    clearStashChecks();
     drawList();
   } else if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === "z" && stashState.lastBatch) {
     e.preventDefault();
@@ -1753,10 +1901,14 @@ async function selectItem(id) {
   stashState.cmp = null;
   stashState.raw = false;
   drawList();
-  stashState.detail = { loading: true };
+  const loading = { loading: true };
+  stashState.detail = loading;
   drawDetail();
-  try { stashState.detail = await api("stash_item", id, false); }
-  catch (e) { stashState.detail = { error: e.message }; }
+  let detail;
+  try { detail = await api("stash_item", id, false); }
+  catch (e) { detail = { error: e.message }; }
+  if (stashState.sel !== id || stashState.detail !== loading) return;
+  stashState.detail = detail;
   drawDetail();
 }
 
@@ -1770,7 +1922,7 @@ function drawDetail() {
   if (d.loading) { el.replaceChildren(h("div", { class: "muted", text: "Đang tải…" })); return; }
   if (d.error) { el.replaceChildren(h("div", { class: "error", text: d.error })); return; }
   const act = async (fn, msg) => {
-    try { await fn(); if (msg) toast(msg); await selectItem(d.id); loadStashList(true); refreshCountsQuiet(); }
+    try { await fn(); if (msg) toast(msg); await selectItem(d.id); loadStashList(); refreshCountsQuiet(); }
     catch (e) { toast(e.message, true); }
   };
   const parts = [stashTooltip(d, `${STATUS_VI[d.status] || d.status}${d.status === "archived" && d.archived_reason ? " · " + (ARCHIVE_VI[d.archived_reason] || d.archived_reason) : ""}`, d.value)];
@@ -1803,7 +1955,7 @@ function drawDetail() {
       try {
         const it = await api("stash_set_tab", d.id, e.target.value, d.version);
         Object.assign(d, { tab: it.tab, version: it.version });
-        const row = stashState.items.find((x) => x.id === d.id);
+        const row = stashRows().find((x) => x.id === d.id);
         if (row) Object.assign(row, { tab: it.tab, version: it.version });
         drawList();
         toast(it.tab ? `Đã chuyển sang tab ${it.tab}` : "Đã bỏ tab");
@@ -1958,7 +2110,10 @@ function pastePanel() {
     try {
       const r = await api("stash_add", ta.value, stashState.scopeId, tab.value || null);
       toast(ADD_VI[r.status] || r.status, r.status === "ignored");
-      if (r.status === "added" || r.status === "review") { ta.value = ""; out.replaceChildren(); loadStashList(true); refreshCountsQuiet(); if (r.item_id) selectItem(r.item_id); }
+      if (r.status === "added" || r.status === "review") {
+        stashState.collapsedGroups.delete(stashCategory(r.item));
+        ta.value = ""; out.replaceChildren(); loadStashList(); refreshCountsQuiet(); if (r.item_id) selectItem(r.item_id);
+      }
     } catch (e) { toast(e.message, true); }
   };
   return addPanel("Dán item", "văn bản Ctrl+C trong game hoặc item của PoB",
