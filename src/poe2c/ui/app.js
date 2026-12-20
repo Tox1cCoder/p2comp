@@ -1247,14 +1247,14 @@ const SLOT_VI = {
 const SLOT_FILTERS = [["Weapon 1", "Vũ khí chính"], ["Weapon 2", "Tay phụ"], ["Helmet", "Mũ"], ["Body Armour", "Giáp thân"],
   ["Gloves", "Găng tay"], ["Boots", "Giày"], ["Amulet", "Dây chuyền"], ["Ring 1", "Nhẫn"], ["Belt", "Thắt lưng"],
   ["Flask 1", "Bình"], ["Charm 1", "Charm"]];
-const CATEGORY_VI = { weapon: "Vũ khí", offhand: "Tay phụ", armour: "Giáp", jewellery: "Trang sức", flask: "Bình / charm", jewel: "Jewel", other: "Khác" };
+const CATEGORY_VI = { weapon: "Vũ khí", offhand: "Tay phụ", armour: "Giáp", jewellery: "Trang sức", flask: "Bình / charm", jewel: "Jewel", waystone: "Waystone", other: "Khác" };
 const REVIEW_VI = {
   equipped: "Giống món nhân vật đang mặc", duplicate: "Có thể trùng một món đã lưu", changed: "Có thể là bản đã craft lại của một món cũ",
   unidentified: "Chưa identify: chưa biết mod", unknown_base: "Không nhận ra loại đồ (base)",
 };
 const ARCHIVE_VI = { sold: "Đã bán", discarded: "Đã vứt", replaced: "Đã thay bằng bản mới", merged: "Trùng, đã gộp", not_owned: "Không phải đồ của tôi" };
 const STATUS_VI = { available: "Có sẵn", pending: "Chờ xem lại", archived: "Đã cất" };
-const ADD_VI = { added: "Đã thêm", review: "Cần xem lại", already: "Đã có trong kho", ignored: "Bỏ qua (không phải trang bị)" };
+const ADD_VI = { added: "Đã thêm", review: "Cần xem lại", already: "Đã có trong kho", ignored: "Bỏ qua (loại item chưa hỗ trợ)" };
 const EVENT_VI = { add: "Thêm", update: "Sửa", archive: "Cất", restore: "Khôi phục", resolve: "Xử lý", delete: "Xoá" };
 
 const stashState = {
@@ -1941,7 +1941,7 @@ function pastePanel() {
       const would = p.would || {};
       out.replaceChildren(h("div", { class: "paste-preview" }, stashTooltip({ ...p.item, mods: [...(p.item.implicits || []).map((t) => ({ text: t, kind: "implicit" })), ...(p.item.runes || []).map((t) => ({ text: t, kind: "rune" })), ...(p.item.explicits || []).map((t) => ({ text: t, kind: "explicit" }))] }, "Xem trước", p.value),
         h("div", {}, marketBox(p.value),
-          h("div", { class: "small", text: would.action === "add" ? "Sẽ thêm vào kho." : would.action === "review" ? `Sẽ lưu và chờ xem lại: ${REVIEW_VI[would.reason] || would.reason}` : would.action === "already" ? "Món này đã có trong kho." : "Không phải trang bị: sẽ không lưu." }),
+          h("div", { class: "small", text: would.action === "add" ? "Sẽ thêm vào kho." : would.action === "review" ? `Sẽ lưu và chờ xem lại: ${REVIEW_VI[would.reason] || would.reason}` : would.action === "already" ? "Món này đã có trong kho." : "Loại item này chưa được hỗ trợ." }),
           (p.item.slots || []).length ? h("div", { class: "faint small", text: `Ô: ${p.item.slots.filter((s) => !s.endsWith("Swap")).map(slotName).join(", ")}` }) : null,
           (p.item.warnings || []).length ? h("div", { class: "faint small", text: `Lưu ý: ${p.item.warnings.join(", ")}` }) : null,
           h("div", { class: "row", style: "margin-top:8px" },

@@ -232,14 +232,16 @@ class Api:
             item = stash.get_item(conn, int(item_id), bool(include_raw))
             worn, _ = stash.equipped_items(conn)
             item["equipped"] = [_worn_view(e) for e in worn if e["slot"] in (item.get("slots") or [])]
-            item["value"] = appraise.safe(lambda: appraise.for_ui(appraise.appraise_stash(conn, int(item_id))))
+            item["value"] = None if item["type"] == "Waystone" else appraise.safe(
+                lambda: appraise.for_ui(appraise.appraise_stash(conn, int(item_id))))
             return item
         return _call(run)
 
     def stash_preview(self, text: str) -> dict[str, Any]:
         def run(conn):
             out = stash.preview_text(conn, text or "")
-            out["value"] = appraise.safe(lambda: appraise.for_ui(appraise.appraise(conn, text or "")))
+            out["value"] = None if out["item"]["type"] == "Waystone" else appraise.safe(
+                lambda: appraise.for_ui(appraise.appraise(conn, text or "")))
             return out
         return _call(run)
 

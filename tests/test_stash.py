@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from poe2c import character, cleanup, db, stash
+from poe2c import character, cleanup, db, desktop, stash
 
 FIX = Path(__file__).resolve().parent / "fixtures" / "stash"
 
@@ -123,6 +123,27 @@ def test_not_equipment_and_unknown_base(scoped):
     with pytest.raises(Exception):
         stash.add_text(conn, text("chat_message.txt"), scope_id=scope["id"])
     assert stash.list_items(conn, scope["id"])["total"] == 1
+
+
+def test_paste_waystone(scoped):
+    _, scope = scoped
+    raw = text("waystone_magic.txt").rstrip("\n")
+    api = desktop.Api()
+    preview = api.stash_preview(raw)
+    assert preview["would"]["action"] == "add"
+    assert preview["item"]["properties"] == {
+        "Monster Level": "65", "Revives Available": "5", "Item Rarity": "+14%", "Waystone Drop Chance": "+10%",
+    }
+    result = api.stash_add(raw, scope["id"], "Maps")
+    assert result["status"] == "added"
+    item = api.stash_item(result["item_id"], include_raw=True)
+    assert item["name"] == "Waystone (Tier 1) of the Prism"
+    assert item["type"] == "Waystone" and item["slots"] == []
+    assert item["status"] == "available" and item["tab"] == "Maps"
+    assert item["raw"] == raw and item["item_level"] == 64
+    assert item["explicits"] == ["+22% Monster Elemental Resistances"]
+    assert not item["unknown_lines"]
+    assert api.stash_list(scope["id"], {"category": "waystone"})["total"] == 1
 
 
 def test_tab_archive_restore_and_undo(scoped):
