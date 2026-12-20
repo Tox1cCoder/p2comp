@@ -1,7 +1,13 @@
-"""Imported build guides: storage, lookup by level, and stage-to-stage changes."""
+"""Imported build guides: storage, stage lookup, and stage-to-stage changes.
+
+A stage named with a level range is chosen by the character's level. A stage named without one is a
+phase ("Early", "Midgame", "Uber Endgame"): the player moves between phases when their gear and
+goals change, not at a level, so the player chooses it (builds.current_stage) and it stays chosen.
+"""
 
 from __future__ import annotations
 
+import re
 import sqlite3
 import threading
 from collections import Counter
@@ -234,16 +240,142 @@ def _store_guide(conn: sqlite3.Connection, guide: buildfile.Guide) -> dict[str, 
 # ---------------------------------------------------------------- queries
 
 
-def list_builds(conn: sqlite3.Connection) -> list[dict[str, Any]]:
+def stage_key(stage: sqlite3.Row) -> str:
+    """Stable name of a stage across guide updates: its level range "22-30", or its phase "Midgame"."""
+    phase = buildfile.stage_phase(stage["name"])
+    return phase if phase is not None else f"{stage['level_min']}-{stage['level_max']}"
+
+
+def stage_info(stage: sqlite3.Row) -> dict[str, Any]:
+    """number counts from 1 in guide order; levels is None for a phase (a stage without a level range)."""
+    phase = buildfile.stage_phase(stage["name"])
+    levels = None if phase is not None else f"{stage['level_min']}-{stage['level_max']}"
+    return {"number": stage["idx"] + 1, "idx": stage["idx"], "name": stage["name"], "phase": phase,
+            "levels": levels, "key": phase if phase is not None else levels,
+            "label": phase if phase is not None else f"lv {levels}"}
+
+
+def _stages(conn: sqlite3.Connection, build_id: int) -> list[sqlite3.Row]:
+    stages = conn.execute("SELECT * FROM build_stages WHERE build_id=? ORDER BY idx", (build_id,)).fetchall()
+    if not stages:
+        raise LookupError("the guide has no stages; import it again")
+    return stages
+
+
+def _match_stage(stages: list[sqlite3.Row], stage: str | int) -> sqlite3.Row:
+    """A stage by its number (1 = first) or its name: key ("Midgame", "22-30"), or part of the stage name."""
+    text = str(stage).strip()
+    if text.isdigit():
+        n = int(text)
+        if 1 <= n <= len(stages):
+            return stages[n - 1]
+        raise LookupError(f"stage {n} does not exist; the guide has {len(stages)}: " + _stage_choices(stages))
+    want = re.sub(r"^(lvl|lv|level)\s*", "", text, flags=re.I).lower()  # "lv 22-30" -> key "22-30"
+    for test in (lambda s: stage_key(s).lower() == want,
+                 lambda s: s["name"].lower() == text.lower(),
+                 lambda s: stage_key(s).lower().startswith(want),
+                 lambda s: want in s["name"].lower()):
+        found = [s for s in stages if test(s)]
+        if len(found) == 1:
+            return found[0]
+        if len(found) > 1:
+            raise LookupError(f"{text!r} matches several stages: " + _stage_choices(found))
+    raise LookupError(f"no stage matches {text!r}; the guide has: " + _stage_choices(stages))
+
+
+def _stage_choices(stages: list[sqlite3.Row]) -> str:
+    return "; ".join(f"{s['idx'] + 1}: {stage_info(s)['label']}" for s in stages)
+
+
+def _by_level(stages: list[sqlite3.Row], level: int) -> sqlite3.Row:
+    """The leveled stage for a level. Past the last leveled stage, the first phase if the guide has phases."""
+    leveled = [s for s in stages if buildfile.stage_phase(s["name"]) is None]
+    chosen = leveled[0]
+    for s in leveled:
+        if s["level_min"] <= level:
+            chosen = s
+    phases = [s for s in stages if buildfile.stage_phase(s["name"]) is not None]
+    if phases and level > max(s["level_max"] for s in leveled):
+        return phases[0]
+    return chosen
+
+
+def select_stage(conn: sqlite3.Connection, build: sqlite3.Row, *, stage: str | int | None = None,
+                 level: int | None = None, char_level: int | None = None,
+                 use_chosen: bool = True) -> tuple[sqlite3.Row, list[sqlite3.Row], str]:
+    """The stage to show and why (`selected_by`), first match wins:
+
+    - "stage": the `stage` asked for (number or name);
+    - "level": the leveled stage for a `level` asked for (a guide of phases only has none);
+    - "chosen": the stage the player chose (builds.current_stage), unless use_chosen is False;
+    - "character_level": the leveled stage for the character's level;
+    - "first": the first stage. For a guide of phases, the player has not said which one they are at.
+    """
+    stages = _stages(conn, build["id"])
+    if stage is not None and str(stage).strip() != "":
+        return _match_stage(stages, stage), stages, "stage"
+    leveled = any(buildfile.stage_phase(s["name"]) is None for s in stages)
+    if level is not None and leveled:
+        return _by_level(stages, level), stages, "level"
+    chosen = build["current_stage"] if use_chosen and "current_stage" in build.keys() else None
+    if chosen:
+        row = next((s for s in stages if stage_key(s) == chosen), None)
+        if row is not None:  # gone after a guide update: fall back below
+            return row, stages, "chosen"
+    if char_level is not None and leveled:
+        return _by_level(stages, char_level), stages, "character_level"
+    return stages[0], stages, "first"
+
+
+STAGE_HINT = ("This guide's stages are phases, not level ranges, and the player has not chosen one: the first "
+              "is shown. Ask which phase the player is at, then set it with set_build_stage.")
+
+
+def stage_summary(stage: sqlite3.Row, stages: list[sqlite3.Row], selected_by: str) -> dict[str, Any]:
+    return {**stage_info(stage), "of": len(stages), "selected_by": selected_by}
+
+
+def stage_hint(stages: list[sqlite3.Row], selected_by: str) -> str | None:
+    if selected_by == "first" and any(buildfile.stage_phase(s["name"]) is not None for s in stages):
+        return STAGE_HINT
+    return None
+
+
+def set_current_stage(conn: sqlite3.Connection, stage: str | int | None, build: str | int | None = None) -> dict[str, Any]:
+    """Remember the stage the player is at, by number or name. None, "" or "auto": choose by level again."""
+    b = find_build(conn, build)
+    stages = _stages(conn, b["id"])
+    auto = stage is None or str(stage).strip().lower() in ("", "auto")
+    row = None if auto else _match_stage(stages, stage)
+    with conn:
+        conn.execute("UPDATE builds SET current_stage=? WHERE id=?", (None if row is None else stage_key(row), b["id"]))
+    return {"build": {"id": b["id"], "title": b["title"]},
+            "current_stage": None if row is None else stage_info(row),
+            "stages": [stage_info(s)["label"] for s in stages],
+            "note": "stages follow the character's level again" if row is None else
+                    "other tools now use this stage unless asked for another one"}
+
+
+def list_builds(conn: sqlite3.Connection, level: int | None = None) -> list[dict[str, Any]]:
+    """Guides with their stages. `current` is the stage the other views use by default: the one the
+    player chose, else the one for `level` (the character's level); None when that cannot be told."""
     res = Resolver(conn)
     out = []
     for b in conn.execute("SELECT * FROM builds ORDER BY imported_at DESC"):
-        stages = conn.execute(
-            "SELECT idx, name, level_min, level_max FROM build_stages WHERE build_id=? ORDER BY idx", (b["id"],)).fetchall()
+        stages = conn.execute("SELECT idx, name, level_min, level_max FROM build_stages WHERE build_id=? ORDER BY idx",
+                              (b["id"],)).fetchall()
+        current = None
+        if stages:
+            row, _, how = select_stage(conn, b, char_level=level)
+            leveled = any(buildfile.stage_phase(s["name"]) is None for s in stages)
+            if not (how == "first" and leveled):
+                current = {**stage_info(row), "selected_by": how}
         out.append({
             "id": b["id"], "title": b["title"], "author": b["author"], "link": b["link"],
             "ascendancy": res.ascendancy(b["ascendancy"]), "imported_at": b["imported_at"],
-            "stages": [{"name": s["name"], "levels": f"{s['level_min']}-{s['level_max']}"} for s in stages],
+            "stages": [stage_info(s) for s in stages],
+            "chosen_stage": b["current_stage"],
+            "current": current,
         })
     return out
 
@@ -268,16 +400,10 @@ def find_build(conn: sqlite3.Connection, build: str | int | None) -> sqlite3.Row
     raise LookupError(f"{build!r} matches several builds: " + "; ".join(r["title"] for r in matches))
 
 
-def _stage_for_level(conn: sqlite3.Connection, build_id: int, level: int) -> tuple[sqlite3.Row, list[sqlite3.Row]]:
-    stages = conn.execute("SELECT * FROM build_stages WHERE build_id=? ORDER BY idx", (build_id,)).fetchall()
-    chosen = stages[0]
-    for s in stages:
-        if s["level_min"] <= level:
-            chosen = s
-    return chosen, stages
-
-
-def _active(item: dict[str, Any], level: int) -> bool:
+def _active(item: dict[str, Any], level: int | None) -> bool | None:
+    """Whether a guide entry applies at `level` (None when no level is known)."""
+    if level is None:
+        return None
     lo, hi = item.get("from"), item.get("to")
     return (lo is None or lo <= level) and (hi is None or level <= hi)
 
@@ -317,18 +443,19 @@ def _passive_summary(res: Resolver, passives: list[dict[str, Any]]) -> dict[str,
 
 
 def guide_notes(conn: sqlite3.Connection, build_id: int, stage: sqlite3.Row) -> dict[str, str]:
-    levels = f"{stage['level_min']}-{stage['level_max']}"
+    key = stage_key(stage)
     rows = dict(conn.execute("SELECT levels, body FROM guide_notes WHERE build_id=? AND levels IN ('', ?)",
-                             (build_id, levels)))
-    return {"common": rows.get("", ""), "stage": rows.get(levels, "")}
+                             (build_id, key)))
+    return {"common": rows.get("", ""), "stage": rows.get(key, "")}
 
 
 def save_guide_note(conn: sqlite3.Connection, build_id: int, levels: str, text: str) -> dict[str, str]:
+    """`levels` is the stage key (stage_key): a level range, a phase name, or "" for the whole guide."""
     if not isinstance(text, str) or len(text) > 100_000:
         raise ValueError("Ghi chú tối đa 100.000 ký tự.")
-    ranges = {f"{a}-{b}" for a, b in conn.execute(
-        "SELECT level_min, level_max FROM build_stages WHERE build_id=?", (build_id,))}
-    if not ranges or (levels != "" and levels not in ranges):
+    keys = {stage_key(s) for s in conn.execute("SELECT name, level_min, level_max FROM build_stages WHERE build_id=?",
+                                               (build_id,))}
+    if not keys or (levels != "" and levels not in keys):
         raise ValueError("Giai đoạn này không còn tồn tại. Hãy mở lại guide.")
     body = text.strip()
     with conn:
@@ -340,9 +467,12 @@ def save_guide_note(conn: sqlite3.Connection, build_id: int, levels: str, text: 
     return {"body": body}
 
 
-def stage_view(conn: sqlite3.Connection, level: int, build: str | int | None = None) -> dict[str, Any]:
+def stage_view(conn: sqlite3.Connection, level: int | None = None, build: str | int | None = None,
+               stage: str | int | None = None) -> dict[str, Any]:
+    """The guide's stage asked for by `stage`, else for `level`, else the one the player chose (select_stage).
+    `level` also marks which skills and gear apply yet (active_at_level)."""
     b = find_build(conn, build)
-    stage, stages = _stage_for_level(conn, b["id"], level)
+    stage, stages, how = select_stage(conn, b, stage=stage, level=level)
     data = db.unpack(stage["data"])
     res = Resolver(conn)
 
@@ -361,14 +491,16 @@ def stage_view(conn: sqlite3.Connection, level: int, build: str | int | None = N
         "suggestion": clean_text(g["text"]),
     } for g in data["gear"]]
     later = [s for s in stages if s["idx"] > stage["idx"]]
+    nxt = stage_info(later[0]) if later else None
 
-    return {
+    out = {
         "build": {"id": b["id"], "title": b["title"], "author": b["author"], "link": b["link"],
-                  "ascendancy": res.ascendancy(b["ascendancy"])},
+                  "ascendancy": res.ascendancy(b["ascendancy"]), "chosen_stage": b["current_stage"]},
         "level": level,
-        "stage": {"name": stage["name"], "levels": f"{stage['level_min']}-{stage['level_max']}",
-                  "number": stage["idx"] + 1, "of": len(stages)},
-        "next_stage": {"name": later[0]["name"], "from_level": later[0]["level_min"]} if later else None,
+        "stage": stage_summary(stage, stages, how),
+        "stages": [stage_info(s)["label"] for s in stages],
+        "next_stage": None if nxt is None else {"name": nxt["name"], "label": nxt["label"], "phase": nxt["phase"],
+                                                "from_level": None if nxt["phase"] else later[0]["level_min"]},
         "skills": skills,
         "passives": _passive_summary(res, data["passives"]),
         "gear": gear,
@@ -378,12 +510,27 @@ def stage_view(conn: sqlite3.Connection, level: int, build: str | int | None = N
         "source": {"file": b["source_name"], "imported_at": b["imported_at"],
                    "names_from_game_data": res.has_data},
     }
+    if hint := stage_hint(stages, how):
+        out["stage_hint"] = hint
+    return out
 
 
-def stage_changes(conn: sqlite3.Connection, from_level: int, to_level: int, build: str | int | None = None) -> dict[str, Any]:
+def stage_changes(conn: sqlite3.Connection, from_level: int | None = None, to_level: int | None = None,
+                  build: str | int | None = None, from_stage: str | int | None = None,
+                  to_stage: str | int | None = None) -> dict[str, Any]:
+    """Changes between two stages, each given by stage (number or name) or by level."""
     b = find_build(conn, build)
-    s_from, _ = _stage_for_level(conn, b["id"], from_level)
-    s_to, _ = _stage_for_level(conn, b["id"], to_level)
+
+    def pick(stage: str | int | None, level: int | None, side: str) -> sqlite3.Row:
+        if (stage is None or str(stage).strip() == "") and level is None:
+            raise LookupError(f"give {side}_stage (number or name) or {side}_level")
+        row, stages, how = select_stage(conn, b, stage=stage, level=level, use_chosen=False)
+        if how not in ("stage", "level"):
+            raise LookupError(f"this guide's stages are phases without level ranges: give {side}_stage, one of "
+                              + _stage_choices(stages))
+        return row
+
+    s_from, s_to = pick(from_stage, from_level, "from"), pick(to_stage, to_level, "to")
     a, z = db.unpack(s_from["data"]), db.unpack(s_to["data"])
     res = Resolver(conn)
 
@@ -413,8 +560,8 @@ def stage_changes(conn: sqlite3.Connection, from_level: int, to_level: int, buil
 
     return {
         "build": b["title"],
-        "from_stage": {"name": s_from["name"], "levels": f"{s_from['level_min']}-{s_from['level_max']}"},
-        "to_stage": {"name": s_to["name"], "levels": f"{s_to['level_min']}-{s_to['level_max']}"},
+        "from_stage": stage_info(s_from),
+        "to_stage": stage_info(s_to),
         "skills_added": [{"name": res.gem(s["id"]), "from_level": s["from"], "supports": [res.gem(x) for x in s["supports"]]}
                          for k, s in z_sk.items() if k not in a_sk],
         "skills_removed": [res.gem(k) for k in a_sk if k not in z_sk],

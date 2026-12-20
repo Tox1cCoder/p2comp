@@ -56,7 +56,8 @@ CREATE TABLE IF NOT EXISTS builds(
     ascendancy   TEXT,
     source_name  TEXT,
     content_hash TEXT NOT NULL,
-    imported_at  TEXT NOT NULL
+    imported_at  TEXT NOT NULL,
+    current_stage TEXT                    -- stage key the player chose (phase name or "lo-hi"); NULL = by level
 );
 
 CREATE TABLE IF NOT EXISTS build_stages(
@@ -69,7 +70,8 @@ CREATE TABLE IF NOT EXISTS build_stages(
     PRIMARY KEY(build_id, idx)
 ) WITHOUT ROWID;
 
--- Guide updates replace build_stages. Keep user notes outside that table, by stable level range.
+-- Guide updates replace build_stages. Keep user notes outside that table, by stable stage key:
+-- the level range ("22-30") of a leveled stage, the phase name ("Midgame") of a stage without one.
 CREATE TABLE IF NOT EXISTS guide_notes(
     build_id INTEGER NOT NULL REFERENCES builds(id) ON DELETE CASCADE,
     levels   TEXT NOT NULL,  -- empty for notes common to all stages
@@ -204,8 +206,9 @@ CREATE TABLE IF NOT EXISTS calc_cache(
 ) WITHOUT ROWID;
 """
 
-# PRAGMA user_version: 0 = before stash, 1 = stash/optimizer/cache, 2 = local guide notes.
-SCHEMA_VERSION = 2
+# PRAGMA user_version: 0 = before stash, 1 = stash/optimizer/cache, 2 = local guide notes,
+# 3 = guide phases (stages without a level range) and the stage the player chose.
+SCHEMA_VERSION = 3
 
 
 def data_dir() -> Path:
@@ -232,6 +235,8 @@ def connect(path: Path | None = None) -> sqlite3.Connection:
         _backup_before_migration(conn, path, version)
     conn.executescript(SCHEMA)
     _migrate(conn)
+    if version < 3:
+        _migrate_phases(conn)
     if version < SCHEMA_VERSION:
         conn.execute(f"PRAGMA user_version={SCHEMA_VERSION}")
     return conn
@@ -258,6 +263,36 @@ def _migrate(conn: sqlite3.Connection) -> None:
     cols = {r["name"] for r in conn.execute("PRAGMA table_info(gems)")}
     if "family" not in cols:  # added after the first release; filled by `gamedata update`
         conn.execute("ALTER TABLE gems ADD COLUMN family TEXT")
+    cols = {r["name"] for r in conn.execute("PRAGMA table_info(builds)")}
+    if "current_stage" not in cols:
+        conn.execute("ALTER TABLE builds ADD COLUMN current_stage TEXT")
+
+
+def _migrate_phases(conn: sqlite3.Connection) -> None:
+    """Version 3: stages without a level range are phases.
+
+    Before, they were sorted by name after the leveled stages, and all shared the note key "1-100".
+    Put them in phase order, and give a "1-100" note to the first phase when no stage really covers
+    levels 1-100 (the note was shown on every phase; it was most likely written for the first).
+    """
+    from . import buildfile  # buildfile -> gamedata -> db: import here, not at module load
+
+    with conn:
+        for (build_id,) in conn.execute("SELECT id FROM builds").fetchall():
+            rows = conn.execute("SELECT idx, name, level_min, level_max FROM build_stages WHERE build_id=? ORDER BY idx",
+                                (build_id,)).fetchall()
+            ordered = sorted(rows, key=lambda r: buildfile.stage_order(r["name"], r["level_min"], r["level_max"]))
+            if [r["idx"] for r in ordered] != [r["idx"] for r in rows]:
+                # Two steps: (build_id, idx) is the primary key.
+                for new, r in enumerate(ordered):
+                    conn.execute("UPDATE build_stages SET idx=? WHERE build_id=? AND idx=?", (-1 - new, build_id, r["idx"]))
+                conn.execute("UPDATE build_stages SET idx=-1-idx WHERE build_id=? AND idx<0", (build_id,))
+            phases = [p for r in ordered if (p := buildfile.stage_phase(r["name"]))]
+            leveled_full = any(buildfile.stage_phase(r["name"]) is None and (r["level_min"], r["level_max"]) == (1, 100)
+                               for r in ordered)
+            if phases and not leveled_full:
+                conn.execute("UPDATE OR IGNORE guide_notes SET levels=? WHERE build_id=? AND levels='1-100'",
+                             (phases[0], build_id))
 
 
 def pack(obj: Any) -> bytes:

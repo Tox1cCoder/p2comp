@@ -172,14 +172,14 @@ def plan(conn: sqlite3.Connection, stage: int | None = None, build: str | int | 
         pass
 
     b = builds.find_build(conn, build)
-    stages = conn.execute("SELECT idx, name, level_min, level_max, data FROM build_stages WHERE build_id=? ORDER BY idx",
-                          (b["id"],)).fetchall()
+    # The stage the other views use (chosen by the player, else by level), marked in the stage tabs.
+    current, stages, how = builds.select_stage(conn, b, char_level=(char_info or {}).get("level") or 1)
     if stage is None:
-        chosen, _ = builds._stage_for_level(conn, b["id"], (char_info or {}).get("level") or 1)
-        stage = chosen["idx"]
-    st = next((s for s in stages if s["idx"] == stage), None)
-    if st is None:
-        raise LookupError(f"the guide has no stage {stage}")
+        st = current
+    else:
+        st = next((s for s in stages if s["idx"] == stage), None)
+        if st is None:
+            raise LookupError(f"the guide has no stage {stage}")
 
     res = Resolver(conn)
     planned: dict[int, int] = {}
@@ -219,8 +219,9 @@ def plan(conn: sqlite3.Connection, stage: int | None = None, build: str | int | 
     spent = points(yours)
     return {
         "build": {"id": b["id"], "title": b["title"]},
-        "stages": [{"idx": s["idx"], "name": s["name"], "levels": f"{s['level_min']}-{s['level_max']}"} for s in stages],
-        "stage": {"idx": st["idx"], "name": st["name"], "levels": f"{st['level_min']}-{st['level_max']}"},
+        "stages": [builds.stage_info(s) for s in stages],
+        "stage": builds.stage_info(st),
+        "current": {"idx": current["idx"], "selected_by": how},
         "character": char_info,
         "allocated": sorted(have_main),
         "guide": sorted(guide),

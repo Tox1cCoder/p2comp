@@ -19,9 +19,24 @@ from .gamedata import gem_key
 _LEVEL_RANGE = re.compile(r"^\s*(?:lvl|level)?\s*(\d+)\s*(?:-\s*(\d+)|(\+))", re.I)
 MAX_LEVEL = 100
 
+# Order of phases (stages named without a level range, such as Early / Midgame / Uber Endgame), by the
+# first word that matches. A phase matching none sits between mid and late: "Hybrid swap" of an
+# Early / Midgame / Hybrid swap / Uber Endgame guide. Ties keep name order.
+_PHASE_ORDER = [
+    (re.compile(r"\b(uber|pinnacle|mirror|max(ed)?|bis|best)\b", re.I), 4),
+    (re.compile(r"\b(early|start(er|ing)?|beginner|budget|cheap|leveling|campaign|ssf)\b", re.I), 0),
+    (re.compile(r"\bmid", re.I), 1),
+    (re.compile(r"\b(late|end ?game|final|full)\b", re.I), 3),
+]
+_PHASE_UNKNOWN = 2
+
 
 @dataclass
 class Stage:
+    """One stage of a guide. A stage named with a level range ("lvl 22-30") is chosen by level; one
+    named without ("Early", "Uber Endgame") is a phase: the player says which phase they are at.
+    A phase is stored with levels 1-100 (the columns are required) and `phase` set."""
+
     name: str
     level_min: int
     level_max: int
@@ -30,8 +45,39 @@ class Stage:
     gear: list[dict[str, Any]]
     warnings: list[str] = field(default_factory=list)
 
+    @property
+    def phase(self) -> str | None:
+        return stage_phase(self.name)
+
     def to_json(self) -> dict[str, Any]:
         return {"skills": self.skills, "passives": self.passives, "gear": self.gear, "warnings": self.warnings}
+
+
+def stage_phase(name: str) -> str | None:
+    """The phase label of a stage named without a level range ("Early - [1.0] Guide" -> "Early"), else None."""
+    if _level_range(name) is not None:
+        return None
+    label = name.partition(" - ")[0].strip()
+    return label or name.strip() or "?"
+
+
+def phase_rank(label: str) -> int:
+    for pattern, rank in _PHASE_ORDER:
+        if pattern.search(label):
+            return rank
+    return _PHASE_UNKNOWN
+
+
+def stage_order(name: str, level_min: int, level_max: int) -> tuple:
+    """Sort key of a stage: stages with a level range first, by level; then phases from early to late."""
+    phase = stage_phase(name)
+    if phase is None:
+        return (0, level_min, level_max, "", name)
+    return (1, phase_rank(phase), 0, phase.lower(), name)
+
+
+def stage_sort_key(stage: Stage) -> tuple:
+    return stage_order(stage.name, stage.level_min, stage.level_max)
 
 
 @dataclass
@@ -109,10 +155,7 @@ def parse_stage(data: dict[str, Any]) -> Stage:
             "text": (g.get("additional_text") or "").strip(),
         })
 
-    rng = _level_range(name)
-    if rng is None:
-        warnings.append("level range not found in stage name")
-        rng = (1, MAX_LEVEL)
+    rng = _level_range(name) or (1, MAX_LEVEL)  # no level range: a phase, see Stage
     return Stage(name=name, level_min=rng[0], level_max=rng[1], skills=skills, passives=passives, gear=gear, warnings=warnings)
 
 
@@ -170,7 +213,7 @@ def _guide(files: list[tuple[str, bytes]], title: str, source_name: str, fallbac
         digest.update(fname.encode("utf-8") + b"\0" + blob + b"\0")
         raw.append(json.loads(blob.decode("utf-8-sig")))
 
-    stages = sorted((parse_stage(d) for d in raw), key=lambda s: (s.level_min, s.level_max, s.name))
+    stages = sorted((parse_stage(d) for d in raw), key=stage_sort_key)
     first = raw[0]
     title_cut = not title
     if title_cut:

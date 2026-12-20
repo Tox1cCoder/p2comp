@@ -524,13 +524,15 @@ def _compare_gear(guide_gear: list[dict[str, Any]], items: list[dict[str, Any]],
 
 
 def compare(conn: sqlite3.Connection, build: str | int | None = None, level: int | None = None,
-            character: str | None = None, sync: bool = True) -> dict[str, Any]:
+            character: str | None = None, sync: bool = True, stage: str | int | None = None) -> dict[str, Any]:
+    """The character against a guide stage: `stage` if given (number or name), else the stage for `level`,
+    else the stage the player chose, else the one for the character's level (builds.select_stage)."""
     refresh_info = refresh(conn) if sync else None
     row = _latest(conn, character)
     snap, _, sharing = effective_snapshot(conn, row)
     lvl = level or snap.get("level") or 1
     b = builds.find_build(conn, build)
-    stage, stages = builds._stage_for_level(conn, b["id"], lvl)
+    stage, stages, how = builds.select_stage(conn, b, stage=stage, level=level, char_level=lvl)
     guide = db.unpack(stage["data"])
     res = Resolver(conn)
 
@@ -539,7 +541,8 @@ def compare(conn: sqlite3.Connection, build: str | int | None = None, level: int
         "build": b["title"],
         "shared_slots": sharing["applied"],
         "guide_notes": builds.guide_notes(conn, b["id"], stage),
-        "stage": {"name": stage["name"], "levels": f"{stage['level_min']}-{stage['level_max']}"},
+        "stage": builds.stage_summary(stage, stages, how),
+        "stages": [builds.stage_info(s)["label"] for s in stages],
         "note": "the guide stage lists everything planned up to its last level, so some passives and "
                 "gear may be missing simply because the character is early in the stage",
         "active_weapon_set": snap.get("active_weapon_set", 1),
@@ -550,6 +553,8 @@ def compare(conn: sqlite3.Connection, build: str | int | None = None, level: int
         "unresolved_ids": sorted(res.unresolved),
         **_source(row, refresh_info),
     }
+    if hint := builds.stage_hint(stages, how):
+        out["stage_hint"] = hint
     if snap.get("ascendancy") and b["ascendancy"]:
         guide_asc = res.ascendancies.get(b["ascendancy"])
         if guide_asc and guide_asc["name"] != snap["ascendancy"]:
