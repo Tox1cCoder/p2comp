@@ -29,8 +29,8 @@ and the window's helpers stop when you close it.
 
 | Area | What it does |
 |---|---|
-| **Build guides** | Imports Mobalytics "Download build" files (`.zip` or several `.build` files picked together, imported as one guide) and shows skills, supports, passives and gear for any level. Re-importing a newer download lists what changed. |
-| **Character** | Reads your Path of Building (PoE2) saves and compares the character with the guide stage for its level: missing gems, support tiers, passives and gear. |
+| **Build guides** | Imports Mobalytics "Download build" files (`.zip` or several `.build` files picked together, imported as one guide) and shows skills, supports, passives and gear for any level. Re-importing a newer download lists what changed. Endgame guides split into phases (Early, Midgame, Uber Endgame…) instead of level ranges: you choose the phase you are at. |
+| **Character** | Reads your Path of Building (PoE2) saves and compares the character with the guide stage you are at (by default the one for its level): missing gems, support tiers, passives and gear. |
 | **Passive tree** | Draws the full tree from PoB data, with your allocated nodes, the nodes the guide still wants, and the order to take them in. |
 | **Stash (Kho đồ)** | Keeps a list of the gear you own, per league. Items come from in-game Ctrl+C while scanning is on, from pasted text, or from a PoB save. Copies wait for your review, and every change can be undone. |
 | **Item appraisal** | Rates every modifier line against the tiers its base can roll (PoB data), highlights the best (★) and second (☆) tiers, says whether the item looks worth listing on the market, and suggests crafts, the 1.0 league's reforging materials included. No prices. |
@@ -85,19 +85,35 @@ The window has nine screens:
 
 | Screen | Purpose |
 |---|---|
-| So sánh guide | The character against the guide stage for its level |
+| So sánh guide | The character against the guide stage you are at (**Đang ở**), or the one for its level |
 | Nhân vật | Equipment laid out like the in-game inventory, with in-game style tooltips |
 | Kho đồ | Your gear list: scan, paste, import from PoB, review, archive, undo |
 | Tối ưu đồ | Item comparison, upgrade search, whole-set optimisation, build comparison with your gear |
 | Tiến độ | Campaign progress, missed rewards, next actions, Client.txt and manual entries |
 | Trận đánh | Battle picker by act, troop cards per character and league, card-swap recommendation |
 | Cây passive | Passive tree map and allocation order |
-| Guide | The guide's stages |
+| Guide | The guide's stages and phases |
 | Cài đặt | Character, PoB folder and program, imports, game data, cleanup |
 
 Only one window runs at a time: opening the app again brings the open window to the front (restored
 if it was minimized). The window looks for new PoB saves each time it gets focus. **Mở PoB** opens Path of Building; after
 *Import* and *Save* there, the window picks up the new save.
+
+### Guide stages and phases
+
+A Mobalytics leveling guide names its stages by level ("lvl 22-30"), and Companion follows your
+character's level through them. An endgame guide names them by phase ("Early", "Midgame",
+"Hybrid swap", "Uber Endgame"), with no level: you move on when your gear and goals change. Phases
+are listed from early to late after any leveled stages.
+
+Choose the stage you are at in **So sánh guide → Đang ở**, or open it in **Guide** and choose
+**Tôi đang ở giai đoạn …**. The choice is kept per guide, also after a guide update, and So sánh
+guide, Cây passive, Guide (●) and the MCP tools use it. **Tự động theo level** goes back to following
+the level. Until you choose, a guide of phases compares with its first phase and says so. A character
+past the last leveled stage of a guide that also has phases gets its first phase.
+
+Download every phase of an endgame guide into one folder and import the folder, or pick all the
+`.build` files together: importing one phase's file alone replaces the guide's other phases.
 
 ### Shared slots and guide notes
 
@@ -109,11 +125,11 @@ always keeps its own item. The skill choices apply while at least one slot is sh
 Comparisons and simulations use a private copy. The original PoB save and its displayed saved stats
 stay unchanged. **Lấy mã PoB** gives you a code to import the adjusted copy into Path of Building.
 
-In **Guide**, select a level range and choose **+ Giai đoạn này** or **+ Ghi chú chung**. Paste text
+In **Guide**, select a stage and choose **+ Giai đoạn này** or **+ Ghi chú chung**. Paste text
 from the guide or choose a saved HTML, TXT or Markdown file. Review the text before saving. HTML
 import only reads text present in the file. If the page loads tips dynamically, copy those paragraphs
 from the browser. Notes appear in Guide and So sánh guide and survive a guide update with the same
-level ranges. Saving an empty note removes it.
+level ranges or phase names. Saving an empty note removes it.
 
 ### Stash scanning
 
@@ -256,11 +272,14 @@ Not in this version: placing cards on battlefield slots, the Atlas and recruitin
 poe2c import "samples\<guide>.zip"           # import or refresh a guide
 poe2c builds                                 # list guides
 poe2c stage 35                               # skills, supports, passives and gear at level 35
+poe2c stage --stage Midgame                  # ... or at a stage, by name or number
+poe2c use-stage Midgame                      # the stage you are at (auto: follow the level)
 poe2c diff 41 42                             # what changes between two stages
+poe2c diff --from-stage Early --to-stage Midgame
 poe2c character use xarcstark                # follow a character (PoB saves)
 poe2c character show                         # latest snapshot
 poe2c character import <PoB code or link>    # pobb.in / poe.ninja links work too
-poe2c compare                                # character vs the guide stage for its level
+poe2c compare [--stage Midgame]              # character vs the guide stage you are at
 poe2c app [--debug]                          # open the window
 poe2c mcp                                    # MCP server over stdio
 poe2c clean [--dry-run] [--keep-snapshots N] # caches, temp files, database compaction
@@ -285,7 +304,7 @@ codex mcp add poe2 -- <repo>\.venv\Scripts\python.exe -m poe2c mcp
 
 | Group | Tools |
 |---|---|
-| Guides and character | `list_builds`, `get_build_stage`, `compare_build_stages`, `import_build`, `get_character`, `compare_to_build`, `get_passive_path`, `get_character_history`, `import_character`, `get_status` |
+| Guides and character | `list_builds`, `get_build_stage`, `compare_build_stages`, `set_build_stage`, `import_build`, `get_character`, `compare_to_build`, `get_passive_path`, `get_character_history`, `import_character`, `get_status` |
 | Stash | `list_stash`, `get_stash_item`, `evaluate_loot`, `compare_item` |
 | Items and crafting | `appraise_item` (tiers, sell verdict, craft ideas for pasted text), `crafting_reference` (regular currency, desecration, 1.0 reforging materials) |
 | Calculations (background runs) | `find_upgrades`, `optimize_gear`, `compare_builds`, `get_run`, `cancel_run` |
@@ -365,7 +384,7 @@ fixes only (0.1.0 → 0.1.1), the middle one when a feature is added (0.1.1 → 
 
 ```powershell
 uv sync                     # includes the dev group (pytest, PyInstaller)
-uv run pytest -q -rs        # 523 passed with the sample guide and POB\ present (see below)
+uv run pytest -q -rs        # 546 passed with the sample guide and POB\ present (see below)
 .\build.ps1 -Test
 ```
 
