@@ -33,13 +33,20 @@ def main(argv: list[str] | None = None) -> int:
 
     sub.add_parser("builds", help="list imported builds")
 
-    st = sub.add_parser("stage", help="guide recommendations at a level")
-    st.add_argument("level", type=int)
+    st = sub.add_parser("stage", help="guide recommendations at a level or stage")
+    st.add_argument("level", type=int, nargs="?", help="default: the stage you chose (see use-stage)")
+    st.add_argument("--stage", help="stage number (1 = first) or name, e.g. Midgame")
     st.add_argument("--build")
 
-    df = sub.add_parser("diff", help="changes between the stages at two levels")
-    df.add_argument("from_level", type=int)
-    df.add_argument("to_level", type=int)
+    us = sub.add_parser("use-stage", help="choose the guide stage you are at (phases such as Midgame)")
+    us.add_argument("stage", help="stage number or name; auto: follow the character's level again")
+    us.add_argument("--build")
+
+    df = sub.add_parser("diff", help="changes between the stages at two levels, or two stages by name")
+    df.add_argument("from_level", type=int, nargs="?")
+    df.add_argument("to_level", type=int, nargs="?")
+    df.add_argument("--from-stage", help="stage number (1 = first) or name, e.g. Early")
+    df.add_argument("--to-stage", help="stage number or name, e.g. Midgame")
     df.add_argument("--build")
 
     ch = sub.add_parser("character", help="character snapshots from Path of Building (PoE2)")
@@ -58,6 +65,7 @@ def main(argv: list[str] | None = None) -> int:
     cmp_ = sub.add_parser("compare", help="character vs guide stage")
     cmp_.add_argument("--build")
     cmp_.add_argument("--level", type=int, help="default: the character's level")
+    cmp_.add_argument("--stage", help="stage number (1 = first) or name; default: the stage you chose")
 
     cl = sub.add_parser("clean", help="remove caches/temp files and compact the database")
     cl.add_argument("--dry-run", action="store_true", help="only list what would be removed")
@@ -106,9 +114,12 @@ def main(argv: list[str] | None = None) -> int:
             elif args.cmd == "builds":
                 _print(builds.list_builds(conn))
             elif args.cmd == "stage":
-                _print(builds.stage_view(conn, args.level, args.build))
+                _print(builds.stage_view(conn, args.level, args.build, args.stage))
+            elif args.cmd == "use-stage":
+                _print(builds.set_current_stage(conn, args.stage, args.build))
             elif args.cmd == "diff":
-                _print(builds.stage_changes(conn, args.from_level, args.to_level, args.build))
+                _print(builds.stage_changes(conn, args.from_level, args.to_level, args.build,
+                                            args.from_stage, args.to_stage))
             elif args.cmd == "character":
                 if args.action == "use":
                     _print(character.configure(conn, args.name, args.dir) if (args.name or args.dir)
@@ -122,7 +133,7 @@ def main(argv: list[str] | None = None) -> int:
                 elif args.action == "history":
                     _print(character.history(conn))
             elif args.cmd == "compare":
-                _print(character.compare(conn, args.build, args.level))
+                _print(character.compare(conn, args.build, args.level, stage=args.stage))
             elif args.cmd == "pob-patch":
                 from . import evaluator, pobpatch
                 pob_dir = args.pob_dir or evaluator.find_pob_dir(conn)

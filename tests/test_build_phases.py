@@ -146,3 +146,39 @@ def test_migration_orders_phases_and_moves_their_shared_note(tmp_path):
     assert conn.execute("PRAGMA user_version").fetchone()[0] == db.SCHEMA_VERSION
     assert (tmp_path / "backups" / "user-schema2.db").exists()
     conn.close()
+
+
+def test_mcp_tools_choose_and_use_a_phase(conn, phase_guide):
+    from poe2c import gamedata, passivemap
+    from test_passivemap import tree_with_geometry
+    from test_stash_mcp import call
+
+    passivemap.save_layout(conn, passivemap.build_layout(tree_with_geometry(), gamedata._passive_kind))
+    conn.commit()
+    character.import_source(conn, to_code(pob_xml(level=66)), "Hero")
+    assert call("compare_to_build")["stage_hint"].startswith("This guide's stages are phases")
+    chosen = call("set_build_stage", stage="Midgame")
+    assert chosen["current_stage"]["label"] == "Midgame"
+    listed = call("list_builds")[0]
+    assert listed["chosen_stage"] == "Midgame" and listed["current"]["selected_by"] == "chosen"
+    assert call("compare_to_build")["stage"]["label"] == "Midgame"
+    assert call("compare_to_build", stage="2")["stage"]["label"] == "Midgame"
+    assert call("get_build_stage")["stage"]["label"] == "Midgame"
+    assert call("get_build_stage", stage="Uber")["stage"]["label"] == "Uber Endgame"
+    diff = call("compare_build_stages", from_stage="Early", to_stage="Midgame")
+    assert diff["to_stage"]["label"] == "Midgame"
+    early = call("get_passive_path", stage="Early")
+    assert early["stage"]["label"] == "Early", early
+    assert call("get_passive_path")["stage"]["label"] == "Midgame"
+    assert call("set_build_stage", stage="auto")["current_stage"] is None
+
+
+def test_cli_chooses_a_stage(conn, phase_guide, capsys):
+    from poe2c import cli
+
+    assert cli.main(["use-stage", "Hybrid"]) == 0
+    assert '"label": "Hybrid swap"' in capsys.readouterr().out
+    assert cli.main(["stage"]) == 0
+    assert '"selected_by": "chosen"' in capsys.readouterr().out
+    assert cli.main(["diff", "--from-stage", "Early", "--to-stage", "Uber"]) == 0
+    assert '"label": "Uber Endgame"' in capsys.readouterr().out
