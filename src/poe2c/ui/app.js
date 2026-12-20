@@ -672,8 +672,9 @@ function forgetTreeLayout() { // node ids change with the game data
 function renderTree() {
   const ov = state.overview;
   if (!ov || !ov.builds || !ov.builds.length) return empty("Chưa có build guide nào.", "Vào Cài đặt → Import build.");
-  if (treeState.build !== state.buildId) { // a stage index of another guide means nothing here
-    treeState.build = state.buildId;
+  const buildId = state.buildId || ov.builds[0].id; // none picked: the latest imported, as in Guide
+  if (treeState.build !== buildId) { // a stage index of another guide means nothing here
+    treeState.build = buildId;
     treeState.stage = treeState.view = null;
   }
   const root = h("div", { class: "tree-page" }, h("div", { class: "muted", text: "Đang tải cây passive…" }));
@@ -683,11 +684,11 @@ function renderTree() {
       await treeLayout();
       let plan;
       try {
-        plan = await api("passive_plan", treeState.stage, state.buildId);
+        plan = await api("passive_plan", treeState.stage, buildId);
       } catch (e) {
         if (treeState.stage === null) throw e;
         treeState.stage = null; // the guide was re-imported with fewer stages
-        plan = await api("passive_plan", null, state.buildId);
+        plan = await api("passive_plan", null, buildId);
       }
       if (seq !== treeState.seq || !root.isConnected) return; // a newer render, or the screen was left
       setChildren(root, treeBody(plan));

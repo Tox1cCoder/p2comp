@@ -83,8 +83,10 @@ class Api:
             # `current` of each guide: the stage the views use for this character (chosen, else by level).
             out["builds"] = builds.list_builds(conn, (out["character"] or {}).get("level"))
             if out["builds"] and "error" not in out["character"]:
+                # No guide picked yet: the latest imported, as in Guide (list_builds is newest first).
+                guide = build or out["builds"][0]["id"]
                 try:
-                    out["compare"] = character.compare(conn, build or None, level or None, sync=False)
+                    out["compare"] = character.compare(conn, guide, level or None, sync=False)
                 except LookupError as e:
                     out["compare"] = {"error": str(e)}
             return out

@@ -361,7 +361,7 @@ def list_builds(conn: sqlite3.Connection, level: int | None = None) -> list[dict
     player chose, else the one for `level` (the character's level); None when that cannot be told."""
     res = Resolver(conn)
     out = []
-    for b in conn.execute("SELECT * FROM builds ORDER BY imported_at DESC"):
+    for b in conn.execute("SELECT * FROM builds ORDER BY imported_at DESC, id DESC"):
         stages = conn.execute("SELECT idx, name, level_min, level_max FROM build_stages WHERE build_id=? ORDER BY idx",
                               (b["id"],)).fetchall()
         current = None
@@ -381,7 +381,7 @@ def list_builds(conn: sqlite3.Connection, level: int | None = None) -> list[dict
 
 
 def find_build(conn: sqlite3.Connection, build: str | int | None) -> sqlite3.Row:
-    rows = conn.execute("SELECT * FROM builds ORDER BY imported_at DESC").fetchall()
+    rows = conn.execute("SELECT * FROM builds ORDER BY imported_at DESC, id DESC").fetchall()
     if not rows:
         raise LookupError("no build imported yet; import a Mobalytics .build zip first")
     if build is None or build == "":

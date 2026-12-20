@@ -196,3 +196,13 @@ def test_app_chooses_a_stage_and_marks_it(conn, phase_guide):
     assert api.stage_changes(None, None, bid, 1, 2)["to_stage"]["label"] == "Midgame"
     assert "error" in api.set_stage(bid, "Act 3")
     assert api.set_stage(bid, "auto")["current_stage"] is None
+
+
+def test_app_compares_with_the_latest_guide_when_none_is_picked(conn, phase_guide, tmp_path):
+    _write(tmp_path / "leveling", "lvl 1-30 - Leveling guide")
+    leveling = builds.import_path(conn, tmp_path / "leveling")["build_id"]
+    character.import_source(conn, to_code(pob_xml(level=20)), "Hero")
+    ov = desktop.Api().overview(sync=False)
+    assert ov["compare"]["build"] == "Leveling guide"  # newest first, not "several builds imported"
+    assert ov["builds"][0]["id"] == leveling
+    assert desktop.Api().overview(build=phase_guide[1]["build_id"], sync=False)["compare"]["build"] == TITLE
