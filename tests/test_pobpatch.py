@@ -7,7 +7,7 @@ import pytest
 from poe2c import cli, desktop, evaluator, pobapp, pobpatch
 
 REPO = Path(__file__).resolve().parent.parent
-PATCH = REPO / "tools" / "patches" / pobpatch.PATCH_NAME
+PATCH = REPO / "tools" / "patches" / "pob-0.26.0-import-and-spirit.patch"
 LOCAL_POB = REPO / "POB"
 
 
@@ -22,7 +22,7 @@ def make_pob(base: Path, version: str = "0.26.0", fixes: tuple[str, ...] = ("que
     base.mkdir(parents=True, exist_ok=True)
     write_manifest(base, version)
     files: dict[str, list[str]] = {"Classes/ImportTab.lua": ["-- PoB"], "Modules/Build.lua": ["-- PoB"]}
-    for fix_id, _label, rel, marker in pobpatch.FIXES:
+    for fix_id, _label, rel, marker in pobpatch._fixes(version):
         if fix_id in fixes:
             files[rel].append("\t" + marker)
     for rel, lines in files.items():
@@ -37,12 +37,13 @@ def write_manifest(base: Path, version: str) -> None:
         encoding="utf-8")
 
 
-def unpatched_pob(base: Path, newline: str = "\r\n") -> Path:
+def unpatched_pob(base: Path, newline: str = "\r\n", version: str = "0.26.0") -> Path:
     """A PoB folder whose files hold exactly what the real patch expects, at its line numbers, with
     PoB's CRLF line ends; the lines in between are filler."""
     base.mkdir(parents=True, exist_ok=True)
-    write_manifest(base, "0.26.0")
-    for rel, hunks in pobpatch.parse_patch(PATCH.read_text(encoding="utf-8")):
+    write_manifest(base, version)
+    patch = PATCH.with_name(f"pob-{version}-import-and-spirit.patch")
+    for rel, hunks in pobpatch.parse_patch(patch.read_text(encoding="utf-8")):
         lines: list[str] = []
         for hunk in hunks:
             while len(lines) < hunk.old_start - 1:
@@ -61,12 +62,14 @@ def file_bytes(pob: Path) -> dict[str, bytes]:
 # ---------------------------------------------------------------- status
 
 
-def test_every_marker_is_a_line_the_patch_adds():
-    added = [line[1:] for line in PATCH.read_text(encoding="utf-8").splitlines()
+@pytest.mark.parametrize("version", pobpatch.SUPPORTED_VERSIONS)
+def test_every_marker_is_a_line_the_patch_adds(version):
+    text = pobpatch.find_patch_file(version).read_text(encoding="utf-8")
+    added = [line[1:] for line in text.splitlines()
              if line.startswith("+") and not line.startswith("+++")]
-    for fix_id, _label, rel, marker in pobpatch.FIXES:
+    for fix_id, _label, rel, marker in pobpatch._fixes(version):
         assert any(marker in line for line in added), fix_id
-        assert f"b/POB/{rel}" in PATCH.read_text(encoding="utf-8"), rel
+        assert f"b/POB/{rel}" in text, rel
 
 
 def test_patched_pob_is_applied(tmp_path):
@@ -75,23 +78,40 @@ def test_patched_pob_is_applied(tmp_path):
     assert all(f["applied"] for f in out["fixes"]) and "apply" not in out and "can_apply" not in out
 
 
-def test_updated_pob_without_the_patch_is_missing(tmp_path):
-    pob = make_pob(tmp_path / "pob", version="0.27.0", fixes=())
-    out = pobpatch.status(pob, PATCH)
+def test_unsupported_pob_does_not_offer_a_patch(tmp_path):
+    pob = make_pob(tmp_path / "pob", version="0.99.0", fixes=())
+    before = file_bytes(pob)
+    out = pobpatch.status(pob)
     assert out["state"] == "missing" and out["version_matches"] is False
-    assert out["can_apply"] is True and out["apply"] == pobpatch.APPLY_HOW
+    assert out["can_apply"] is False and out["patch"] is None
+    with pytest.raises(pobpatch.PatchError, match=r"0\.99\.0 has no matching patch"):
+        pobpatch.apply_patch(pob)
+    assert file_bytes(pob) == before
 
 
 def test_missing_patch_file_cannot_be_applied(tmp_path, monkeypatch):
-    monkeypatch.setattr(pobpatch, "find_patch_file", lambda: None)
+    monkeypatch.setattr(pobpatch, "find_patch_file", lambda version: None)
     out = pobpatch.status(make_pob(tmp_path / "pob", fixes=()))
-    assert out["can_apply"] is False and pobpatch.PATCH_NAME in out["apply"]
+    assert out["can_apply"] is False and PATCH.name in out["apply"]
     with pytest.raises(LookupError):
         pobpatch.apply_patch(tmp_path / "pob")
 
 
 def test_the_patch_is_found_in_the_source_checkout():
-    assert pobpatch.find_patch_file() == PATCH
+    assert pobpatch.find_patch_file("0.26.0") == PATCH
+
+
+@pytest.mark.parametrize("version", pobpatch.SUPPORTED_VERSIONS)
+def test_app_selects_matching_patch_and_reverts_it(tmp_path, version):
+    pob = unpatched_pob(tmp_path / "pob", version=version)
+    before = file_bytes(pob)
+    out = pobpatch.status(pob)
+    assert out["version_matches"] and out["can_apply"]
+    assert out["patch"] == f"pob-{version}-import-and-spirit.patch"
+    assert pobpatch.apply_patch(pob)["status"]["state"] == "applied"
+    assert pobpatch.apply_patch(pob)["changed"] is False
+    assert pobpatch.apply_patch(pob, reverse=True)["status"]["state"] == "missing"
+    assert file_bytes(pob) == before
 
 
 def test_some_fixes_is_partial(tmp_path):
@@ -255,11 +275,11 @@ def test_the_patch_round_trips_on_the_local_pob(tmp_path):
         shutil.copyfile(LOCAL_POB / rel, pob / rel)
     before = file_bytes(pob)
     if pobpatch.status(pob)["state"] != "missing":  # patched, or patched before a fix was added
-        pobpatch.apply_patch(pob, PATCH, reverse=True)
+        pobpatch.apply_patch(pob, reverse=True)
         assert pobpatch.status(pob)["state"] == "missing"
         before = file_bytes(pob)
-    assert pobpatch.apply_patch(pob, PATCH)["status"]["state"] == "applied"
-    pobpatch.apply_patch(pob, PATCH, reverse=True)
+    assert pobpatch.apply_patch(pob)["status"]["state"] == "applied"
+    pobpatch.apply_patch(pob, reverse=True)
     assert file_bytes(pob) == before
 
 
@@ -303,15 +323,32 @@ def test_command_line(conn, tmp_path, capsys):
 def test_a_write_failure_changes_nothing_and_leaves_no_temp_file(tmp_path, monkeypatch):
     pob = unpatched_pob(tmp_path / "pob")
     before = file_bytes(pob)
-    real = Path.write_bytes
+    create_temp = pobpatch.NamedTemporaryFile
 
-    def write_bytes(self, data):
-        if self.name == "Build.lua.poe2c-tmp":
-            real(self, data[:10])  # a partly written temporary file
+    def fail_for_build(**kwargs):
+        if kwargs["prefix"] == "Build.lua-":
             raise PermissionError(13, "Access is denied")
-        return real(self, data)
+        return create_temp(**kwargs)
 
-    monkeypatch.setattr(Path, "write_bytes", write_bytes)
+    monkeypatch.setattr(pobpatch, "NamedTemporaryFile", fail_for_build)
     with pytest.raises(pobpatch.PatchError, match="Access is denied"):
         pobpatch.apply_patch(pob, PATCH)
     assert file_bytes(pob) == before and not list(pob.rglob("*.poe2c-tmp"))
+
+
+def test_patch_can_be_retried_when_second_file_is_locked(tmp_path, monkeypatch):
+    pob = unpatched_pob(tmp_path / "pob", version="0.27.0")
+    replace = pobpatch.os.replace
+
+    def fail_for_build(src, dst):
+        if dst.name == "Build.lua":
+            raise PermissionError(13, "Access is denied")
+        replace(src, dst)
+
+    with monkeypatch.context() as scope:
+        scope.setattr(pobpatch.os, "replace", fail_for_build)
+        with pytest.raises(pobpatch.PatchError, match=r"Updated ImportTab\.lua\. Retry to finish"):
+            pobpatch.apply_patch(pob)
+    assert pobpatch.status(pob)["state"] == "partial"
+    assert not list(pob.rglob("*.poe2c-tmp"))
+    assert pobpatch.apply_patch(pob)["status"]["state"] == "applied"

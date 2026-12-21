@@ -176,21 +176,14 @@ engine against the PoB app after a PoB update:
 .venv\Scripts\python tools\pob_probe.py "POB\Builds\<save>.xml" --record
 ```
 
-For a portable PoB 0.26.0 install in `POB\`, this patch:
+The app ships patches for PoB 0.26.0 and 0.27.0:
 - preserves quest rewards when the API omits them;
 - keeps a skill's weapon set when its supports change;
 - records in the save the weapon set PoB calculates stats for;
-- stops a character import from resetting the elemental resistance penalty. PoB sets it from an act
-  it estimates from passive points, and read that estimate wrong, so every import set Endgame (−60%).
-  The penalty now follows the estimated act only until the player picks a value, which is then kept.
+- keeps a manually selected elemental resistance penalty when reimporting a character. The
+  estimated penalty can still follow the character's progress.
 
-On a PoB folder that has none of it yet, apply it from the repo root and reopen PoB.
-
-```powershell
-git apply tools/patches/pob-0.26.0-import-and-spirit.patch
-```
-
-The easier way, for any PoB folder (portable or installed in `%APPDATA%\Path of Building Community (PoE2)`):
+For a supported portable or installed PoB folder:
 **Settings → Bản vá PoB → Vá PoB**, or from the command line:
 
 ```powershell
@@ -199,10 +192,11 @@ poe2c pob-patch --apply    # apply the patch (close PoB first, or restart it aft
 poe2c pob-patch --revert   # take it out again
 ```
 
-The app applies the patch itself, without git: PoB's Lua files have CRLF line ends, which `git apply`
-rejects outside this repo. Every change is matched before a file is written, so a patch that does not
-fit the PoB version changes nothing; changes already in place are skipped. The packaged app carries
-the patch file, so the button works without the repo.
+The app selects the bundled patch using the version in PoB's `manifest.xml`. It checks each change
+against the installed Lua files before writing and skips changes that are already in place.
+PoB 0.27.0 stores quest rewards on the passive tree. Reimport keeps the build's reward nodes and
+their choices when the API supplies no reward nodes. If the API supplies those nodes, PoB uses the
+imported choices.
 
 PoB's files are not in git, so each PC needs the patch, and a PoB update overwrites it. **Settings →
 Bản vá PoB** shows which fixes the PoB folder carries. The sidebar warns when the patch is missing.

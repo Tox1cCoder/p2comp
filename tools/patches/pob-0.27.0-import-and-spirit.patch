@@ -1,0 +1,124 @@
+diff --git a/POB/Classes/ImportTab.lua b/POB/Classes/ImportTab.lua
+--- a/POB/Classes/ImportTab.lua
++++ b/POB/Classes/ImportTab.lua
+@@ -911,6 +911,7 @@
+ end
+ 
+ function ImportTabClass:ImportQuestRewardConfig(questStats)
++	if type(questStats) ~= "table" then return end
+ 	local configTab = self.build.configTab
+ 
+ 	-- Reduce a stat line to a numberless key + value (e.g. "+30 to [Spirit|Spirit]" -> "+# to spirit", 30)
+@@ -933,6 +934,22 @@
+ 		configTab:UpdateControls()
+ 		configTab.modFlag = true
+ 		self.build.buildFlag = true
++	end
++end
++
++local function preserveQuestRewardNodes(spec, tree, hashes, variantOverrides)
++	-- When the API supplies quest nodes, use its selection for this character.
++	for _, id in ipairs(hashes) do
++		if tree.nodes[id] and tree.nodes[id].isQuestReward then return end
++	end
++	for id, node in pairs(spec.allocNodes) do
++		if node.isQuestReward and tree.nodes[id] and tree.nodes[id].isQuestReward then
++			t_insert(hashes, id)
++			local override = spec.hashOverrides[id]
++			if not variantOverrides[id] and override and override.variantEffectId then
++				variantOverrides[id] = { variantEffectId = override.variantEffectId }
++			end
++		end
+ 	end
+ end
+ 
+@@ -985,6 +1002,7 @@
+ 		end
+ 	end
+ 
++	preserveQuestRewardNodes(self.build.spec, tree, hashes, variantOverrides)
+ 	self.build.spec:ImportFromNodeList(charData.class, nil, nil, charPassiveData.alternate_ascendancy or 0, hashes, weaponSets, variantOverrides, charPassiveData.mastery_effects or {}, latestTreeVersion)
+ 
+ 	-- workaround to update the ui to last option
+@@ -1014,7 +1032,16 @@
+ 	self.build.configTab:UpdateLevel()
+ 	self.build.controls.characterLevel:SetText(charData.level)
+ 	self.build:EstimatePlayerProgress()
+-	self.build.configTab.varControls["resistancePenalty"]:SetSel(self.build.Act or 1)
++	local configTab = self.build.configTab
++	local penaltyControl = configTab.varControls["resistancePenalty"]
++	local chosenPenalty = configTab.input.resistancePenalty
++	local lastEstimate = configTab.input.resistancePenaltyEstimate
++	if chosenPenalty == nil or tostring(chosenPenalty) == lastEstimate
++		or (lastEstimate == nil and chosenPenalty == configTab:GetDefaultState("resistancePenalty", "number")) then
++		penaltyControl:SetSel(self.build.Act or 1)
++		configTab.input.resistancePenalty = penaltyControl:GetSelValue().val
++		configTab.input.resistancePenaltyEstimate = tostring(configTab.input.resistancePenalty)
++	end
+ 	self.build.buildFlag = true
+ 	main:SetWindowTitleSubtext(string.format("%s (%s, %s, %s)", self.build.buildName, charData.name, charData.class, charData.league))
+ end
+@@ -1033,6 +1060,26 @@
+ 		socketGroup.gemList[1] and socketGroup.gemList[1].skillId or "",
+ 		table.concat(gemNameParts, SOCKET_GROUP_REIMPORT_KEY_SEPARATOR),
+ 	}, SOCKET_GROUP_REIMPORT_KEY_SEPARATOR)
++end
++
++local function uniqueSocketGroupsByActiveGem(groups)
++	local byGem = { }
++	for _, group in ipairs(groups) do
++		if not group.source then
++			for _, gem in ipairs(group.gemList) do
++				local effect = gem.grantedEffect or (gem.gemData and gem.gemData.grantedEffect)
++				if effect and effect.id and not effect.support then
++					if byGem[effect.id] == nil then
++						byGem[effect.id] = group
++					else
++						byGem[effect.id] = false
++					end
++					break
++				end
++			end
++		end
++	end
++	return byGem
+ end
+ 
+ local function snapshotSocketGroupReimportState(socketGroup, isMainGroup)
+@@ -1135,9 +1182,11 @@
+ 	local mainSkillEmpty = #self.build.skillsTab.socketGroupList == 0
+ 	local skillOrder
+ 	local preservedSocketGroupStateByKey
++	local previousGroupsByGem
+ 	if self.controls.charImportItemsClearSkills.state then
+ 		skillOrder = { }
+ 		preservedSocketGroupStateByKey = { }
++		previousGroupsByGem = uniqueSocketGroupsByActiveGem(self.build.skillsTab.socketGroupList)
+ 		for _, socketGroup in ipairs(self.build.skillsTab.socketGroupList) do
+ 			for _, gem in ipairs(socketGroup.gemList) do
+ 				if gem.grantedEffect and not gem.grantedEffect.support then
+@@ -1366,6 +1415,13 @@
+ 		end)
+ 	end
+ 	if preservedSocketGroupStateByKey then
++		-- A unique active gem keeps its weapon sets even when its supports change.
++		for gemId, group in pairs(uniqueSocketGroupsByActiveGem(self.build.skillsTab.socketGroupList)) do
++			local previous = previousGroupsByGem[gemId]
++			if group and previous and not defaultWeaponSets[group] then
++				group.set1, group.set2, group.set3 = previous.set1, previous.set2, previous.set3
++			end
++		end
+ 		local restoredMainSocketGroup
+ 		for index, socketGroup in ipairs(self.build.skillsTab.socketGroupList) do
+ 			local stateList = preservedSocketGroupStateByKey[getSocketGroupReimportKey(socketGroup)]
+diff --git a/POB/Modules/Build.lua b/POB/Modules/Build.lua
+--- a/POB/Modules/Build.lua
++++ b/POB/Modules/Build.lua
+@@ -1185,6 +1185,7 @@
+ 		className = self.spec.curClassName,
+ 		ascendClassName = self.spec.curAscendClassName,
+ 		mainSocketGroup = tostring(self.mainSocketGroup),
++		statsWeaponSet = self.calcsTab.mainEnv and self.calcsTab.mainEnv.weaponSet and tostring(self.calcsTab.mainEnv.weaponSet),
+ 		characterLevelAutoMode = tostring(self.characterLevelAutoMode)
+ 	}
+ 	for _, id in ipairs(self.spectreList) do

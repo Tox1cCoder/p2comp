@@ -1,5 +1,4 @@
-"""Whether the PoB install carries this repo's patch (tools/patches/pob-0.26.0-import-and-spirit.patch),
-and applying it from the app.
+"""Report and apply the bundled Lua fixes for the installed PoB version.
 
 The patch changes PoB's own Lua files, which live outside git: each PC needs it applied, and a PoB
 update replaces the files and drops it without a message. `status` only reads those files and looks
@@ -16,41 +15,55 @@ from __future__ import annotations
 import os
 import re
 import sys
+from contextlib import suppress
 from dataclasses import dataclass, field
 from pathlib import Path
+from tempfile import NamedTemporaryFile
 from typing import Any
 
 from . import evaluator
 
-PATCH_NAME = "pob-0.26.0-import-and-spirit.patch"
-PATCH_POB_VERSION = "0.26.0"
+SUPPORTED_VERSIONS = ("0.26.0", "0.27.0")
 
 # (fix id, what it does, file in the PoB folder, text the patch adds to that file)
-FIXES: tuple[tuple[str, str, str, str], ...] = (
-    ("quest_rewards", "Import keeps quest rewards when the API sends none",
-     "Classes/ImportTab.lua", "local hasQuestStats = next(statTotals) ~= nil"),
+COMMON_FIXES: tuple[tuple[str, str, str, str], ...] = (
     ("skill_weapon_set", "A skill keeps its weapon set when its supports change",
      "Classes/ImportTab.lua", "local function uniqueSocketGroupsByActiveGem(groups)"),
     ("stats_weapon_set", "Saves record the weapon set PoB calculates stats for",
-     "Modules/Build.lua", "statsWeaponSet = self.calcsTab.mainEnv.weaponSet"),
+     "Modules/Build.lua", "statsWeaponSet = self.calcsTab.mainEnv"),
     ("resistance_penalty", "Import keeps the resistance penalty the player chose",
      "Classes/ImportTab.lua", "configTab.input.resistancePenaltyEstimate = tostring(configTab.input.resistancePenalty)"),
 )
+
+QUEST_MARKERS = {
+    "0.26.0": "local hasQuestStats = next(statTotals) ~= nil",
+    "0.27.0": "preserveQuestRewardNodes(self.build.spec, tree, hashes, variantOverrides)",
+}
 
 APPLY_HOW = "Settings → Bản vá PoB → Vá PoB in the window, or `poe2c pob-patch --apply`"
 
 
 class PatchError(ValueError):
-    """The patch could not be applied; no PoB file was changed."""
+    """The patch failed validation or could not be written."""
 
 
-def find_patch_file() -> Path | None:
+def _fixes(version: str | None) -> tuple[tuple[str, str, str, str], ...]:
+    marker = QUEST_MARKERS.get(version or "", QUEST_MARKERS[SUPPORTED_VERSIONS[0]])
+    quest = ("quest_rewards", "Import keeps quest rewards when the API sends none", "Classes/ImportTab.lua", marker)
+    return (quest, *COMMON_FIXES)
+
+
+def _patch_name(version: str) -> str:
+    return f"pob-{version}-import-and-spirit.patch"
+
+
+def find_patch_file(version: str) -> Path | None:
     """The patch in a source checkout, bundled in the packaged app, or next to a dist folder built in the repo."""
     roots = [Path(__file__).resolve().parents[2] / "tools" / "patches",  # source checkout
              Path(__file__).resolve().parent / "patches",  # packaged app (packaging/poe2c.spec)
              Path(sys.executable).resolve().parent.parent / "tools" / "patches"]
     for root in roots:
-        path = root / PATCH_NAME
+        path = root / _patch_name(version)
         if path.is_file():
             return path
     return None
@@ -134,8 +147,11 @@ def _find(lines: list[str], block: list[str], start: int, hint: int) -> int | No
     if not block:
         return max(start, min(hint, len(lines)))
     first, n = block[0], len(block)
-    found = [i for i in range(start, len(lines) - n + 1) if lines[i] == first and lines[i:i + n] == block]
-    return min(found, key=lambda i: abs(i - hint)) if found else None
+    end = len(lines) - n + 1
+    if start <= hint < end and lines[hint:hint + n] == block:
+        return hint
+    found = (i for i in range(start, end) if lines[i] == first and lines[i:i + n] == block)
+    return min(found, key=lambda i: abs(i - hint), default=None)
 
 
 def _split(data: bytes) -> tuple[list[str], str]:
@@ -183,13 +199,18 @@ def apply_patch(pob_dir: Path | None, patch_file: Path | None = None, reverse: b
     """
     if pob_dir is None:
         raise LookupError("Path of Building (PoE2) folder not found: choose the PoB program in Settings")
-    patch_file = patch_file or find_patch_file()
+    version = evaluator.pob_version(pob_dir).get("number") or None
     if patch_file is None:
-        raise LookupError(f"the patch {PATCH_NAME} was not found next to this app")
+        if version not in SUPPORTED_VERSIONS:
+            raise PatchError(f"PoB {version or '(unknown version)'} has no matching patch. "
+                             f"Supported versions: {', '.join(SUPPORTED_VERSIONS)}. No files were changed.")
+        patch_file = find_patch_file(version)
+        if patch_file is None:
+            raise LookupError(f"the patch {_patch_name(version)} was not found next to this app")
     files = parse_patch(patch_file.read_text(encoding="utf-8"))
 
     results: list[dict[str, Any]] = []
-    writes: list[tuple[Path, bytes]] = []
+    writes: dict[Path, tuple[bytes, bytes]] = {}
     for rel, hunks in files:
         path = pob_dir / rel
         try:
@@ -200,49 +221,57 @@ def apply_patch(pob_dir: Path | None, patch_file: Path | None = None, reverse: b
         new_lines, changed, present = _patch_file(rel, lines, hunks, reverse)
         results.append({"file": rel, "changed": changed, "already": present})
         if changed:
-            writes.append((path, newline.join(new_lines).encode("utf-8", "surrogateescape")))
+            writes[path] = (data, newline.join(new_lines).encode("utf-8", "surrogateescape"))
 
     if not reverse:  # the markers status() looks for must all be there before anything is written
-        texts = {str(p): d.decode("utf-8", "surrogateescape") for p, d in writes}
-        for fix_id, _label, rel, marker in FIXES:
+        for fix_id, _label, rel, marker in _fixes(version):
             path = pob_dir / rel
-            text = texts.get(str(path))
-            if text is None:
-                text = path.read_text(encoding="utf-8", errors="replace")
+            data = writes[path][1] if path in writes else path.read_bytes()
+            text = data.decode("utf-8", "surrogateescape")
             if marker not in text:
                 raise PatchError(f"after patching, {rel} would still lack the {fix_id} fix; nothing was changed")
 
-    temps: list[tuple[Path, Path]] = []
-    try:
-        for path, data in writes:
-            tmp = path.with_name(path.name + ".poe2c-tmp")
-            temps.append((tmp, path))
-            tmp.write_bytes(data)
-    except OSError as e:
-        for tmp, _ in temps:
-            tmp.unlink(missing_ok=True)
-        raise PatchError(f"cannot write in {pob_dir} ({e.strerror or e}), so nothing was changed. "
-                         "A PoB under Program Files needs this app run as administrator.") from e
-    try:
-        for tmp, path in temps:
-            os.replace(tmp, path)  # a failure here leaves a partial patch, which status() reports and a retry finishes
-    finally:
-        for tmp, _ in temps:
-            tmp.unlink(missing_ok=True)
+    _write_changes(pob_dir, writes)
 
     from . import pobapp
     return {"changed": bool(writes), "files": results, "pob_running": pobapp.is_running(),
             "status": status(pob_dir, patch_file)}
 
 
+def _write_changes(pob_dir: Path, writes: dict[Path, tuple[bytes, bytes]]) -> None:
+    temps: list[tuple[Path, Path]] = []
+    replaced: list[str] = []
+    try:
+        for path, (_, updated) in writes.items():
+            with NamedTemporaryFile(dir=path.parent, prefix=path.name + "-", suffix=".poe2c-tmp", delete=False) as tmp:
+                temps.append((Path(tmp.name), path))
+                tmp.write(updated)
+        for tmp, path in temps:
+            original, updated = writes[path]
+            current = path.read_bytes()
+            if current == updated:
+                continue
+            if current != original:
+                raise OSError(f"{path.name} changed while the patch was being applied")
+            os.replace(tmp, path)
+            replaced.append(path.name)
+    except OSError as e:
+        detail = f"Updated {', '.join(replaced)}. Retry to finish." if replaced else "No files were changed."
+        raise PatchError(f"Could not update PoB in {pob_dir}: {e}. {detail}") from e
+    finally:
+        for tmp, _ in temps:
+            with suppress(OSError):
+                tmp.unlink(missing_ok=True)
+
+
 # ---------------------------------------------------------------- status
 
 
-def _fix_states(pob_dir: Path) -> tuple[list[dict[str, Any]], list[str]]:
+def _fix_states(pob_dir: Path, version: str | None) -> tuple[list[dict[str, Any]], list[str]]:
     texts: dict[str, str | None] = {}
     errors: list[str] = []
     fixes = []
-    for fix_id, label, rel, marker in FIXES:
+    for fix_id, label, rel, marker in _fixes(version):
         if rel not in texts:
             try:
                 texts[rel] = (pob_dir / rel).read_text(encoding="utf-8", errors="replace")
@@ -256,19 +285,27 @@ def _fix_states(pob_dir: Path) -> tuple[list[dict[str, Any]], list[str]]:
 
 
 def status(pob_dir: Path | None, patch_file: Path | None = None) -> dict[str, Any]:
-    """state: applied | partial | missing | no_pob. A PoB version other than the patch's is reported
-    apart: the files may still carry the fixes, but a missing patch may no longer apply."""
-    out: dict[str, Any] = {"patch": PATCH_NAME, "patch_pob_version": PATCH_POB_VERSION}
+    """Report installed fixes and whether a matching bundled patch is available."""
+    out: dict[str, Any] = {"supported_versions": SUPPORTED_VERSIONS}
     if pob_dir is None:
         return {**out, "state": "no_pob"}
     version = evaluator.pob_version(pob_dir).get("number") or None
-    fixes, errors = _fix_states(pob_dir)
+    supported = version in SUPPORTED_VERSIONS
+    name = _patch_name(version) if supported else None
+    if patch_file is not None:
+        name = patch_file.name
+    fixes, errors = _fix_states(pob_dir, version)
     applied = [f for f in fixes if f["applied"]]
     state = "applied" if len(applied) == len(fixes) else "partial" if applied else "missing"
-    out.update({"state": state, "pob_dir": str(pob_dir), "pob_version": version,
-                "version_matches": version == PATCH_POB_VERSION, "fixes": fixes, "errors": errors})
+    out.update({"state": state, "pob_dir": str(pob_dir), "pob_version": version, "patch": name,
+                "version_matches": supported and name == _patch_name(version), "fixes": fixes, "errors": errors})
     if state != "applied":
-        found = patch_file or find_patch_file()
+        found = patch_file or (find_patch_file(version) if supported else None)
         out["can_apply"] = found is not None
-        out["apply"] = APPLY_HOW if found else f"the patch file {PATCH_NAME} is missing from this app"
+        if found:
+            out["apply"] = APPLY_HOW
+        elif supported:
+            out["apply"] = f"the patch file {name} is missing from this app"
+        else:
+            out["apply"] = f"supported PoB versions: {', '.join(SUPPORTED_VERSIONS)}"
     return out

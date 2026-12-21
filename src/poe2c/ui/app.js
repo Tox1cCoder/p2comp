@@ -198,8 +198,8 @@ function renderTopbar(loading) {
   }
   const patch = ov && ov.pob_patch;
   if (patch && (patch.state === "missing" || patch.state === "partial")) {
-    foot.append(h("div", { class: "warntext", title: "Xem Cài đặt → Bản vá PoB",
-      text: patch.state === "missing" ? "Bản vá PoB: chưa vá" : "Bản vá PoB: thiếu một phần" }));
+    const label = patch.version_matches ? POB_PATCH_STATES[patch.state][1] : "chưa hỗ trợ phiên bản này";
+    foot.append(h("div", { class: "warntext", title: "Xem Cài đặt → Bản vá PoB", text: `Bản vá PoB: ${label}` }));
   }
 }
 
@@ -1125,26 +1125,27 @@ const POB_PATCH_FIXES = {
 function pobPatchField(p, btn) {
   if (!p) return null;
   const [cls, label] = POB_PATCH_STATES[p.state] || ["muted", p.state];
+  const needsPatch = p.state === "missing" || p.state === "partial";
   const fixMark = (f) => f.applied === true ? "✓" : f.applied === false ? "✗" : "?";
   return h("div", { class: "field" }, h("label", { text: "Bản vá PoB" }),
     h("div", {},
       h("div", { class: "row" },
         h("span", { class: `pill ${cls}`, text: label }),
-        p.pob_version ? h("span", { class: "faint small", text: `PoB ${p.pob_version} · bản vá cho ${p.patch_pob_version}` }) : null),
+        p.pob_version ? h("span", { class: "faint small", text: `PoB ${p.pob_version}` }) : null),
       (p.fixes || []).map((f) => h("div", { class: "small", text: `${fixMark(f)} ${POB_PATCH_FIXES[f.id] || f.label}` })),
-      p.state !== "no_pob" && !p.version_matches ? h("div", { class: "warntext small",
-        text: p.state === "applied" ? "PoB khác phiên bản bản vá, nhưng các chỗ sửa vẫn còn." :
-          "PoB khác phiên bản bản vá: có thể không vá được. Nếu không khớp, app không sửa file nào." }) : null,
+      needsPatch && !p.version_matches ? h("div", { class: "warntext small",
+        text: p.pob_version ? `Chưa có bản vá cho PoB ${p.pob_version}. Hỗ trợ ${p.supported_versions.join(", ")}.` :
+          "Không đọc được phiên bản PoB. Kiểm tra file manifest.xml trong thư mục PoB." }) : null,
       (p.errors || []).map((e) => h("div", { class: "warntext small", text: e })),
-      p.state === "missing" || p.state === "partial" ? h("div", { class: "row", style: "margin-top:6px" },
+      needsPatch && p.version_matches ? h("div", { class: "row", style: "margin-top:6px" },
         p.can_apply ? btn("Vá PoB", async () => {
           const r = await api("apply_pob_patch");
           toast(!r.changed ? "PoB đã có đủ bản vá" :
             r.pob_running ? "Đã vá PoB. Khởi động lại PoB để dùng bản vá." : "Đã vá PoB");
           render(); loadOverview(false, true);
-        }, "btn primary") : h("span", { class: "warntext small", text: "Không thấy file bản vá cạnh app." }),
-        h("span", { class: "faint small", text: "Sửa file Lua trong thư mục PoB. Nên đóng PoB trước, hoặc mở lại PoB sau khi vá." })) : null,
-      h("div", { class: "faint small", text: "Cập nhật PoB sẽ ghi đè bản vá: kiểm tra lại mục này sau mỗi lần PoB tự cập nhật." })));
+        }, "btn primary") : h("span", { class: "warntext small", text: "Thiếu file bản vá trong bản cài app." }),
+        p.can_apply ? h("span", { class: "faint small", text: "Nên đóng PoB trước khi vá hoặc mở lại PoB sau khi vá." }) : null) : null,
+      p.version_matches ? h("div", { class: "faint small", text: "Cập nhật PoB sẽ ghi đè bản vá." }) : null));
 }
 
 function settingsBody(s) {
