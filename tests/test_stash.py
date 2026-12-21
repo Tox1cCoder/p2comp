@@ -131,6 +131,15 @@ Item Level: 69
 --------
 Place into an allocated Jewel Socket on the Passive Skill Tree. Right click to remove from the Socket."""
 
+# The jewel socketed in the fixture's tree (item 5 of minimal_pob.xml, node 26725), as the game would copy it.
+SOCKETED_JEWEL = """Item Class: Jewels
+Rarity: Magic
+Sapphire Jewel of the Test
+--------
+Item Level: 40
+--------
++10% to Cold Resistance"""
+
 
 def test_jewel_is_stored(scoped):
     conn, scope = scoped
@@ -140,6 +149,19 @@ def test_jewel_is_stored(scoped):
     item = stash.get_item(conn, r["item_id"])
     assert (item["type"], item["category"], item["slots"]) == ("Jewel", "jewel", [])
     assert stash.list_items(conn, scope["id"], {"category": "jewel"})["total"] == 1
+
+
+def test_jewel_socketed_in_the_tree_is_held(scoped):
+    conn, scope = scoped
+    r = stash.add_text(conn, SOCKETED_JEWEL, scope_id=scope["id"])
+    assert r["status"] == "review" and r["reason"] == "equipped" and r["equipped_slot"] == "Jewel 26725"
+    preview = stash.preview_text(conn, JEWEL)
+    assert [e["slot"] for e in preview["equipped_in_slots"]] == ["Jewel 26725"]
+    side = desktop.Api().stash_item(r["item_id"])
+    assert [e["slot"] for e in side["equipped"]] == ["Jewel 26725"]
+    # Gear comparisons are unchanged: socketed jewels are only added on request.
+    worn, _ = stash.equipped_items(conn)
+    assert not any(e["slot"].startswith("Jewel ") for e in worn)
 
 
 def test_not_equipment_and_unknown_base(scoped):
@@ -295,7 +317,10 @@ def test_import_preview_and_confirm(scoped):
     roles = {e["xml_id"]: e for e in prev["items"]}
     assert prev["counts"] == {"equipped": 3, "unused": 1, "weapon_swap": 1, "socketed": 1, "other_set": 1}
     assert roles["1"]["importable"] is False and roles["4"]["importable"] is False
+    assert roles["5"]["importable"] is False and "passive tree" in roles["5"]["why"]  # the socketed jewel
     assert roles["3"]["importable"] and roles["6"]["importable"]
+    with pytest.raises(stash.StashError):
+        stash.confirm_import(conn, prev["snapshot_id"], ["5"])
     with pytest.raises(stash.StashError):
         stash.confirm_import(conn, prev["snapshot_id"], ["3", "1"])  # a worn item: nothing stored
     assert stash.list_items(conn, scope["id"])["total"] == 0

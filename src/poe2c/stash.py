@@ -124,8 +124,10 @@ def confirm_scope(conn: sqlite3.Connection, scope_id: int) -> dict[str, Any]:
 # ---------------------------------------------------------------- equipped items (from the snapshot)
 
 
-def equipped_items(conn: sqlite3.Connection, snapshot_id: int | None = None) -> tuple[list[dict[str, Any]], sqlite3.Row | None]:
-    """Items the character wears (active item set, both weapon sets), parsed like stash items."""
+def equipped_items(conn: sqlite3.Connection, snapshot_id: int | None = None, *,
+                   socketed: bool = False) -> tuple[list[dict[str, Any]], sqlite3.Row | None]:
+    """Items the character wears (active item set, both weapon sets), parsed like stash items.
+    With `socketed`, also the jewels in the passive tree, as slot "Jewel <node id>"."""
     try:
         row = character.get_snapshot_row(conn, snapshot_id)
     except LookupError:
@@ -136,6 +138,11 @@ def equipped_items(conn: sqlite3.Connection, snapshot_id: int | None = None) -> 
     bases = itemtext.BaseTypes.load(conn)
     out = []
     for it in pobfile.list_items(xml):
+        if socketed and it["role"] == "socketed":
+            parsed = itemtext.parse_pob(it["text"], bases)
+            out.extend({"slot": f"Jewel {node}", "xml_id": it["xml_id"], "text": it["text"], "item": parsed}
+                       for node in it["socket_nodes"])
+            continue
         if it["role"] not in ("equipped", "weapon_swap"):
             continue
         parsed = itemtext.parse_pob(it["text"], bases)
@@ -143,6 +150,13 @@ def equipped_items(conn: sqlite3.Connection, snapshot_id: int | None = None) -> 
             if ref["active_set"]:
                 out.append({"slot": ref["slot"], "xml_id": it["xml_id"], "text": it["text"], "item": parsed})
     return out, row
+
+
+def fits_slot(item: dict[str, Any], slot: str) -> bool:
+    """Whether a worn item's slot is one this item goes in (a jewel: any tree socket, "Jewel <node id>")."""
+    if item.get("category") == "jewel":
+        return slot.startswith("Jewel ")
+    return slot in (item.get("slots") or [])
 
 
 def _identity(item: dict[str, Any]) -> tuple:
@@ -250,7 +264,7 @@ def add_text(conn: sqlite3.Connection, text: str, *, scope_id: int, source: str 
     if source not in ("clipboard", "paste", "pob"):
         raise StashError(f"unknown source {source}")
     parsed = itemtext.parse(text, _bases(conn))
-    equipped, _ = equipped_items(conn)
+    equipped, _ = equipped_items(conn, socketed=True)
     verdict = classify(conn, scope_id, parsed, session_id, equipped)
     if force_distinct and verdict["action"] == "already" and verdict["reason"] == "copied_again":
         verdict = {"action": "add"}
@@ -282,7 +296,7 @@ def add_text(conn: sqlite3.Connection, text: str, *, scope_id: int, source: str 
 def preview_text(conn: sqlite3.Connection, text: str) -> dict[str, Any]:
     """Parse without saving: what the item is, which slots it fits, and what adding it would do."""
     parsed = itemtext.parse(text, _bases(conn))
-    equipped, row = equipped_items(conn)
+    equipped, row = equipped_items(conn, socketed=True)
     out: dict[str, Any] = {"item": itemtext.summary(parsed), "fingerprint": parsed["fingerprint"],
                            "parser_version": parsed["parser_version"]}
     try:
@@ -292,7 +306,7 @@ def preview_text(conn: sqlite3.Connection, text: str) -> dict[str, Any]:
     except LookupError:
         out["would"] = {"action": "add" if _can_store(parsed) else "ignore"}
     out["equipped_in_slots"] = [{"slot": e["slot"], "name": e["item"].get("name"), "base": e["item"].get("base")}
-                                for e in equipped if e["slot"] in (parsed.get("slots") or [])]
+                                for e in equipped if fits_slot(parsed, e["slot"])]
     if row is not None:
         out["snapshot_id"] = row["id"]
     return out
@@ -315,9 +329,10 @@ def import_preview(conn: sqlite3.Connection, snapshot_id: int | None = None, sco
         parsed = itemtext.parse_pob(it["text"], bases)
         e: dict[str, Any] = {"xml_id": it["xml_id"], "role": it["role"], "references": it["references"],
                              "item": itemtext.summary(parsed)}
-        if it["role"] in ("equipped", "weapon_swap"):
+        if it["role"] in ("equipped", "weapon_swap", "socketed"):
             e["importable"] = False
-            e["why"] = "worn by the character: read from the snapshot, not stored in the stash"
+            e["why"] = ("socketed in the passive tree" if it["role"] == "socketed" else "worn by the character") + \
+                ": read from the snapshot, not stored in the stash"
         else:
             verdict = classify(conn, scope["id"], parsed, None, equipped)
             e["importable"] = verdict["action"] in ("add", "review")
@@ -355,7 +370,7 @@ def confirm_import(conn: sqlite3.Connection, snapshot_id: int, xml_ids: Iterable
                                   "VALUES(?,?,?,?,?,?,?)", (scope["id"], "pob", tab, now, now, now, "stopped")).lastrowid
         for xml_id in sorted(wanted, key=lambda x: int(x) if x.isdigit() else 0):
             it = items[xml_id]
-            if it["role"] in ("equipped", "weapon_swap"):
+            if it["role"] in ("equipped", "weapon_swap", "socketed"):
                 raise StashError(f"item {xml_id} is worn by the character")
             parsed = itemtext.parse_pob(it["text"], bases)
             verdict = classify(conn, scope["id"], parsed, session_id, equipped)

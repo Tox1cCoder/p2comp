@@ -236,8 +236,8 @@ class Api:
         """One item with what the character wears in the slots it fits (for the side-by-side view)."""
         def run(conn):
             item = stash.get_item(conn, int(item_id), bool(include_raw))
-            worn, _ = stash.equipped_items(conn)
-            item["equipped"] = [_worn_view(e) for e in worn if e["slot"] in (item.get("slots") or [])]
+            worn, _ = stash.equipped_items(conn, socketed=True)
+            item["equipped"] = [_worn_view(e) for e in worn if stash.fits_slot(item, e["slot"])]
             item["value"] = None if item["type"] == "Waystone" else appraise.safe(
                 lambda: appraise.for_ui(appraise.appraise_stash(conn, int(item_id))))
             return item
