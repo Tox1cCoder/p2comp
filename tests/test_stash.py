@@ -115,6 +115,33 @@ def test_item_worn_by_the_character_is_held(scoped):
     assert [e["slot"] for e in preview["equipped_in_slots"]] == ["Weapon 2"]
 
 
+JEWEL = """Item Class: Jewels
+Rarity: Rare
+Empyrean Joy
+Emerald
+--------
+Item Level: 69
+--------
+{ Prefix Modifier "Rancorous" (Tier: 1) — Damage, Critical, Ailment }
+14(12-18)% increased Magnitude of Damaging Ailments you inflict with Critical Hits
+{ Prefix Modifier "Bolting" (Tier: 1) — Damage, Attack }
+10(9-12)% increased Damage with Crossbows
+{ Suffix Modifier "of the Leviathan" (Tier: 1) — Elemental, Lightning, Resistance }
++1% to Maximum Lightning Resistance
+--------
+Place into an allocated Jewel Socket on the Passive Skill Tree. Right click to remove from the Socket."""
+
+
+def test_jewel_is_stored(scoped):
+    conn, scope = scoped
+    assert stash.preview_text(conn, JEWEL)["would"] == {"action": "add"}
+    r = stash.add_text(conn, JEWEL, scope_id=scope["id"], source="clipboard")
+    assert r["status"] == "added"
+    item = stash.get_item(conn, r["item_id"])
+    assert (item["type"], item["category"], item["slots"]) == ("Jewel", "jewel", [])
+    assert stash.list_items(conn, scope["id"], {"category": "jewel"})["total"] == 1
+
+
 def test_not_equipment_and_unknown_base(scoped):
     conn, scope = scoped
     assert stash.add_text(conn, text("currency.txt"), scope_id=scope["id"])["status"] == "ignored"

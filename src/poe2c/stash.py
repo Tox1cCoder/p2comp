@@ -1,4 +1,4 @@
-"""Stash: equipment and Waystones the player owns, shared by the desktop window and the MCP server.
+"""Stash: equipment, jewels and Waystones the player owns, shared by the desktop window and the MCP server.
 
 Items come from three places: in-game copies (Ctrl+C) during a scan, text pasted by hand, and items
 in a Path of Building save that the player confirms they still own. Rules (docs/stash-design.md):
@@ -205,7 +205,9 @@ def _insert(conn: sqlite3.Connection, scope_id: int, parsed: dict[str, Any], *, 
 
 
 def _can_store(parsed: dict[str, Any]) -> bool:
-    return parsed["is_equipment"] or parsed["type"] == "Waystone"
+    # Jewels fit no gear slot (they go in passive tree sockets), so they are not is_equipment.
+    is_jewel = parsed["type"] == "Jewel" and parsed.get("rarity") in itemtext.EQUIPMENT_RARITIES
+    return parsed["is_equipment"] or is_jewel or parsed["type"] == "Waystone"
 
 
 def classify(conn: sqlite3.Connection, scope_id: int, parsed: dict[str, Any], session_id: int | None,
@@ -237,7 +239,7 @@ def classify(conn: sqlite3.Connection, scope_id: int, parsed: dict[str, Any], se
             return {"action": "review", "reason": "changed", "duplicate_of": older["id"]}
     if parsed.get("unidentified"):
         return {"action": "review", "reason": "unidentified"}
-    if parsed["is_equipment"] and "base_unknown" in parsed.get("warnings", []):
+    if parsed["type"] != "Waystone" and "base_unknown" in parsed.get("warnings", []):
         return {"action": "review", "reason": "unknown_base"}
     return {"action": "add"}
 
