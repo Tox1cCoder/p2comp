@@ -806,7 +806,19 @@ def self_test(report: Path, timeout: float = 30.0) -> int:
                                "text": shown[:120]}
             result["views"] = views
             result["engine"] = _engine_check()
-            result["ok"] = result["ok"] and all(v["ok"] for v in views.values()) and result["engine"]["ok"]
+            result["toast"] = window.evaluate_js("""(() => {
+                const notice = document.getElementById('toast');
+                toast('Saved');
+                const plain = notice.textContent === 'Saved';
+                toast('Failed', true);
+                const error = notice.textContent === 'Failed' && notice.classList.contains('error');
+                let undone = false;
+                toast('Deleted', false, { label: 'Undo', run: () => { undone = true; } });
+                notice.querySelector('button').click();
+                return { plain, error, undo: undone && notice.hidden };
+            })()""")
+            result["ok"] = (result["ok"] and all(v["ok"] for v in views.values())
+                            and result["engine"]["ok"] and all(result["toast"].values()))
             errors = window.evaluate_js("window.__errors") or []
             result["js_errors"] = errors
             result["ok"] = result["ok"] and not errors

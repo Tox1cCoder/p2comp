@@ -47,7 +47,7 @@ let toastTimer;
 // action (optional): { label, run } drawn as a button in the toast, e.g. "Hoàn tác" after a delete.
 function toast(msg, isError, action) {
   const t = $("#toast");
-  t.replaceChildren(h("span", { text: msg }), action ? h("button", {
+  setChildren(t, h("span", { text: msg }), action ? h("button", {
     class: "link", onclick: () => { t.hidden = true; action.run(); }, text: action.label,
   }) : null);
   t.className = "toast" + (isError ? " error" : "") + (action ? " has-action" : "");
@@ -1440,7 +1440,7 @@ function drawScan(scan, platformProblem) {
   }
   const s = scan.session || {};
   const sk = scan.skipped || {};
-  el.replaceChildren(
+  setChildren(el,
     h("div", { class: "row" },
       h("span", { class: "pill ok live", text: "Đang quét" }),
       scan.tab ? h("span", { class: "chip", text: `Tab: ${scan.tab}` }) : null,
@@ -2480,7 +2480,7 @@ function buildCompareSection() {
       const cb = h("input", { type: "checkbox", onchange: (e) => (e.target.checked ? optState.guideSel.add(b.id) : optState.guideSel.delete(b.id)) });
       return h("label", { class: "row small" }, cb, b.title);
     });
-    body.replaceChildren(
+    setChildren(body,
       h("div", { class: "faint small", style: "margin-bottom:6px", text: "Mỗi build dùng cùng đồ đang mặc + kho đồ, cùng mục tiêu, ngưỡng và cấu hình kháng. Bản Save mới nhất của nhân vật là đồ bạn đang có." }),
       h("table", { class: "list" }, rows),
       guides.length ? h("details", { class: "small", style: "margin-top:6px" }, h("summary", { class: "muted", text: "Thêm guide (chỉ so skill/passive, không tính vì guide không có bản PoB)" }), guides) : null,
