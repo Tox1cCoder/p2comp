@@ -104,3 +104,22 @@ def test_migration_keeps_v1_data_and_makes_backup(tmp_path):
     assert conn.execute("SELECT COUNT(*) FROM guide_notes").fetchone()[0] == 0
     assert (tmp_path / "backups" / "user-schema1.db").exists()
     conn.close()
+
+
+def test_current_database_skips_schema_initialization(tmp_path, monkeypatch):
+    path = tmp_path / "user.db"
+    conn = db.connect(path)
+    with conn:
+        db.set_meta(conn, "test", "kept")
+    conn.close()
+
+    def unexpected_migration(conn):
+        raise AssertionError("Migration ran again on a current database")
+
+    monkeypatch.setattr(db, "_migrate", unexpected_migration)
+    conn = db.connect(path)
+    try:
+        assert db.get_meta(conn, "test") == "kept"
+        assert conn.execute("PRAGMA foreign_keys").fetchone()[0] == 1
+    finally:
+        conn.close()

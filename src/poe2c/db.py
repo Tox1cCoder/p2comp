@@ -208,6 +208,7 @@ CREATE TABLE IF NOT EXISTS calc_cache(
 
 # PRAGMA user_version: 0 = before stash, 1 = stash/optimizer/cache, 2 = local guide notes,
 # 3 = guide phases (stages without a level range) and the stage the player chose.
+# Increment when changing the schema so existing databases run the upgrade on their next open.
 SCHEMA_VERSION = 3
 
 
@@ -231,14 +232,14 @@ def connect(path: Path | None = None) -> sqlite3.Connection:
     conn.execute("PRAGMA journal_mode=WAL")
     conn.execute("PRAGMA foreign_keys=ON")
     version = conn.execute("PRAGMA user_version").fetchone()[0]
-    if version < SCHEMA_VERSION:
-        _backup_before_migration(conn, path, version)
+    if version >= SCHEMA_VERSION:
+        return conn
+    _backup_before_migration(conn, path, version)
     conn.executescript(SCHEMA)
     _migrate(conn)
     if version < 3:
         _migrate_phases(conn)
-    if version < SCHEMA_VERSION:
-        conn.execute(f"PRAGMA user_version={SCHEMA_VERSION}")
+    conn.execute(f"PRAGMA user_version={SCHEMA_VERSION}")
     return conn
 
 
