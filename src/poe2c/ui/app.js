@@ -231,7 +231,8 @@ function skillCard(s) {
   if (s.status === "missing") line("Guide link với:", s.guide_supports.length ? s.guide_supports.join(", ") : "không có support");
   return h("div", { class: "card skill" },
     h("div", {}, h("span", { class: "skill-name", text: s.skill }), s.gem_level ? h("span", { class: "faint small", text: `  gem lv ${s.gem_level}` }) : null,
-      s.weapon_sets ? h("span", { class: "tag", title: "Path of Building chỉ cho dùng skill này ở bộ vũ khí đó", text: `chỉ bộ ${setNames(s.weapon_sets)}` }) : null),
+      s.weapon_sets ? h("span", { class: "tag", title: "Path of Building chỉ cho dùng skill này ở bộ vũ khí đó", text: `chỉ bộ ${setNames(s.weapon_sets)}` }) : null,
+      s.granted_by ? h("span", { class: "tag", title: "Skill có sẵn từ món đồ hoặc cây passive, không phải gem riêng", text: s.granted_by === "passive tree" ? "từ cây passive" : `từ ${s.granted_by}` }) : null),
     statusPill(s.status),
     lines.length ? h("div", { class: "skill-lines" }, lines) : null);
 }

@@ -319,3 +319,30 @@ def test_sharing_respects_character_league_and_existing_slots(conn):
     assert view["sharing"]["slots"] == ["Weapon 1"] and not view["sharing"]["applied"]
     assert view["skills"][0]["weapon_sets"] == [1]
     assert len(view["items"]) == 2 and not view["items"][1].get("shared_from")
+
+def test_skills_granted_by_items_and_linked_skill_gems_count(conn):
+    """The Flame of Hope grants Blazing Vortex: PoB saves it with a source, and the guide's skill is not missing."""
+    res = builds.Resolver(conn)
+    ice, rapid, other = "SkillGemIceShot", "SupportGemMartialTempoTwo", "SkillGemOther"
+
+    def group(*gems, source=None, level=1):
+        return {"source": source, "enabled": True, "weapon_sets": [2],
+                "gems": [{"id": g, "name": g, "level": level, "enabled": True} for g in gems]}
+
+    def guide(skill, *supports):
+        return [{"id": skill, "supports": list(supports), "from": None, "to": None}]
+
+    bow = group(ice, rapid, source="Item:4:The Flame of Hope, Tribal Bow", level=19)
+    [s] = character._compare_skills(res, guide(ice, rapid), [bow], 80)["guide_skills"]
+    assert (s["status"], s["gem_level"], s["granted_by"], s["weapon_sets"]) == ("ok", 19, "The Flame of Hope", [2])
+    # The player's own gem comes first, and an item's unused skill is not reported as an extra choice.
+    out = character._compare_skills(res, guide(ice, rapid), [bow, group(ice, rapid, level=12)], 80)
+    assert out["guide_skills"][0]["gem_level"] == 12 and "granted_by" not in out["guide_skills"][0]
+    assert out["your_skills_not_in_guide"] == []
+    [s] = character._compare_skills(res, guide(ice), [group(ice, source="Tree:5817")], 80)["guide_skills"]
+    assert s["granted_by"] == "passive tree"
+    [s] = character._compare_skills(res, guide(ice), [group(ice, source="Default Attack")], 80)["guide_skills"]
+    assert s["status"] == "missing"
+    # A skill gem linked into another skill is one of its links.
+    [s] = character._compare_skills(res, guide(other, ice, rapid), [group(other, ice, rapid)], 80)["guide_skills"]
+    assert s["status"] == "ok"

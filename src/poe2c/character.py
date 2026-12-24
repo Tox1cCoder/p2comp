@@ -387,6 +387,14 @@ def history(conn: sqlite3.Connection, character: str | None = None, limit: int =
 # ---------------------------------------------------------------- comparison
 
 
+def _granted_by(source: str | None) -> str | None:
+    """What grants a skill the player has no gem for: PoB's "Item:4:The Flame of Hope, Tribal Bow" or "Tree:5817"."""
+    kind, _, rest = (source or "").partition(":")
+    if kind == "Item":
+        return rest.partition(":")[2].split(",")[0].strip() or "item"
+    return "passive tree" if kind == "Tree" else source or None
+
+
 def _compare_skills(res: Resolver, guide_skills: list[dict[str, Any]], snap_groups: list[dict[str, Any]],
                     level: int, set_count: int = 2) -> dict[str, Any]:
     def is_support(key: str | None) -> bool:
@@ -394,11 +402,13 @@ def _compare_skills(res: Resolver, guide_skills: list[dict[str, Any]], snap_grou
 
     groups = []
     for g in snap_groups:
-        if g.get("source"):  # granted by an item or the default attack, not a gem the player chose
+        if g.get("source") == "Default Attack":
             continue
         actives = [x["id"] for x in g["gems"] if x.get("id") and not is_support(x["id"])]
         supports = [x["id"] for x in g["gems"] if x.get("id") and is_support(x["id"])]
         groups.append({"group": g, "actives": actives, "supports": supports})
+    # A skill granted by an item or the tree counts too, after the player's own gem of the same skill.
+    groups.sort(key=lambda x: bool(x["group"].get("source")))
 
     results, used = [], set()
     for s in guide_skills:
@@ -417,7 +427,10 @@ def _compare_skills(res: Resolver, guide_skills: list[dict[str, Any]], snap_grou
         entry["status"] = "disabled" if not (g["group"]["enabled"] and gem.get("enabled", True)) else "ok"
         entry["gem_level"] = gem.get("level")
         entry.update(_restricted_sets(g["group"], set_count))
-        have = set(g["supports"])
+        if g["group"].get("source"):
+            entry["granted_by"] = _granted_by(g["group"]["source"])
+        # Guides also link skill gems into a skill (Ice Shot in Projected Mirage).
+        have = set(g["supports"]) | (set(g["actives"]) - {s["id"]})
         missing, tier = [], []
         for sup in s["supports"]:
             if sup in have:
@@ -440,7 +453,9 @@ def _compare_skills(res: Resolver, guide_skills: list[dict[str, Any]], snap_grou
             entry["status"] = "supports_differ"
         results.append(entry)
 
-    not_in_guide = [res.gem(a) for i, g in enumerate(groups) if i not in used for a in g["actives"]]
+    # Skills that only come with an item are not something the player chose to add.
+    not_in_guide = [res.gem(a) for i, g in enumerate(groups) if i not in used and not g["group"].get("source")
+                    for a in g["actives"]]
     upcoming = [{"skill": res.gem(s["id"]), "from_level": s["from"]} for s in guide_skills if not _active(s, level)]
     return {"guide_skills": results, "your_skills_not_in_guide": not_in_guide, "guide_skills_later": upcoming}
 
