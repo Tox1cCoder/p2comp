@@ -406,7 +406,10 @@ def _compare_skills(res: Resolver, guide_skills: list[dict[str, Any]], snap_grou
             continue
         actives = [x["id"] for x in g["gems"] if x.get("id") and not is_support(x["id"])]
         supports = [x["id"] for x in g["gems"] if x.get("id") and is_support(x["id"])]
-        groups.append({"group": g, "actives": actives, "supports": supports})
+        # A meta gem (Projected Mirage, Cast on Critical) holds other skill gems: those are its links,
+        # not the player's own copy of that skill, wherever the group stands in the list.
+        holders = [a for a in actives if res.is_meta(a)]
+        groups.append({"group": g, "actives": actives, "supports": supports, "skills": holders or actives})
     # A skill granted by an item or the tree counts too, after the player's own gem of the same skill.
     groups.sort(key=lambda x: bool(x["group"].get("source")))
 
@@ -414,7 +417,7 @@ def _compare_skills(res: Resolver, guide_skills: list[dict[str, Any]], snap_grou
     for s in guide_skills:
         if not _active(s, level):
             continue
-        match = next((i for i, g in enumerate(groups) if s["id"] in g["actives"]), None)
+        match = next((i for i, g in enumerate(groups) if s["id"] in g["skills"]), None)
         entry: dict[str, Any] = {"skill": res.gem(s["id"])}
         if match is None:
             entry["status"] = "missing"
@@ -455,7 +458,7 @@ def _compare_skills(res: Resolver, guide_skills: list[dict[str, Any]], snap_grou
 
     # Skills that only come with an item are not something the player chose to add.
     not_in_guide = [res.gem(a) for i, g in enumerate(groups) if i not in used and not g["group"].get("source")
-                    for a in g["actives"]]
+                    for a in g["skills"]]
     upcoming = [{"skill": res.gem(s["id"]), "from_level": s["from"]} for s in guide_skills if not _active(s, level)]
     return {"guide_skills": results, "your_skills_not_in_guide": not_in_guide, "guide_skills_later": upcoming}
 

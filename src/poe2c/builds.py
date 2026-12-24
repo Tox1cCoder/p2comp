@@ -107,6 +107,11 @@ class Resolver:
         row = self.gems.get(key)
         return row["gem_type"] if row else None
 
+    def is_meta(self, key: str) -> bool:
+        """A gem that other skill gems are socketed into, by PoB's "Meta" tag."""
+        row = self.gems.get(key)
+        return bool(row) and "Meta" in (row["tags"] or "").split(", ")
+
     def gem_family(self, key: str) -> str | None:
         row = self.gems.get(key)
         return row["family"] if row else None

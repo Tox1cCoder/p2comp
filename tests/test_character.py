@@ -346,3 +346,31 @@ def test_skills_granted_by_items_and_linked_skill_gems_count(conn):
     # A skill gem linked into another skill is one of its links.
     [s] = character._compare_skills(res, guide(other, ice, rapid), [group(other, ice, rapid)], 80)["guide_skills"]
     assert s["status"] == "ok"
+
+def test_a_skill_gem_inside_a_meta_gem_is_not_the_skill_itself(conn):
+    """Projected Mirage (with Ice Shot in it) listed above the real Ice Shot must not be read as Ice Shot."""
+    conn.execute("INSERT INTO gems(gem_key, name, gem_type, tags, is_support, family) "
+                 "VALUES('SkillGemMirage','Projected Mirage','Buff','Persistent, Trigger, Meta',0,NULL)")
+    res = builds.Resolver(conn)
+    ice, mirage, rapid = "SkillGemIceShot", "SkillGemMirage", "SupportGemMartialTempoTwo"
+
+    def group(*gems, source=None, level=1):
+        return {"source": source, "enabled": True, "weapon_sets": [1, 2],
+                "gems": [{"id": g, "name": g, "level": level, "enabled": True} for g in gems]}
+
+    def guide(skill, *supports):
+        return {"id": skill, "supports": list(supports), "from": None, "to": None}
+
+    wanted = [guide(ice, rapid), guide(mirage, ice)]
+    inside, real = group(mirage, ice, level=5), group(ice, rapid, level=12)
+    for groups in ([inside, real], [real, inside]):
+        out = character._compare_skills(res, wanted, groups, 80)
+        assert [(s["status"], s["gem_level"]) for s in out["guide_skills"]] == [("ok", 12), ("ok", 5)]
+        assert out["your_skills_not_in_guide"] == []
+    # Without a gem of its own the skill is missing, also when the tree grants the mirage.
+    for groups in ([inside], [group(mirage, ice, source="Tree:5817")]):
+        ice_shot, held = character._compare_skills(res, wanted, groups, 80)["guide_skills"]
+        assert (ice_shot["status"], held["status"]) == ("missing", "ok")
+    # An unused mirage is reported once, without the gem inside it.
+    assert character._compare_skills(res, [guide(ice, rapid)], [inside, real], 80)["your_skills_not_in_guide"] == [
+        "Projected Mirage"]
