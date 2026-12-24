@@ -39,7 +39,7 @@ function setChildren(el, ...kids) {
 
 async function api(name, ...args) {
   const res = await window.pywebview.api[name](...args);
-  if (res && typeof res === "object" && !Array.isArray(res) && res.error) throw new Error(res.error);
+  if (res && typeof res === "object" && !Array.isArray(res) && res.error) throw Object.assign(new Error(res.error), { code: res.code });
   return res;
 }
 
@@ -94,6 +94,7 @@ const state = {
   gearSel: null,      // selected equipment slot (PoB slot name)
   weaponSet: 1,
   busy: false,
+  importing: false,   // PoB is importing the character (Làm mới)
   renderAfterDialog: false, // a sync skipped drawing while a dialog was open
 };
 
@@ -156,6 +157,39 @@ document.addEventListener("close", (e) => { // dialog "close" does not bubble: l
   render();
 }, true);
 
+// Why Làm mới could not import, by code from pobimport.py / pob_import.lua.
+const IMPORT_ERRORS = {
+  pob_open: "PoB đang mở. Lưu và đóng PoB, rồi bấm Làm mới lại",
+  not_logged_in: "PoB chưa đăng nhập game. Bấm Mở PoB → Import → Authorize, đóng PoB, rồi bấm Làm mới lại",
+  rate_limited: "Máy chủ game báo gọi quá nhanh. Đợi một chút rồi thử lại",
+  network: "Không kết nối được máy chủ game",
+  character_not_found: "Không tìm thấy nhân vật này trên tài khoản đã đăng nhập trong PoB",
+  no_save: "Chưa có bản Save của nhân vật. Lần đầu: Mở PoB → Import → Save",
+  no_character: "Chưa chọn nhân vật. Vào Cài đặt để chọn",
+  no_pob: "Không tìm thấy Path of Building. Chọn chương trình PoB trong Cài đặt",
+  needs_player: "PoB cần bạn trả lời một câu hỏi về bản Save này. Mở bản Save trong PoB một lần",
+  timeout: "PoB không phản hồi, đã dừng import",
+};
+
+// Làm mới: PoB imports tree, jewels, items and skills from the game into its save, then the save is
+// read. When that fails the latest save is still read, as on window focus.
+async function updateFromGame() {
+  if (state.importing) return;
+  state.importing = true;
+  renderTopbar(state.busy);
+  let failed = null;
+  try {
+    await api("update_from_game");
+  } catch (e) {
+    failed = IMPORT_ERRORS[e.code] || `Import không thành công: ${e.message}`;
+  } finally {
+    state.importing = false;
+  }
+  await loadOverview(true);
+  if (failed) toast(failed, true);
+  else toast("Đã cập nhật nhân vật từ game");
+}
+
 /* ================================================================ top bar */
 
 function renderTopbar(loading) {
@@ -176,9 +210,9 @@ function renderTopbar(loading) {
   if (ch && !ch.error) {
     const hours = (Date.now() - new Date(ch.saved_at).getTime()) / 3.6e6;
     bar.append(h("div", { class: "fresh" + (hours > 6 ? " stale" : ""), title: ch.source },
-      `Lưu trong PoB ${ago(ch.saved_at)}`, h("br"), h("span", { class: "faint", text: "Import + Save trong PoB để cập nhật" })));
+      `Lưu trong PoB ${ago(ch.saved_at)}`, h("br"), h("span", { class: "faint", text: "Bấm Làm mới để lấy dữ liệu từ game" })));
   }
-  // PoB does the game login, import and save; this app only opens it and reads the saves.
+  // PoB does the game login, import and save; this app only starts it and reads the saves.
   bar.append(h("button", {
     class: "btn", title: "Mở Path of Building (hoặc đưa lên trước nếu đang mở). Trong PoB: Import → Save, rồi quay lại đây.",
     onclick: async () => {
@@ -188,8 +222,10 @@ function renderTopbar(loading) {
       } catch (e) { toast(e.message, true); }
     },
   }, "Mở PoB"));
-  bar.append(h("button", { class: "btn", disabled: loading, title: "Đọc bản Save mới nhất của PoB", onclick: () => loadOverview(true) },
-    loading ? [h("span", { class: "spinner" }), " Đang đọc…"] : "Làm mới"));
+  bar.append(h("button", {
+    class: "btn", disabled: loading || state.importing, onclick: updateFromGame,
+    title: "Lấy passive tree, jewel, đồ và skill mới nhất từ game vào bản Save của PoB (PoB chạy ngầm vài giây, cần đóng cửa sổ PoB trước)",
+  }, state.importing ? [h("span", { class: "spinner" }), " Đang import…"] : loading ? [h("span", { class: "spinner" }), " Đang đọc…"] : "Làm mới"));
 
   const foot = $("#nav-foot");
   foot.replaceChildren();
@@ -562,7 +598,7 @@ function renderCompare() {
   if (!ov) return empty("Đang tải…");
   if (!ov.builds || !ov.builds.length) return empty("Chưa có build guide nào.", "Vào Cài đặt → Import build (file zip tải từ Mobalytics).");
   const ch = ov.character;
-  if (!ch || ch.error) return empty("Chưa có dữ liệu nhân vật.", ch && ch.error ? ch.error : "", "Mở Path of Building, Import nhân vật rồi Save.");
+  if (!ch || ch.error) return empty("Chưa có dữ liệu nhân vật.", ch && ch.error ? ch.error : "", "Lần đầu: mở Path of Building, Import nhân vật rồi Save. Sau đó chỉ cần bấm Làm mới.");
   const c = ov.compare;
   if (!c || c.error) return empty(c && c.error ? c.error : "Không so sánh được.");
 

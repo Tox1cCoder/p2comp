@@ -32,7 +32,7 @@ BUILD_CACHE_NAME = "poe2c-BuildCache"  # see build.ps1
 # Temporary items are named poe2c-<kind>-<owner pid>-<random>, so a sweep can tell a forgotten one
 # (its process has ended) from one in use. Names without a pid come from older versions or from
 # pobworker.py run by hand; those are removed once they are an hour old.
-TEMP_KINDS = ("pob", "probe", "screen", "webview")
+TEMP_KINDS = ("import", "pob", "probe", "screen", "webview")
 _OWNED_TEMP = re.compile(rf"^poe2c-(?:{'|'.join(TEMP_KINDS)})-(\d+)-")
 _UNOWNED_TEMP = re.compile(r"^poe2c-(?:pob|probe|screen)-")
 UNOWNED_TEMP_MIN_AGE = 3600.0

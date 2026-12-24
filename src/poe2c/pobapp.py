@@ -1,8 +1,8 @@
 """Find and open the Path of Building (PoE2) program, so updating the character takes fewer steps.
 
-The app never logs in to the game itself or uses PoB's login: the player still presses Import and
-Save in PoB, and the window picks the new save up when it gets focus again. PoB reopens the build it
-had open last, so usually it starts on the right character.
+The app never logs in to the game itself: PoB does the import, either in its window (the player
+presses Import and Save, and this app picks the new save up on focus) or without one (pobimport.py).
+PoB reopens the build it had open last, so usually it starts on the right character.
 """
 
 from __future__ import annotations
@@ -53,6 +53,45 @@ def set_exe(conn: sqlite3.Connection, exe: Path) -> dict[str, Any]:
     return {"pob_exe": str(exe)}
 
 
+def _process_name(user32: Any, hwnd: int) -> str | None:
+    """File name of the program a window belongs to; None when Windows does not tell."""
+    pid = ctypes.c_ulong()
+    user32.GetWindowThreadProcessId(ctypes.c_void_p(hwnd), ctypes.byref(pid))
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel32.OpenProcess.restype = ctypes.c_void_p
+    handle = kernel32.OpenProcess(0x1000, False, pid.value)  # PROCESS_QUERY_LIMITED_INFORMATION
+    if not handle:
+        return None
+    try:
+        size = ctypes.c_ulong(1024)
+        buf = ctypes.create_unicode_buffer(size.value)
+        if not kernel32.QueryFullProcessImageNameW(ctypes.c_void_p(handle), 0, buf, ctypes.byref(size)):
+            return None
+        return Path(buf.value).name
+    finally:
+        kernel32.CloseHandle(ctypes.c_void_p(handle))
+
+
+def has_visible_window(pid: int) -> bool:
+    """Whether a process shows any window. Windows only."""
+    if sys.platform != "win32":
+        return False
+    user32 = ctypes.windll.user32
+    found: list[int] = []
+
+    @ctypes.WINFUNCTYPE(ctypes.c_bool, ctypes.c_void_p, ctypes.c_void_p)
+    def visit(hwnd, _):
+        owner = ctypes.c_ulong()
+        user32.GetWindowThreadProcessId(ctypes.c_void_p(hwnd), ctypes.byref(owner))
+        if owner.value == pid and user32.IsWindowVisible(ctypes.c_void_p(hwnd)):
+            found.append(hwnd)
+            return False
+        return True
+
+    user32.EnumWindows(visit, None)
+    return bool(found)
+
+
 def _find_window() -> int | None:
     """The handle of an open PoB window. Windows only; None when none is open."""
     if sys.platform != "win32":
@@ -66,7 +105,9 @@ def _find_window() -> int | None:
             n = user32.GetWindowTextLengthW(hwnd)
             buf = ctypes.create_unicode_buffer(n + 1)
             user32.GetWindowTextW(hwnd, buf, n + 1)
-            if buf.value.startswith(WINDOW_TITLE):
+            # A browser or Explorer window can have the same title: it must be PoB's own program.
+            if (buf.value.startswith(WINDOW_TITLE)
+                    and (_process_name(user32, hwnd) or WINDOW_TITLE).startswith(WINDOW_TITLE)):
                 found.append(hwnd)
                 return False
         return True

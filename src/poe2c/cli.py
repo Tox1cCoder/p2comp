@@ -56,6 +56,7 @@ def main(argv: list[str] | None = None) -> int:
     use.add_argument("--dir", type=Path, help="PoB2 builds folder (default: Documents\\Path of Building (PoE2)\\Builds)")
     show = ch_sub.add_parser("show", help="latest snapshot (syncs from the PoB folder first)")
     show.add_argument("--no-sync", action="store_true")
+    ch_sub.add_parser("update", help="let PoB import the character from the game into its save (close PoB first)")
     ch_sub.add_parser("refresh", help="import new PoB saves of the character")
     chi = ch_sub.add_parser("import", help="import a PoB .xml file, PoB code, or pobb.in / poe.ninja PoB link")
     chi.add_argument("source")
@@ -126,6 +127,13 @@ def main(argv: list[str] | None = None) -> int:
                            else character.settings(conn))
                 elif args.action == "show":
                     _print(character.character_view(conn, sync=not args.no_sync))
+                elif args.action == "update":
+                    from . import pobimport
+                    try:
+                        _print({**pobimport.update_save(conn), "sync": character.refresh(conn)})
+                    except pobimport.ImportFailed as e:
+                        _print({"error": str(e), "code": e.code})
+                        return 1
                 elif args.action == "refresh":
                     _print(character.refresh(conn))
                 elif args.action == "import":

@@ -96,7 +96,16 @@ The window has nine screens:
 | Cài đặt | Character, PoB folder and program, imports, game data, cleanup |
 
 Only one window runs at a time: opening the app again brings the open window to the front (restored
-if it was minimized). The window looks for new PoB saves each time it gets focus. **Mở PoB** opens Path of Building; after
+if it was minimized).
+
+**Updating the character:** **Làm mới** gets the passive tree, jewels, items and skills from the game. It runs
+your own PoB program for a few seconds without its window: PoB opens the character's save, does its two
+imports with its own login, saves and closes. Companion never reads the login. Before that you need, once:
+PoB logged in (*Import → Authorize*) and a save of the character. The PoB window must be closed, because two
+running copies would overwrite each other. The save is replaced as with a manual import; the version before
+it stays in the character history.
+
+The window also looks for new PoB saves each time it gets focus. **Mở PoB** opens Path of Building; after
 *Import* and *Save* there, the window picks up the new save.
 
 ### Guide stages and phases
@@ -275,6 +284,7 @@ poe2c diff 41 42                             # what changes between two stages
 poe2c diff --from-stage Early --to-stage Midgame
 poe2c character use xarcstark                # follow a character (PoB saves)
 poe2c character show                         # latest snapshot
+poe2c character update                       # import from the game through PoB (as Làm mới)
 poe2c character import <PoB code or link>    # pobb.in / poe.ninja links work too
 poe2c compare [--stage Midgame]              # character vs the guide stage you are at
 poe2c app [--debug]                          # open the window

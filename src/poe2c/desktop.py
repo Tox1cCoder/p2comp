@@ -26,7 +26,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 from . import (appraise, army, battlefield, builds, campaign, campaign_log, character, cleanup, clipboard_win, compare, db, evaluator, gamedata, guidehtml,
-               itemtext, optimizer, passivemap, pobapp, pobfile, pobpatch, stash)
+               itemtext, optimizer, passivemap, pobapp, pobfile, pobimport, pobpatch, stash)
 
 APP_TITLE = "PoE2 Companion"
 BUILD_FILE_TYPES = ("Build guide (*.zip;*.build)", "All files (*.*)")
@@ -43,6 +43,8 @@ def _call(fn: Callable[..., Any], *args: Any, **kwargs: Any) -> Any:
     try:
         with closing(db.connect()) as conn:
             return fn(conn, *args, **kwargs)
+    except pobimport.ImportFailed:
+        raise  # a RuntimeError with a code: update_from_game passes it on
     except (LookupError, ValueError, OSError, RuntimeError, sqlite3.Error, pobfile.PobError, itemtext.ItemTextError,
             stash.StashError, evaluator.EngineError) as e:  # sqlite3.Error: e.g. locked by the MCP process
         return {"error": str(e), "kind": type(e).__name__}
@@ -172,6 +174,13 @@ class Api:
                 evaluator.POOL.close_all()  # idle calculation workers loaded the old files: start fresh ones
             return out
         return _call(run)
+
+    def update_from_game(self) -> dict[str, Any]:
+        """Làm mới: PoB imports the character from the game into its save, without its window (a few seconds)."""
+        try:
+            return _call(pobimport.update_save)
+        except pobimport.ImportFailed as e:
+            return {"error": str(e), "code": e.code}
 
     def open_pob(self) -> dict[str, Any]:
         return _call(pobapp.open_pob)
