@@ -409,6 +409,8 @@ def candidates(conn: sqlite3.Connection, ctx: Context, scope_id: int, slots: lis
     usable, left_out = [], []
     rows = conn.execute("SELECT * FROM stash_items WHERE scope_id=? AND status!='archived' ORDER BY id", (scope_id,)).fetchall()
     for row in rows:
+        if row["item_type"] in itemtext.NOT_WORN:
+            continue
         name = row["name"] or row["base"]
         if row["status"] == "pending":
             left_out.append({"item_id": row["id"], "name": name, "reason": f"waiting for review ({row['review_reason']})"})

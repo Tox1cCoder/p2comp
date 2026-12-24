@@ -1,0 +1,10 @@
+Item Class: Relics
+Rarity: Magic
+Picklock's Vase Relic
+--------
+Item Level: 70
+--------
+{ Prefix Modifier "Picklock's" (Tier: 2) }
+When you gain a Key 12(10-12)% chance to gain another
+--------
+Place this item on the Relic Altar at the start of the Trial of the Sekhemas

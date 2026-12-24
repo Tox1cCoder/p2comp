@@ -1,4 +1,4 @@
-"""Stash: equipment, jewels and Waystones the player owns, shared by the desktop window and the MCP server.
+"""Stash: equipment, jewels, relics, Waystones and tablets the player owns, for the window and the MCP server.
 
 Items come from three places: in-game copies (Ctrl+C) during a scan, text pasted by hand, and items
 in a Path of Building save that the player confirms they still own. Rules (docs/stash-design.md):
@@ -17,6 +17,7 @@ in a Path of Building save that the player confirms they still own. Rules (docs/
 from __future__ import annotations
 
 import base64
+import re
 import sqlite3
 from datetime import datetime, timedelta, timezone
 from typing import Any, Iterable
@@ -221,7 +222,7 @@ def _insert(conn: sqlite3.Connection, scope_id: int, parsed: dict[str, Any], *, 
 def _can_store(parsed: dict[str, Any]) -> bool:
     # Jewels fit no gear slot (they go in passive tree sockets), so they are not is_equipment.
     is_jewel = parsed["type"] == "Jewel" and parsed.get("rarity") in itemtext.EQUIPMENT_RARITIES
-    return parsed["is_equipment"] or is_jewel or parsed["type"] == "Waystone"
+    return parsed["is_equipment"] or is_jewel or parsed["type"] in itemtext.NOT_WORN
 
 
 def classify(conn: sqlite3.Connection, scope_id: int, parsed: dict[str, Any], session_id: int | None,
@@ -253,7 +254,7 @@ def classify(conn: sqlite3.Connection, scope_id: int, parsed: dict[str, Any], se
             return {"action": "review", "reason": "changed", "duplicate_of": older["id"]}
     if parsed.get("unidentified"):
         return {"action": "review", "reason": "unidentified"}
-    if parsed["type"] != "Waystone" and "base_unknown" in parsed.get("warnings", []):
+    if parsed["type"] not in itemtext.NOT_WORN and "base_unknown" in parsed.get("warnings", []):
         return {"action": "review", "reason": "unknown_base"}
     return {"action": "add"}
 
@@ -396,6 +397,20 @@ def _parsed(row: sqlite3.Row) -> dict[str, Any]:
     return db.unpack(row["parsed"])
 
 
+def _uses(parsed: dict[str, Any]) -> int | None:
+    uses = (parsed.get("properties") or {}).get("Uses Remaining")
+    return int(uses) if uses else None
+
+
+def _map_facts(row: sqlite3.Row, parsed: dict[str, Any]) -> dict[str, int]:
+    """What tells one map item from another in a list: a Waystone's tier, a tablet's uses left."""
+    if row["item_type"] == "Waystone":
+        m = re.search(r"\(Tier (\d+)\)", row["base"] or row["name"] or "")
+        return {"tier": int(m.group(1))} if m else {}
+    uses = _uses(parsed) if row["item_type"] == "Tablet" else None
+    return {} if uses is None else {"uses_remaining": uses}
+
+
 def item_view(row: sqlite3.Row, include_raw: bool = False, compact: bool = False) -> dict[str, Any]:
     p = _parsed(row)
     out: dict[str, Any] = {
@@ -404,6 +419,7 @@ def item_view(row: sqlite3.Row, include_raw: bool = False, compact: bool = False
         "item_level": p.get("item_level"), "tab": row["tab"], "status": row["status"],
         "review_reason": row["review_reason"], "duplicate_of": row["duplicate_of"], "source": row["source"],
         "version": row["version"], "last_seen": row["last_seen"],
+        **_map_facts(row, p),
     }
     if row["archived_reason"]:
         out["archived_reason"] = row["archived_reason"]

@@ -31,8 +31,10 @@ ITEM_CLASSES = {
     "Helmets": "Helmet", "Body Armours": "Body Armour", "Gloves": "Gloves", "Boots": "Boots",
     "Rings": "Ring", "Amulets": "Amulet", "Belts": "Belt",
     "Life Flasks": "Flask", "Mana Flasks": "Flask", "Charms": "Charm", "Jewels": "Jewel",
-    "Waystones": "Waystone",
+    "Waystones": "Waystone", "Relics": "Relic", "Tablet": "Tablet", "Tablets": "Tablet",
 }
+# Stored in the stash, but never worn: no slot, no gear tiers, no part in comparisons.
+NOT_WORN = {"Waystone", "Relic", "Tablet"}
 TWO_HANDED = {"Bow", "Crossbow", "Staff", "Two Hand Mace", "Two Hand Sword", "Two Hand Axe", "Talisman"}
 OFF_HAND = {"Quiver", "Shield", "Focus"}
 ARMOUR = {"Helmet", "Body Armour", "Gloves", "Boots", "Belt", "Amulet"}
@@ -51,7 +53,7 @@ def slots_for_type(item_type: str | None, sub_type: str | None = None) -> list[s
         return ["Flask 2"] if sub_type == "Mana" else ["Flask 1"]
     if item_type == "Charm":
         return ["Charm 1", "Charm 2", "Charm 3"]
-    if item_type in ("Jewel", "Transcendent Limb", "Waystone"):
+    if item_type in NOT_WORN | {"Jewel", "Transcendent Limb"}:
         return []
     return ["Weapon 1", "Weapon 1 Swap"]  # every weapon; one-handed ones may also go in the off hand
 
@@ -69,8 +71,8 @@ def category(item_type: str | None) -> str | None:
         return "flask"
     if item_type == "Jewel":
         return "jewel"
-    if item_type == "Waystone":
-        return "waystone"
+    if item_type in NOT_WORN:
+        return item_type.lower()
     if item_type == "Transcendent Limb":
         return "other"
     return "weapon"
@@ -86,7 +88,11 @@ REQUIRES = re.compile(r"^Requires:?\s*(?P<rest>.*)$")
 REQ_PART = re.compile(r"^(?:Level\s+(?P<level>\d+)|(?P<val>\d+)\s+(?P<attr>Str|Dex|Int|Strength|Dexterity|Intelligence))$")
 PROPERTY_TAGS = re.compile(r"\s+\((?:augmented|unmet)\)")
 FLASK_PROPERTY = re.compile(r"^(Recovers |Consumes |Currently has |Lasts |Used when |Cannot be Used)")
-USAGE_HINT = re.compile(r"^(Right click|Place into|Can only hold charges|Travel to|Use the |Can be used in a Map Device)")
+USAGE_HINT = re.compile(r"^(Right click|Place into|Can only hold charges|Travel to|Use the |"
+                        r"Can be used in a (?:personal )?Map Device|Place this item on the Relic Altar)")
+USES_REMAINING = re.compile(r"^(\d+) uses? remaining$")
+# PoB's base list has no relics or tablets. Their base is the word before the type ("Vase Relic").
+NOT_WORN_BASE = {"Relic": re.compile(r"\b\w+ Relic\b"), "Tablet": re.compile(r"\b\w+ (?:Precursor )?Tablet\b")}
 # A line in the item's own language would have "Rarity:" in English only on English clients.
 NON_ENGLISH_HINT = re.compile(r"^(Rareté|Seltenheit|Raridade|Редкость|Rareza|稀有度|희귀도|ความหายาก|Rarità|レアリティ)\s*:", re.M)
 
@@ -203,6 +209,9 @@ def _finish(item: dict[str, Any], bases: BaseTypes | None) -> dict[str, Any]:
             item["base"], item["base_known"] = row["name"], True
             item["type"] = item["type"] or row["type"]
             item["sub_type"] = row["sub_type"]
+    if item["base"] is None and item["name"] and item["type"] in NOT_WORN_BASE:
+        m = NOT_WORN_BASE[item["type"]].search(item["name"])
+        item["base"] = m.group(0) if m else None
     if item["type"] is None and item["base"] is None and item["rarity"] == "MAGIC":
         item["warnings"].append("base_unknown")
     if item["type"] == "Flask" and item["sub_type"] is None and item["item_class"]:
@@ -346,6 +355,10 @@ def parse_game(text: str, bases: BaseTypes | None = None) -> dict[str, Any]:
                 continue  # reminder text in advanced copy
             if ln.startswith("Grants Skill:"):
                 item["granted_skills"].append(ln.split(":", 1)[1].strip())
+                continue
+            uses = USES_REMAINING.match(MOD_SUFFIX.sub("", ln)) if item["type"] == "Tablet" else None
+            if uses:  # counts down with every map: a property, so the tablet keeps its fingerprint
+                item["properties"]["Uses Remaining"] = uses.group(1)
                 continue
             kind = "explicit"
             if adv_meta and adv_meta.get("affix") in ("implicit",):
