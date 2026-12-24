@@ -1,6 +1,6 @@
 [project]
 name = "poe2c"
-version = "0.4.0"
+version = "0.5.0"
 description = "Personal Path of Exile 2 companion: build guides, character snapshots, MCP tools"
 requires-python = ">=3.10"
 dependencies = [
