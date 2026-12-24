@@ -140,7 +140,7 @@ Press **Bắt đầu quét**, then in PoE2 hover an item and press Ctrl+C.
 - The app sends no input to the game and never reads its memory.
 
 Relics, Waystones and tablets are stored but take no part in gear comparisons, optimisation or
-appraisal.
+appraisal. A tablet copied again after some uses waits for review, where it can replace the old copy.
 
 ### Item appraisal
 

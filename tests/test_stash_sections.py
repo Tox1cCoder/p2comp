@@ -42,6 +42,19 @@ def test_plain_copy_of_a_tablet_reads_the_same_uses():
     assert item["implicits"] == ["Adds Abysses to a Map"] and item["properties"] == {"Uses Remaining": "1"}
 
 
+def test_a_tablet_used_since_can_replace_the_stored_copy(scoped):  # noqa: F811
+    conn, scope = scoped
+    old = add(conn, scope, text("tablet_magic.txt"))
+    same = add(conn, scope, text("tablet_magic.txt"))
+    assert (same["status"], same["reason"]) == ("review", "duplicate")
+    used = add(conn, scope, text("tablet_magic.txt").replace("10 uses", "7 uses"))
+    assert (used["reason"], used["duplicate_of"]) == ("changed", old["item_id"])
+    stash.resolve_review(conn, used["item_id"], "replace")
+    assert stash.get_item(conn, used["item_id"])["uses_remaining"] == 7
+    with pytest.raises(LookupError):
+        stash.get_item(conn, old["item_id"])
+
+
 def test_relics_and_map_items_stay_out_of_gear_comparisons(scoped):  # noqa: F811
     conn, scope = scoped
     for name in ("relic_magic.txt", "tablet_normal.txt", "tablet_normal.txt"):  # the last one waits for review

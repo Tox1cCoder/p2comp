@@ -1933,7 +1933,8 @@ function drawDetail() {
     choices.push(["not_owned", "Không phải đồ của tôi"]);
     if (d.review_reason === "unidentified" || d.review_reason === "unknown_base" || d.review_reason === "equipped") choices[0] = ["distinct", "Vẫn lưu vào kho"];
     parts.push(h("div", { class: "card warnbox" },
-      h("div", { class: "row", style: "margin-bottom:8px" }, h("span", { text: REVIEW_VI[d.review_reason] || "Cần xem lại" }),
+      h("div", { class: "row", style: "margin-bottom:8px" }, h("span", { text: d.type === "Tablet" && d.review_reason === "changed" ? "Giống một tablet đã lưu nhưng khác số lượt còn lại"
+        : REVIEW_VI[d.review_reason] || "Cần xem lại" }),
         d.duplicate_of ? h("button", { class: "link small", onclick: () => selectItem(d.duplicate_of), text: `Xem món đã lưu (#${d.duplicate_of})` }) : null),
       h("div", { class: "row", style: "gap:6px" }, choices.map(([a, label]) => h("button", {
         class: "btn small", onclick: () => resolveReview(d, a),

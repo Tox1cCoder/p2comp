@@ -244,6 +244,8 @@ def classify(conn: sqlite3.Connection, scope_id: int, parsed: dict[str, Any], se
     if worn:
         return {"action": "review", "reason": "equipped", "equipped_slot": worn}
     if dup:
+        if parsed["type"] == "Tablet" and _uses(parsed) != _uses(_parsed(get_row(conn, dup["id"]))):
+            return {"action": "review", "reason": "changed", "duplicate_of": dup["id"]}
         return {"action": "review", "reason": "duplicate", "duplicate_of": dup["id"]}
     if parsed.get("rarity") in ("RARE", "UNIQUE") and parsed.get("name") and parsed.get("base"):
         # Same rare name and base with other mods: most likely the same item after crafting.
