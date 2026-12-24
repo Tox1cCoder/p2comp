@@ -32,7 +32,7 @@ and the window's helpers stop when you close it.
 | **Build guides** | Imports Mobalytics "Download build" files (`.zip` or several `.build` files picked together, imported as one guide) and shows skills, supports, passives and gear for any level. Re-importing a newer download lists what changed. Endgame guides split into phases (Early, Midgame, Uber Endgame…) instead of level ranges: you choose the phase you are at. |
 | **Character** | Reads your Path of Building (PoE2) saves and compares the character with the guide stage you are at (by default the one for its level): missing gems, support tiers, passives and gear. |
 | **Passive tree** | Draws the full tree from PoB data, with your allocated nodes, the nodes the guide still wants, and the order to take them in. |
-| **Stash (Kho đồ)** | Keeps a list of the gear you own, per league. Items come from in-game Ctrl+C while scanning is on, from pasted text, or from a PoB save. Copies wait for your review, and every change can be undone. |
+| **Stash (Kho đồ)** | Keeps a list of the gear, jewels, relics, Waystones and tablets you own, per league. Items come from in-game Ctrl+C while scanning is on, from pasted text, or from a PoB save. Copies wait for your review, and every change can be undone. |
 | **Item appraisal** | Rates every modifier line against the tiers its base can roll (PoB data), highlights the best (★) and second (☆) tiers, says whether the item looks worth listing on the market, and suggests crafts, the 1.0 league's reforging materials included. No prices. |
 | **Gear optimisation (Tối ưu đồ)** | Compares items, finds upgrades slot by slot, and optimises a whole set for DPS, balance or survival with Life/resistance thresholds. It uses Path of Building's own calculation running headless. Small searches are exhaustive; large ones are bounded and say so. |
 | **Campaign progress (Tiến độ)** | Tracks quests, bosses, permanent rewards, trials, waypoints, Conquerors battles and troop unlocks per character and league, from Client.txt, your PoB save and your own entries. It lists confirmed gaps apart from items to check, and suggests where to go next. |
@@ -87,7 +87,7 @@ The window has nine screens:
 |---|---|
 | So sánh guide | The character against the guide stage you are at (**Đang ở**), or the one for its level |
 | Nhân vật | Equipment laid out like the in-game inventory, with in-game style tooltips |
-| Kho đồ | Your gear list: scan, paste, import from PoB, review, archive, undo |
+| Kho đồ | Your item list in sections (Trang bị, Jewel, Relic, Đồ map): scan, paste, import from PoB, review, archive, undo |
 | Tối ưu đồ | Item comparison, upgrade search, whole-set optimisation, build comparison with your gear |
 | Tiến độ | Campaign progress, missed rewards, next actions, Client.txt and manual entries |
 | Trận đánh | Battle picker by act, troop cards per character and league, card-swap recommendation |
@@ -138,6 +138,9 @@ Press **Bắt đầu quét**, then in PoE2 hover an item and press Ctrl+C.
 - Clipboard text is read only while the game window is in front, and only item text is stored.
 - Scanning stops when you press stop, after 5 minutes without a new item, or when the window closes.
 - The app sends no input to the game and never reads its memory.
+
+Relics, Waystones and tablets are stored but take no part in gear comparisons, optimisation or
+appraisal. A tablet copied again after some uses waits for review, where it can replace the old copy.
 
 ### Item appraisal
 

@@ -1,0 +1,14 @@
+Item Class: Tablet
+Rarity: Magic
+Collector's Overseer Tablet
+--------
+Item Level: 71
+--------
+{ Implicit Modifier }
+Empowers the Map Boss of a Map
+10 uses remaining
+--------
+{ Prefix Modifier "Collector's" (Tier: 1) }
+11(8-12)% increased Rarity of Items found in Map
+--------
+Can be used in a personal Map Device to add modifiers to a Map.

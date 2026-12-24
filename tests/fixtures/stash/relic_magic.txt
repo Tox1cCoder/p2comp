@@ -1,0 +1,12 @@
+Item Class: Relics
+Rarity: Magic
+Principled Tapestry Relic of Justification
+--------
+Item Level: 68
+--------
+{ Prefix Modifier "Principled" (Tier: 3) }
+27(25-30)% increased maximum Honour
+{ Suffix Modifier "of Justification" (Tier: 3) }
++26(26-30)% to Honour Resistance
+--------
+Place this item on the Relic Altar at the start of the Trial of the Sekhemas

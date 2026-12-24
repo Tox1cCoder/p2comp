@@ -1,4 +1,4 @@
-"""Stash: equipment, jewels and Waystones the player owns, shared by the desktop window and the MCP server.
+"""Stash: equipment, jewels, relics, Waystones and tablets the player owns, for the window and the MCP server.
 
 Items come from three places: in-game copies (Ctrl+C) during a scan, text pasted by hand, and items
 in a Path of Building save that the player confirms they still own. Rules (docs/stash-design.md):
@@ -17,6 +17,7 @@ in a Path of Building save that the player confirms they still own. Rules (docs/
 from __future__ import annotations
 
 import base64
+import re
 import sqlite3
 from datetime import datetime, timedelta, timezone
 from typing import Any, Iterable
@@ -28,6 +29,15 @@ STATUSES = ("pending", "available", "archived")
 ARCHIVE_REASONS = ("sold", "discarded", "replaced", "merged", "not_owned")
 STALE_SESSION = timedelta(minutes=2)
 SCAN_IDLE_LIMIT = timedelta(minutes=5)
+
+# Sections of the stash screen, in display order. Categories in none of them are in "other".
+SECTIONS = {
+    "gear": ("weapon", "offhand", "armour", "jewellery", "flask"),
+    "jewel": ("jewel",),
+    "relic": ("relic",),
+    "map": ("waystone", "tablet"),
+}
+OTHER_SECTION = "other"
 
 
 class StashError(ValueError):
@@ -99,15 +109,29 @@ def list_scopes(conn: sqlite3.Connection) -> list[dict[str, Any]]:
     return [scope_view(conn, r) for r in rows]
 
 
+def section_of(category: str | None) -> str:
+    return next((s for s, categories in SECTIONS.items() if category in categories), OTHER_SECTION)
+
+
+def group_of(category: str | None, item_type: str | None) -> str:
+    """The list group of an item: the same rule as _GROUP in SQL."""
+    return item_type if item_type and category in _SPLIT_CATEGORIES else category or OTHER_SECTION
+
+
 def scope_view(conn: sqlite3.Connection, scope: sqlite3.Row) -> dict[str, Any]:
     counts = {s: 0 for s in STATUSES}
     for r in conn.execute("SELECT status, count(*) n FROM stash_items WHERE scope_id=? GROUP BY status", (scope["id"],)):
         counts[r["status"]] = r["n"]
+    sections = {s: dict.fromkeys((*SECTIONS, OTHER_SECTION), 0) for s in STATUSES}
+    for r in conn.execute("SELECT status, category, count(*) n FROM stash_items WHERE scope_id=? "
+                          "GROUP BY status, category", (scope["id"],)):
+        sections[r["status"]][section_of(r["category"])] += r["n"]
     tabs = [r["tab"] for r in conn.execute(
         "SELECT DISTINCT tab FROM stash_items WHERE scope_id=? AND tab IS NOT NULL AND status!='archived' ORDER BY tab",
         (scope["id"],))]
     return {"scope_id": scope["id"], "profile": scope["profile"], "league": scope["league"],
-            "revision": scope["revision"], "confirmed_at": scope["confirmed_at"], "counts": counts, "tabs": tabs}
+            "revision": scope["revision"], "confirmed_at": scope["confirmed_at"], "counts": counts,
+            "section_counts": sections, "tabs": tabs}
 
 
 def _bump(conn: sqlite3.Connection, scope_id: int) -> None:
@@ -221,7 +245,7 @@ def _insert(conn: sqlite3.Connection, scope_id: int, parsed: dict[str, Any], *, 
 def _can_store(parsed: dict[str, Any]) -> bool:
     # Jewels fit no gear slot (they go in passive tree sockets), so they are not is_equipment.
     is_jewel = parsed["type"] == "Jewel" and parsed.get("rarity") in itemtext.EQUIPMENT_RARITIES
-    return parsed["is_equipment"] or is_jewel or parsed["type"] == "Waystone"
+    return parsed["is_equipment"] or is_jewel or parsed["type"] in itemtext.NOT_WORN
 
 
 def classify(conn: sqlite3.Connection, scope_id: int, parsed: dict[str, Any], session_id: int | None,
@@ -243,6 +267,8 @@ def classify(conn: sqlite3.Connection, scope_id: int, parsed: dict[str, Any], se
     if worn:
         return {"action": "review", "reason": "equipped", "equipped_slot": worn}
     if dup:
+        if parsed["type"] == "Tablet" and _uses(parsed) != _uses(_parsed(get_row(conn, dup["id"]))):
+            return {"action": "review", "reason": "changed", "duplicate_of": dup["id"]}
         return {"action": "review", "reason": "duplicate", "duplicate_of": dup["id"]}
     if parsed.get("rarity") in ("RARE", "UNIQUE") and parsed.get("name") and parsed.get("base"):
         # Same rare name and base with other mods: most likely the same item after crafting.
@@ -253,7 +279,7 @@ def classify(conn: sqlite3.Connection, scope_id: int, parsed: dict[str, Any], se
             return {"action": "review", "reason": "changed", "duplicate_of": older["id"]}
     if parsed.get("unidentified"):
         return {"action": "review", "reason": "unidentified"}
-    if parsed["type"] != "Waystone" and "base_unknown" in parsed.get("warnings", []):
+    if parsed["type"] not in itemtext.NOT_WORN and "base_unknown" in parsed.get("warnings", []):
         return {"action": "review", "reason": "unknown_base"}
     return {"action": "add"}
 
@@ -268,7 +294,8 @@ def add_text(conn: sqlite3.Connection, text: str, *, scope_id: int, source: str 
     verdict = classify(conn, scope_id, parsed, session_id, equipped)
     if force_distinct and verdict["action"] == "already" and verdict["reason"] == "copied_again":
         verdict = {"action": "add"}
-    result: dict[str, Any] = {"item": itemtext.summary(parsed), **{k: v for k, v in verdict.items() if k != "action"}}
+    result: dict[str, Any] = {"item": itemtext.summary(parsed), "section": section_of(parsed["category"]),
+                              "group": group_of(parsed["category"], parsed["type"]), **{k: v for k, v in verdict.items() if k != "action"}}
     if verdict["action"] == "ignore":
         result["status"] = "ignored"
     elif verdict["action"] == "already":
@@ -396,6 +423,20 @@ def _parsed(row: sqlite3.Row) -> dict[str, Any]:
     return db.unpack(row["parsed"])
 
 
+def _uses(parsed: dict[str, Any]) -> int | None:
+    uses = (parsed.get("properties") or {}).get("Uses Remaining")
+    return int(uses) if uses else None
+
+
+def _map_facts(row: sqlite3.Row, parsed: dict[str, Any]) -> dict[str, int]:
+    """What tells one map item from another in a list: a Waystone's tier, a tablet's uses left."""
+    if row["item_type"] == "Waystone":
+        m = re.search(r"\(Tier (\d+)\)", row["base"] or row["name"] or "")
+        return {"tier": int(m.group(1))} if m else {}
+    uses = _uses(parsed) if row["item_type"] == "Tablet" else None
+    return {} if uses is None else {"uses_remaining": uses}
+
+
 def item_view(row: sqlite3.Row, include_raw: bool = False, compact: bool = False) -> dict[str, Any]:
     p = _parsed(row)
     out: dict[str, Any] = {
@@ -404,6 +445,8 @@ def item_view(row: sqlite3.Row, include_raw: bool = False, compact: bool = False
         "item_level": p.get("item_level"), "tab": row["tab"], "status": row["status"],
         "review_reason": row["review_reason"], "duplicate_of": row["duplicate_of"], "source": row["source"],
         "version": row["version"], "last_seen": row["last_seen"],
+        "group": group_of(row["category"], row["item_type"]),
+        **_map_facts(row, p),
     }
     if row["archived_reason"]:
         out["archived_reason"] = row["archived_reason"]
@@ -425,6 +468,10 @@ def item_view(row: sqlite3.Row, include_raw: bool = False, compact: bool = False
 
 
 _CATEGORY = "coalesce(nullif(category, ''), 'other')"
+# List groups: these categories hold several kinds of item, so they are split by item type.
+_SPLIT_CATEGORIES = ("armour", "jewellery", "flask")
+_GROUP = (f"CASE WHEN category IN ({', '.join(repr(c) for c in _SPLIT_CATEGORIES)}) THEN item_type "
+          f"ELSE {_CATEGORY} END")
 
 
 def _item_filter(scope_id: int, filters: dict[str, Any] | None) -> tuple[str, list[Any]]:
@@ -451,6 +498,19 @@ def _item_filter(scope_id: int, filters: dict[str, Any] | None) -> tuple[str, li
     if f.get("category"):
         where.append(f"{_CATEGORY}=?")
         args.append(f["category"])
+    if f.get("group"):
+        where.append(f"{_GROUP}=?")
+        args.append(f["group"])
+    if f.get("section"):
+        if f["section"] == OTHER_SECTION:
+            known = [c for categories in SECTIONS.values() for c in categories]
+            where.append(f"{_CATEGORY} NOT IN ({','.join('?' * len(known))})")
+        elif f["section"] in SECTIONS:
+            known = SECTIONS[f["section"]]
+            where.append(f"{_CATEGORY} IN ({','.join('?' * len(known))})")
+        else:
+            raise StashError(f"unknown section {f['section']}")
+        args += known
     if f.get("tab"):
         where.append("tab=?")
         args.append(f["tab"])
@@ -502,16 +562,16 @@ def list_items(conn: sqlite3.Connection, scope_id: int, filters: dict[str, Any] 
 
 def list_groups(conn: sqlite3.Connection, scope_id: int, filters: dict[str, Any] | None = None,
                 limit: int = 12) -> dict[str, Any]:
-    """Return the count and first page of every matching category."""
+    """Return the count and first page of every matching group (see _GROUP)."""
     where, args = _item_filter(scope_id, filters)
     limit = max(1, min(int(limit or 12), 200))
     with conn:
         conn.execute("BEGIN")  # read counts and pages from the same snapshot during a clipboard scan
         scope_by_id(conn, scope_id)
-        counts = conn.execute(f"SELECT {_CATEGORY} AS kind, count(*) AS total FROM stash_items "
+        counts = conn.execute(f"SELECT {_GROUP} AS kind, count(*) AS total FROM stash_items "
                               f"WHERE {where} GROUP BY kind", args).fetchall()
-        groups = [{"category": row["kind"], "total": row["total"],
-                   **_item_page(conn, f"{where} AND {_CATEGORY}=?", [*args, row["kind"]], None, limit, False, True)}
+        groups = [{"group": row["kind"], "total": row["total"],
+                   **_item_page(conn, f"{where} AND {_GROUP}=?", [*args, row["kind"]], None, limit, False, True)}
                   for row in counts]
     return {"total": sum(group["total"] for group in groups), "groups": groups}
 

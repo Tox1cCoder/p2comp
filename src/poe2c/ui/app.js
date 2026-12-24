@@ -1245,10 +1245,26 @@ const SLOT_VI = {
   "Ring 2": "Nhẫn 2", Belt: "Thắt lưng", "Flask 1": "Bình máu", "Flask 2": "Bình mana",
   "Charm 1": "Charm 1", "Charm 2": "Charm 2", "Charm 3": "Charm 3",
 };
-const SLOT_FILTERS = [["Weapon 1", "Vũ khí chính"], ["Weapon 2", "Tay phụ"], ["Helmet", "Mũ"], ["Body Armour", "Giáp thân"],
-  ["Gloves", "Găng tay"], ["Boots", "Giày"], ["Amulet", "Dây chuyền"], ["Ring 1", "Nhẫn"], ["Belt", "Thắt lưng"],
-  ["Flask 1", "Bình"], ["Charm 1", "Charm"]];
-const CATEGORY_VI = { weapon: "Vũ khí", offhand: "Tay phụ", armour: "Giáp", jewellery: "Trang sức", flask: "Bình / charm", jewel: "Jewel", waystone: "Waystone", other: "Khác" };
+// Sections and groups of the stash list, in display order (stash.SECTIONS and stash._GROUP).
+const STASH_SECTIONS = [["", "Tất cả"], ["gear", "Trang bị"], ["jewel", "Jewel"], ["relic", "Relic"], ["map", "Đồ map"], ["other", "Khác"]];
+const STASH_GROUPS = {
+  weapon: { section: "gear", label: "Vũ khí" },
+  offhand: { section: "gear", label: "Tay phụ" },
+  Helmet: { section: "gear", label: "Mũ" },
+  "Body Armour": { section: "gear", label: "Giáp thân" },
+  Gloves: { section: "gear", label: "Găng tay" },
+  Boots: { section: "gear", label: "Giày" },
+  Amulet: { section: "gear", label: "Dây chuyền" },
+  Ring: { section: "gear", label: "Nhẫn" },
+  Belt: { section: "gear", label: "Thắt lưng" },
+  Flask: { section: "gear", label: "Bình" },
+  Charm: { section: "gear", label: "Charm" },
+  jewel: { section: "jewel", label: "Jewel" },
+  relic: { section: "relic", label: "Relic" },
+  waystone: { section: "map", label: "Waystone" },
+  tablet: { section: "map", label: "Tablet" },
+  other: { section: "other", label: "Khác" },
+};
 const REVIEW_VI = {
   equipped: "Giống món nhân vật đang mặc", duplicate: "Có thể trùng một món đã lưu", changed: "Có thể là bản đã craft lại của một món cũ",
   unidentified: "Chưa identify: chưa biết mod", unknown_base: "Không nhận ra loại đồ (base)",
@@ -1260,10 +1276,10 @@ const EVENT_VI = { add: "Thêm", update: "Sửa", archive: "Cất", restore: "Kh
 
 const stashState = {
   // scopeId: the stash shown; scopePicked: one the player chose (else the current league's follows the character)
-  scopeId: null, scopePicked: null, pendingSel: null, ov: null, filters: { status: "", q: "", category: "", slot: "", tab: "", rarity: "", max_level: "" },
+  scopeId: null, scopePicked: null, pendingSel: null, ov: null, filters: { status: "", section: "", q: "", group: "", tab: "", rarity: "", max_level: "" },
   listing: null, collapsedGroups: new Set(), sel: null, detail: null, raw: false, cmp: null, scanTimer: null, lastAdded: -1,
   panel: null, // "paste" | "pob" | null
-  checked: new Map(), lastChecked: null, // checked item IDs and their categories, and the last checked ID
+  checked: new Map(), lastChecked: null, // checked item IDs and their groups, and the last checked ID
   deleting: false,
   lastBatch: null, // { scopeId, eventIds } of the last quick delete: the toast's "Hoàn tác" and Ctrl+Z take it back
   eventsOpen: false,
@@ -1306,7 +1322,7 @@ function stashTooltip(it, kicker, value) {
   [enchants, implicits, explicits].forEach((g) => g.length && groups.push(g.map(line)));
   if ((it.unknown_lines || []).length) groups.push(it.unknown_lines.map((l) => h("div", { class: "tt-note", title: "Dòng chưa hiểu, giữ nguyên", text: l })));
   if ((it.flags || []).length) groups.push(it.flags.map((f) => h("div", { class: "tt-flag", text: f })));
-  const showBase = it.base && it.base !== it.name;
+  const showBase = it.base && (!it.name || showsBase(it));
   return h("div", { class: `tt ${rarityClass(it)}` },
     h("div", { class: "tt-head" },
       kicker ? h("div", { class: "tt-kicker", text: kicker }) : null,
@@ -1399,12 +1415,13 @@ function stashBody(ov) {
       h("div", { class: "row add-btns" }, panelBtn("paste", "Dán item"), panelBtn("pob", "Nhập từ PoB"))),
     stashState.addEl);
   drawAddPanel();
-  stashState.statusEl = h("div", { class: "seg status-tabs" });
-  drawStatusTabs(sc.counts);
+  stashState.sectionEl = h("div", { class: "stash-sections" });
+  stashState.toolbarEl = h("div", {});
+  drawToolbar();
   stashState.listEl = h("div", { class: "stash-list" });
   stashState.detailEl = h("div", { class: "stash-detail" });
   drawDetail();
-  return [head, addBar, stashToolbar(sc), h("div", { class: "stash-main" }, stashState.listEl, stashState.detailEl),
+  return [head, addBar, stashState.sectionEl, stashState.toolbarEl, h("div", { class: "stash-main" }, stashState.listEl, stashState.detailEl),
     stashEvents(ov.events || [])];
 }
 
@@ -1468,7 +1485,7 @@ function pollScan() {
       drawScan(s);
       const added = s.session ? s.session.added + s.session.review : 0;
       // Keep the current list and selection while the player is working through a batch.
-      if (added !== stashState.lastAdded && !stashState.checked.size) { stashState.lastAdded = added; loadStashList(); }
+      if (added !== stashState.lastAdded && !stashState.checked.size) { stashState.lastAdded = added; loadStashList(); refreshCountsQuiet(); }
       if (!s.running) { clearInterval(stashState.scanTimer); refreshStashCounts(); }
     } catch (e) { clearInterval(stashState.scanTimer); }
   }, 1000);
@@ -1480,30 +1497,66 @@ async function refreshStashCounts() {
 
 /* ---------------- list and filters */
 
+// Section tabs: one per family of items, with its count and a mark when something waits for review.
+function drawSections(counts) {
+  const el = stashState.sectionEl;
+  if (!el) return;
+  const f = stashState.filters;
+  const n = (status, section) => section ? counts[status][section] : Object.values(counts[status]).reduce((a, b) => a + b, 0);
+  setChildren(el, STASH_SECTIONS.filter(([v]) => v !== "other" || n("available", v) + n("pending", v) + n("archived", v) || f.section === v)
+    .map(([v, label]) => h("button", {
+      class: f.section === v ? "active" : "", "aria-pressed": String(f.section === v), onclick: () => {
+        if (f.section === v) return;
+        setStashSection(v);
+        stashState.sel = null;
+        stashState.detail = null;
+        drawDetail();
+        loadStashList();
+      },
+    }, h("span", { text: label }), h("b", { text: String(n("available", v) + n("pending", v)) }),
+    n("pending", v) ? h("span", { class: "wait", title: `${n("pending", v)} món chờ xem lại`, text: String(n("pending", v)) }) : null)));
+}
+
+// Show a section with the filters that make sense in it; the caller loads the list.
+function setStashSection(section) {
+  const f = stashState.filters;
+  f.section = section;
+  f.group = "";
+  if (!sectionHasLevel(section)) f.max_level = "";
+  drawToolbar();
+}
+
+function sectionHasLevel(section) { return section === "" || section === "gear" || section === "jewel"; }
+
+// The section tabs and the filter row, drawn from the stash's current counts and filters.
+function drawToolbar() {
+  const sc = stashState.ov.scope;
+  setChildren(stashState.toolbarEl, stashToolbar(sc));
+  drawStashCounts(sc);
+}
+
+function drawStashCounts(sc) {
+  drawSections(sc.section_counts);
+  drawStatusTabs(sc.section_counts);
+}
+
 function stashToolbar(sc) {
   const f = stashState.filters;
-  const FILTER_KEYS = ["q", "category", "slot", "tab", "rarity", "max_level"];
+  const FILTER_KEYS = ["q", "group", "tab", "rarity", "max_level"];
+  const filtered = () => FILTER_KEYS.some((k) => f[k] !== "" && f[k] !== null);
   const clear = h("button", { class: "link small", text: "Bỏ lọc", onclick: () => {
     FILTER_KEYS.forEach((k) => { f[k] = ""; });
-    render();
+    drawToolbar();
+    loadStashList();
   } });
-  const changed = () => { clear.hidden = !FILTER_KEYS.some((k) => f[k] !== "" && f[k] !== null); loadStashList(); };
+  const changed = () => { clear.hidden = !filtered(); loadStashList(); };
   let timer;
   const search = h("input", { type: "text", class: "compact search", placeholder: "Tìm tên, base hoặc mod…", value: f.q,
     oninput: (e) => { clearTimeout(timer); timer = setTimeout(() => { f.q = e.target.value; changed(); }, 250); } });
   const opt = (v, t, on) => { const o = h("option", { value: v, text: t }); if (on) o.selected = true; return o; };
   const sel = (key, options, label) => h("select", { class: "compact", title: label, onchange: (e) => { f[key] = e.target.value; changed(); } },
     [["", label], ...options].map(([v, t]) => opt(v, t, String(f[key]) === String(v))));
-  // One list for the slot and the item group: they answer the same question ("what kind of item").
-  const kind = h("select", { class: "compact", title: "Ô trang bị hoặc nhóm đồ", onchange: (e) => {
-    const [k, v] = e.target.value.split(":");
-    f.slot = k === "slot" ? v : "";
-    f.category = k === "cat" ? v : "";
-    changed();
-  } },
-    opt("", "Mọi loại", !f.slot && !f.category),
-    h("optgroup", { label: "Ô trang bị" }, SLOT_FILTERS.map(([v, t]) => opt(`slot:${v}`, t, f.slot === v))),
-    h("optgroup", { label: "Nhóm" }, Object.entries(CATEGORY_VI).map(([v, t]) => opt(`cat:${v}`, t, !f.slot && f.category === v))));
+  const groups = Object.entries(STASH_GROUPS).filter(([, g]) => !f.section || g.section === f.section).map(([v, g]) => [v, g.label]);
   const lvl = h("input", { type: "number", class: "compact", min: 1, max: 100, value: f.max_level, placeholder: "Lv ≤",
     title: "Chỉ hiện đồ yêu cầu level ≤ số này", onchange: (e) => { f.max_level = e.target.value; changed(); } });
   const charLv = state.overview && state.overview.character && state.overview.character.level;
@@ -1513,33 +1566,35 @@ function stashToolbar(sc) {
     loadStashList();
   } }, opt("category", "Theo nhóm", state.prefs.stashLayout !== "recent"),
   opt("recent", "Mới nhất", state.prefs.stashLayout === "recent"));
-  clear.hidden = !FILTER_KEYS.some((k) => f[k] !== "" && f[k] !== null);
+  clear.hidden = !filtered();
+  stashState.statusEl = h("div", { class: "seg status-tabs" });
   return h("div", { class: "toolbar" },
-    stashState.statusEl,
-    layout, search, kind,
+    stashState.statusEl, search,
+    groups.length > 1 ? sel("group", groups, "Mọi loại") : null,
     sel("rarity", [["NORMAL", "Normal"], ["MAGIC", "Magic"], ["RARE", "Rare"], ["UNIQUE", "Unique"]], "Mọi độ hiếm"),
     sc.tabs.length ? sel("tab", sc.tabs.map((t) => [t, t]), "Mọi tab") : null,
-    lvl,
-    charLv ? h("button", { class: "link small", title: "Chỉ hiện đồ nhân vật mặc được bây giờ",
-      onclick: () => { f.max_level = charLv; lvl.value = charLv; changed(); }, text: `≤ lv nhân vật (${charLv})` }) : null,
-    clear);
+    sectionHasLevel(f.section) ? [lvl,
+      charLv ? h("button", { class: "link small", title: "Chỉ hiện đồ nhân vật mặc được bây giờ",
+        onclick: () => { f.max_level = charLv; lvl.value = charLv; changed(); }, text: `≤ lv nhân vật (${charLv})` }) : null] : null,
+    clear, h("span", { class: "spacer" }), layout);
 }
 
-// Status tabs with their counts: Trong kho (available + waiting for review), Chờ xem, Đã cất.
-function drawStatusTabs(c) {
+// Status tabs with the counts of the section shown: Trong kho (available + waiting for review), Chờ xem, Đã cất.
+function drawStatusTabs(counts) {
   const el = stashState.statusEl;
   if (!el) return;
   const f = stashState.filters;
-  const n = { "": c.available + c.pending, pending: c.pending, archived: c.archived };
+  const of = (status) => f.section ? counts[status][f.section] : Object.values(counts[status]).reduce((a, b) => a + b, 0);
+  const n = { "": of("available") + of("pending"), pending: of("pending"), archived: of("archived") };
   setChildren(el, STATUS_TABS.filter(([v]) => !v || n[v] || f.status === v).map(([v, label]) =>
     h("button", {
-      class: `${f.status === v ? "active" : ""}${v === "pending" && c.pending ? " warn" : ""}`,
+      class: `${f.status === v ? "active" : ""}${v === "pending" && n.pending ? " warn" : ""}`,
       onclick: () => {
         if (f.status === v) return;
         f.status = v;
         stashState.sel = null;
         stashState.detail = null;
-        drawStatusTabs(c);
+        drawStatusTabs(counts);
         drawDetail();
         loadStashList();
       },
@@ -1555,13 +1610,24 @@ function stashRows(visibleOnly = false) {
   const listing = stashState.listing;
   if (!listing) return [];
   if (listing.recent) return listing.recent.items;
-  return (listing.groups || []).filter((group) => !visibleOnly || !stashState.collapsedGroups.has(group.category))
+  return (listing.groups || []).filter((group) => !visibleOnly || !stashState.collapsedGroups.has(group.group))
     .flatMap((group) => group.items);
 }
 
-function stashCategory(item) {
-  return item.category || "other";
+function stashGroup(item) {
+  return item.group || "other";
 }
+
+// The column that tells similar items apart: slot, Waystone tier, uses left on a tablet, or base.
+function stashKind(it) {
+  if (it.category === "waystone") return it.tier ? `Tier ${it.tier}` : "";
+  if (it.category === "tablet") return it.uses_remaining === undefined ? "" : `${it.uses_remaining} lượt`;
+  if (it.category === "relic" || it.category === "jewel") return (it.base || "").replace(/ Relic$/, "");
+  return (it.slots || []).filter((s) => !s.endsWith("Swap")).slice(0, 1).map(slotShort).join("");
+}
+
+// A magic item's name already contains its base.
+function showsBase(it) { return Boolean(it.name && it.base && !it.name.includes(it.base)); }
 
 async function loadStashList() {
   const el = stashState.listEl;
@@ -1569,7 +1635,7 @@ async function loadStashList() {
   const f = stashState.filters;
   const filters = {};
   if (f.status) filters.status = [f.status]; else filters.status = ["available", "pending"];
-  ["q", "category", "slot", "tab", "rarity", "max_level"].forEach((k) => { if (f[k] !== "" && f[k] !== null) filters[k] = f[k]; });
+  ["section", "q", "group", "tab", "rarity", "max_level"].forEach((k) => { if (f[k] !== "" && f[k] !== null) filters[k] = f[k]; });
   const listing = { scopeId: stashState.scopeId, filters, total: 0, groups: null, recent: null, changes: 0 };
   stashState.listing = listing;
   clearStashChecks();
@@ -1580,9 +1646,9 @@ async function loadStashList() {
       listing.total = listing.recent.total;
     } else {
       const result = await api("stash_groups", listing.scopeId, filters);
-      const order = Object.keys(CATEGORY_VI);
-      const rank = (category) => order.includes(category) ? order.indexOf(category) : order.length;
-      listing.groups = result.groups.sort((a, b) => rank(a.category) - rank(b.category));
+      const order = Object.keys(STASH_GROUPS);
+      const rank = (group) => order.includes(group) ? order.indexOf(group) : order.length;
+      listing.groups = result.groups.sort((a, b) => rank(a.group) - rank(b.group));
       listing.total = result.total;
     }
     if (listing === stashState.listing && el === stashState.listEl) drawList();
@@ -1595,11 +1661,11 @@ async function loadMoreStashRows(page) {
   if (page.loading || !page.next_cursor) return;
   const listing = stashState.listing;
   const changes = listing.changes;
-  const filters = page.category ? { ...listing.filters, category: page.category } : listing.filters;
+  const filters = page.group ? { ...listing.filters, group: page.group } : listing.filters;
   page.loading = true;
   drawList();
   try {
-    const more = await api("stash_list", listing.scopeId, filters, page.next_cursor, page.category ? 40 : 60);
+    const more = await api("stash_list", listing.scopeId, filters, page.next_cursor, page.group ? 40 : 60);
     if (listing !== stashState.listing || listing.changes !== changes) return;
     listing.total += more.total - page.total;
     page.total = more.total;
@@ -1619,16 +1685,16 @@ async function checkStashGroup(group, on) {
   const changes = listing.changes;
   stashState.lastChecked = null;
   if (!on) {
-    for (const [id, category] of checked) if (category === group.category) checked.delete(id);
+    for (const [id, key] of checked) if (key === group.group) checked.delete(id);
     drawList();
     return;
   }
   group.selecting = true;
   drawList();
   try {
-    const ids = await api("stash_matching_ids", listing.scopeId, { ...listing.filters, category: group.category });
+    const ids = await api("stash_matching_ids", listing.scopeId, { ...listing.filters, group: group.group });
     if (listing === stashState.listing && checked === stashState.checked && listing.changes === changes) {
-      ids.forEach((id) => checked.set(id, group.category));
+      ids.forEach((id) => checked.set(id, group.group));
     }
   } catch (e) {
     if (listing === stashState.listing) toast(e.message, true);
@@ -1644,22 +1710,22 @@ function stashLoadMore(page) {
 }
 
 function stashGroupRows(group, renderRow, selected) {
-  const name = CATEGORY_VI[group.category] || group.category;
-  const collapsed = stashState.collapsedGroups.has(group.category);
+  const name = STASH_GROUPS[group.group]?.label || group.group;
+  const collapsed = stashState.collapsedGroups.has(group.group);
   const cb = h("input", { type: "checkbox", disabled: group.selecting, "aria-label": `Chọn cả nhóm ${name}`,
     title: `Chọn cả nhóm ${name} theo bộ lọc hiện tại`, onchange: (e) => checkStashGroup(group, e.target.checked) });
   cb.checked = selected > 0 && selected >= group.total;
   cb.indeterminate = group.selecting || (selected > 0 && !cb.checked);
   const count = group.items.length < group.total && !collapsed ? `${group.items.length} / ${group.total}` : group.total;
   const toggle = h("button", { class: "stash-group-toggle", "aria-expanded": String(!collapsed), onclick: () => {
-    if (collapsed) stashState.collapsedGroups.delete(group.category); else stashState.collapsedGroups.add(group.category);
+    if (collapsed) stashState.collapsedGroups.delete(group.group); else stashState.collapsedGroups.add(group.group);
     stashState.lastChecked = null;
     drawList();
-    stashState.listEl.querySelector(`[data-category="${CSS.escape(group.category)}"] .stash-group-toggle`)?.focus();
+    stashState.listEl.querySelector(`[data-group="${CSS.escape(group.group)}"] .stash-group-toggle`)?.focus();
   } }, h("span", { class: "stash-group-arrow", "aria-hidden": "true", text: collapsed ? "▸" : "▾" }),
     h("b", { text: name }), h("span", { class: "faint small", text: `${count} món` }));
   return h("tbody", {},
-    h("tr", { class: "stash-group-heading", "data-category": group.category },
+    h("tr", { class: "stash-group-heading", "data-group": group.group },
       h("td", { class: "cb" }, cb), h("th", { colspan: 5, scope: "rowgroup" }, toggle)),
     collapsed ? null : [group.items.map(renderRow), group.next_cursor ? h("tr", {},
       h("td", { colspan: 6, class: "stash-group-more" }, stashLoadMore(group))) : null]);
@@ -1675,7 +1741,7 @@ function drawList() {
   if (!listing.groups?.length && !listing.recent?.items.length && !listing.recent?.next_cursor) {
     const c = stashState.ov && stashState.ov.scope && stashState.ov.scope.counts;
     const any = c && (c.available + c.pending + c.archived);
-    el.replaceChildren(h("div", { class: "empty" }, any ? (archivedView ? "Không còn món nào đã cất." : "Không có món nào khớp bộ lọc.") : "Kho đồ trống.",
+    el.replaceChildren(h("div", { class: "empty" }, any ? (archivedView ? "Không còn món nào đã cất." : "Chưa có món nào ở mục này, hoặc không món nào khớp bộ lọc.") : "Kho đồ trống.",
       any ? null : [h("br"), "Bấm “Bắt đầu quét” rồi Ctrl+C trong game, hoặc “Dán item” / “Nhập từ PoB”.",
         h("div", { class: "faint small", style: "max-width:520px;margin:8px auto 0", text: SCAN_HELP })]));
     return;
@@ -1684,7 +1750,7 @@ function drawList() {
   const all = h("input", { type: "checkbox", disabled: !items.length, "aria-label": "Chọn mọi món đang hiện",
     title: "Chọn mọi món đang hiện", onchange: (e) => {
     for (const it of items) {
-      if (e.target.checked) checked.set(it.id, stashCategory(it)); else checked.delete(it.id);
+      if (e.target.checked) checked.set(it.id, stashGroup(it)); else checked.delete(it.id);
     }
     stashState.lastChecked = null;
     drawList();
@@ -1710,7 +1776,7 @@ function drawList() {
     cb.checked = checked.has(it.id);
     const quick = h("button", { class: "row-act del", title: "Xoá khỏi kho (hoàn tác được)", text: "Xoá",
       onclick: (e) => { e.stopPropagation(); stashDelete([it.id]); } });
-    const showBase = it.name && it.base && it.name !== it.base;
+    const loose = !(it.slots || []).length; // jewels, relics, map items: chosen by their modifiers, not by slot
     return h("tr", {
       class: `clickable${it.id === stashState.sel ? " sel" : ""}${checked.has(it.id) ? " checked" : ""}`,
       "data-id": it.id, onclick: () => selectItem(it.id),
@@ -1719,21 +1785,23 @@ function drawList() {
       h("td", { class: "iname-cell" },
         h("div", { class: "iline" },
           h("span", { class: rarityClass(it) + " iname", text: it.name || it.base }),
-          showBase ? h("span", { class: "faint small ibase", text: it.base }) : null,
+          showsBase(it) ? h("span", { class: "faint small ibase", text: it.base }) : null,
           it.status === "pending" ? h("span", { class: "pill warn", text: "chờ xem" }) : null,
           it.status === "archived" ? h("span", { class: "pill muted", text: ARCHIVE_VI[it.archived_reason] || "đã cất" }) : null,
-          it.corrupted ? h("span", { class: "tt-flag small", text: "Corrupted" }) : null)),
-      h("td", { class: "small", text: (it.slots || []).filter((s) => !s.endsWith("Swap")).slice(0, 1).map(slotShort).join("") || CATEGORY_VI[it.category] || "" }),
-      h("td", { class: "small num", text: it.required_level || "" }),
+          it.corrupted ? h("span", { class: "tt-flag small", text: "Corrupted" }) : null),
+        loose && (it.mods || []).length ? h("div", { class: "imods", title: it.mods.join("\n"), text: it.mods.join(" · ") }) : null),
+      h("td", { class: "small", text: stashKind(it) }),
+      loose && !it.required_level ? h("td", { class: "small num faint", title: "Item Level", text: it.item_level ? `i${it.item_level}` : "" })
+        : h("td", { class: "small num", title: "Level yêu cầu", text: it.required_level || "" }),
       h("td", { class: "small muted", text: it.tab || "" }),
       h("td", { class: "act" }, quick));
   };
   const selectedByGroup = new Map();
-  for (const category of checked.values()) selectedByGroup.set(category, (selectedByGroup.get(category) || 0) + 1);
+  for (const key of checked.values()) selectedByGroup.set(key, (selectedByGroup.get(key) || 0) + 1);
   setChildren(el, bar,
     h("table", { class: "list stash-table" },
-      h("thead", {}, h("tr", {}, h("th", { class: "cb" }, all), h("th", { text: "Món đồ" }), h("th", { text: "Ô" }), h("th", { text: "Lv" }), h("th", { text: "Tab" }), h("th", {}))),
-      listing.groups ? listing.groups.map((group) => stashGroupRows(group, row, selectedByGroup.get(group.category) || 0))
+      h("thead", {}, h("tr", {}, h("th", { class: "cb" }, all), h("th", { text: "Món đồ" }), h("th", { text: "Loại" }), h("th", { text: "Lv" }), h("th", { text: "Tab" }), h("th", {}))),
+      listing.groups ? listing.groups.map((group) => stashGroupRows(group, row, selectedByGroup.get(group.group) || 0))
         : h("tbody", {}, items.map(row))),
     listing.recent?.next_cursor ? h("div", { class: "list-more" }, stashLoadMore(listing.recent)) : null);
 }
@@ -1745,7 +1813,7 @@ function toggleCheck(id, on, range) {
   const last = range ? items.findIndex((it) => it.id === stashState.lastChecked) : -1;
   const [from, to] = last >= 0 ? [Math.min(last, index), Math.max(last, index)] : [index, index];
   for (const it of items.slice(from, to + 1)) {
-    if (on) stashState.checked.set(it.id, stashCategory(it)); else stashState.checked.delete(it.id);
+    if (on) stashState.checked.set(it.id, stashGroup(it)); else stashState.checked.delete(it.id);
   }
   stashState.lastChecked = id;
   drawList();
@@ -1777,17 +1845,17 @@ function dropFromList(ids, selected = stashState.checked) {
   const items = stashRows(true);
   const selIndex = items.findIndex((it) => it.id === stashState.sel);
   const removed = new Map(ids.map((id) => [id, selected.get(id)]));
-  for (const it of stashRows()) if (gone.has(it.id)) removed.set(it.id, stashCategory(it));
+  for (const it of stashRows()) if (gone.has(it.id)) removed.set(it.id, stashGroup(it));
   if (listing) {
     listing.changes++;
     if (listing.groups) {
       const removedByGroup = new Map();
-      for (const category of removed.values()) {
-        removedByGroup.set(category, (removedByGroup.get(category) || 0) + 1);
+      for (const key of removed.values()) {
+        removedByGroup.set(key, (removedByGroup.get(key) || 0) + 1);
       }
       for (const group of listing.groups) {
         group.items = group.items.filter((it) => !gone.has(it.id));
-        group.total = Math.max(group.items.length, group.total - (removedByGroup.get(group.category) || 0));
+        group.total = Math.max(group.items.length, group.total - (removedByGroup.get(group.group) || 0));
       }
       listing.groups = listing.groups.filter((group) => group.total > 0);
       listing.total = listing.groups.reduce((total, group) => total + group.total, 0);
@@ -1933,7 +2001,8 @@ function drawDetail() {
     choices.push(["not_owned", "Không phải đồ của tôi"]);
     if (d.review_reason === "unidentified" || d.review_reason === "unknown_base" || d.review_reason === "equipped") choices[0] = ["distinct", "Vẫn lưu vào kho"];
     parts.push(h("div", { class: "card warnbox" },
-      h("div", { class: "row", style: "margin-bottom:8px" }, h("span", { text: REVIEW_VI[d.review_reason] || "Cần xem lại" }),
+      h("div", { class: "row", style: "margin-bottom:8px" }, h("span", { text: d.type === "Tablet" && d.review_reason === "changed" ? "Giống một tablet đã lưu nhưng khác số lượt còn lại"
+        : REVIEW_VI[d.review_reason] || "Cần xem lại" }),
         d.duplicate_of ? h("button", { class: "link small", onclick: () => selectItem(d.duplicate_of), text: `Xem món đã lưu (#${d.duplicate_of})` }) : null),
       h("div", { class: "row", style: "gap:6px" }, choices.map(([a, label]) => h("button", {
         class: "btn small", onclick: () => resolveReview(d, a),
@@ -1984,7 +2053,7 @@ async function refreshCountsQuiet() {
   try {
     const ov = await api("stash_overview", stashState.scopeId);
     stashState.ov = ov;
-    if (ov.scope) drawStatusTabs(ov.scope.counts);
+    if (ov.scope) drawStashCounts(ov.scope);
     drawEvents(ov.events || []);
   } catch (e) { /* the list stays usable */ }
 }
@@ -2112,7 +2181,8 @@ function pastePanel() {
       const r = await api("stash_add", ta.value, stashState.scopeId, tab.value || null);
       toast(ADD_VI[r.status] || r.status, r.status === "ignored");
       if (r.status === "added" || r.status === "review") {
-        stashState.collapsedGroups.delete(stashCategory(r.item));
+        stashState.collapsedGroups.delete(r.group);
+        if (stashState.filters.section && stashState.filters.section !== r.section) setStashSection(r.section);
         ta.value = ""; out.replaceChildren(); loadStashList(); refreshCountsQuiet(); if (r.item_id) selectItem(r.item_id);
       }
     } catch (e) { toast(e.message, true); }
@@ -2457,6 +2527,7 @@ function optimizeView(res, r) {
 
 async function openInStash(itemId) {
   state.view = "stash";
+  Object.assign(stashState.filters, { section: "", group: "" });
   stashState.pendingSel = itemId; // selected once loadStash has drawn the list
   render();
 }

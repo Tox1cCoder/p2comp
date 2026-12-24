@@ -1,0 +1,10 @@
+Item Class: Waystones
+Rarity: Normal
+Waystone (Tier 3)
+--------
+Monster Level: 67
+Revives Available: 5
+--------
+Item Level: 67
+--------
+Can be used in a Map Device, allowing you to enter a Map. Waystones can only be used once.

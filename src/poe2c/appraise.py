@@ -133,6 +133,10 @@ def craft_hints(item: dict[str, Any], rated: dict[str, Any], lines: list[dict[st
 
 
 def appraise_parsed(tbl: modtiers.ModTable, item: dict[str, Any]) -> dict[str, Any]:
+    if item.get("type") in itemtext.NOT_WORN:
+        reason = f"no tier data for this item type ({item['type']})"
+        return {"verdict": {"level": "unknown", "why": reason}, "lines": [], "unrated": [], "open": None,
+                "craft": [], "source": None, "reason": reason}
     rated = modtiers.rate(tbl, item)
     lines = []
     for ln in rated["lines"]:

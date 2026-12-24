@@ -387,14 +387,15 @@ def list_stash(league: str | None = None, slot: str | None = None, category: str
                rarity: str | None = None, query: str | None = None, max_level: int | None = None,
                tab: str | None = None, status: str | None = None, cursor: int | None = None,
                limit: int = 25) -> dict[str, Any]:
-    """Items in the player's stash list (equipment they own but do not wear), newest first, one
+    """Items in the player's stash list (equipment, jewels, relics, Waystones and
+    tablets they own but do not wear), newest first, one
     page at a time (`next_cursor` continues). Each item: id, name, base, rarity, slots, required
     level, tab, status and its modifier lines.
 
     Args:
         league: league name; defaults to the character's league.
         slot: PoB slot, e.g. "Weapon 1", "Weapon 2", "Helmet", "Body Armour", "Gloves", "Boots", "Amulet", "Ring 1", "Belt".
-        category: weapon, offhand, armour, jewellery, flask, jewel.
+        category: weapon, offhand, armour, jewellery, flask, jewel, relic, waystone, tablet.
         rarity: normal, magic, rare or unique.
         query: text in the name, base or modifier lines.
         max_level: only items the character can wear at this level (required level <= max_level).

@@ -350,6 +350,21 @@ input[type=checkbox] { accent-color: var(--accent); }
 .scan-events .row { gap: 8px; }
 .scan-events .r-normal, .scan-events .r-magic, .scan-events .r-rare, .scan-events .r-unique { color: var(--rc); }
 
+/* sections: one tab per family of items */
+.stash-sections { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 10px; border-bottom: 1px solid var(--line); }
+.stash-sections button {
+  display: flex; align-items: center; gap: 7px; padding: 8px 14px; border: 0; background: none; cursor: pointer;
+  color: var(--muted); margin-bottom: -1px; border-bottom: 2px solid transparent;
+}
+.stash-sections button:hover { color: var(--text); }
+.stash-sections button.active { color: var(--text); border-bottom-color: var(--accent); }
+.stash-sections b { font-size: 12px; font-weight: 600; color: var(--faint); font-variant-numeric: tabular-nums; }
+.stash-sections button.active b { color: var(--accent); }
+.stash-sections .wait {
+  min-width: 17px; padding: 0 5px; border-radius: 99px; font-size: 11px; line-height: 17px; text-align: center;
+  color: var(--bg); background: var(--warn);
+}
+
 /* filters: status tabs with counts, then the narrowing fields */
 .toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px; }
 .toolbar select { max-width: 160px; }
@@ -391,6 +406,9 @@ input[type=checkbox] { accent-color: var(--accent); }
 .stash-table tr.sel td:first-child { box-shadow: inset 2px 0 0 var(--accent); }
 .iline { display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; }
 .iline .pill { font-size: 10px; padding: 0 6px; }
+.iname-cell { width: 100%; max-width: 0; } /* lets long modifier lines shrink instead of widening the table */
+.imods { color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.stash-table td:not(.iname-cell) { white-space: nowrap; }
 .iline .ibase { white-space: nowrap; }
 .row-act {
   visibility: hidden; background: none; border: 1px solid var(--line); border-radius: 4px; padding: 1px 8px;
