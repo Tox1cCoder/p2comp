@@ -1,13 +1,17 @@
-"""Relics and map items in the stash."""
+"""Relics and map items in the stash, and the sections and groups the window shows them in."""
 
 import re
+from importlib import resources
 
 import pytest
 
 from poe2c import appraise, compare, desktop, itemtext, stash
 
 from test_itemtext import text
-from test_stash import scoped  # noqa: F401 (fixture)
+from test_stash import JEWEL, scoped  # noqa: F401 (fixture)
+
+UI = resources.files("poe2c") / "ui"
+JS = (UI / "app.js").read_text(encoding="utf-8")
 
 
 def add(conn, scope, raw):
@@ -55,6 +59,35 @@ def test_a_tablet_used_since_can_replace_the_stored_copy(scoped):  # noqa: F811
         stash.get_item(conn, old["item_id"])
 
 
+def test_sections_and_groups(scoped):  # noqa: F811
+    conn, scope = scoped
+    sid = scope["id"]
+    names = ["relic_magic.txt", "waystone_normal.txt", "waystone_magic.txt", "tablet_magic.txt", "quiver_rare.txt",
+             "gloves_unique.txt", "flask_magic.txt"]
+    ids = {n: add(conn, scope, text(n))["item_id"] for n in names}
+    ids["jewel"] = add(conn, scope, JEWEL)["item_id"]
+    counts = stash.scope_view(conn, stash.scope_by_id(conn, sid))["section_counts"]
+    total = {s: counts["available"][s] + counts["pending"][s] for s in counts["available"]}
+    assert total == {"gear": 3, "jewel": 1, "relic": 1, "map": 3, "other": 0}
+
+    def groups(**filters):
+        return {g["group"]: [i["id"] for i in g["items"]] for g in stash.list_groups(conn, sid, filters)["groups"]}
+
+    assert set(groups()) == {"offhand", "Gloves", "Flask", "jewel", "relic", "waystone", "tablet"}
+    assert groups(section="map") == {"waystone": [ids["waystone_magic.txt"], ids["waystone_normal.txt"]],
+                                     "tablet": [ids["tablet_magic.txt"]]}
+    assert groups(section="gear", group="Gloves") == {"Gloves": [ids["gloves_unique.txt"]]}
+    assert groups(section="other") == {}
+    assert stash.matching_item_ids(conn, sid, {"group": "relic"}) == [ids["relic_magic.txt"]]
+    with pytest.raises(stash.StashError, match="unknown section"):
+        stash.list_items(conn, sid, {"section": "gems"})
+    # The group on an item is the one SQL lists it under.
+    for g in stash.list_groups(conn, sid)["groups"]:
+        assert {i["group"] for i in g["items"]} == {g["group"]}
+    tiers = [i["tier"] for i in stash.list_items(conn, sid, {"category": "waystone"})["items"]]
+    assert tiers == [1, 3]
+
+
 def test_relics_and_map_items_stay_out_of_gear_comparisons(scoped):  # noqa: F811
     conn, scope = scoped
     for name in ("relic_magic.txt", "tablet_normal.txt", "tablet_normal.txt"):  # the last one waits for review
@@ -69,3 +102,15 @@ def test_relics_and_map_items_stay_out_of_gear_comparisons(scoped):  # noqa: F81
 def test_appraisal_says_there_are_no_tiers_for_relics():
     out = appraise.appraise_parsed(None, itemtext.parse(text("relic_magic.txt")))
     assert out["verdict"]["level"] == "unknown" and "Relic" in out["reason"] and out["lines"] == []
+
+
+def test_window_knows_every_section_and_group():
+    block = re.search(r"const STASH_GROUPS = \{(.*?)\n\};", JS, re.DOTALL).group(1)
+    shown = {k.strip('"'): s for k, s in re.findall(r'^\s*("[^"]+"|\w+): \{ section: "(\w+)"', block, re.M)}
+    split = {"armour": ["Helmet", "Body Armour", "Gloves", "Boots"], "jewellery": ["Amulet", "Ring", "Belt"],
+             "flask": ["Flask", "Charm"]}
+    expected = {g: section for section, categories in stash.SECTIONS.items()
+                for c in categories for g in split.get(c, [c])}
+    assert shown == {**expected, "other": "other"}
+    tabs = re.search(r"const STASH_SECTIONS = (\[.*?\]);", JS).group(1)
+    assert re.findall(r'\["(\w*)"', tabs) == ["", *stash.SECTIONS, stash.OTHER_SECTION]

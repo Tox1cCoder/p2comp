@@ -87,7 +87,7 @@ The window has nine screens:
 |---|---|
 | So sánh guide | The character against the guide stage you are at (**Đang ở**), or the one for its level |
 | Nhân vật | Equipment laid out like the in-game inventory, with in-game style tooltips |
-| Kho đồ | Your item list: scan, paste, import from PoB, review, archive, undo |
+| Kho đồ | Your item list in sections (Trang bị, Jewel, Relic, Đồ map): scan, paste, import from PoB, review, archive, undo |
 | Tối ưu đồ | Item comparison, upgrade search, whole-set optimisation, build comparison with your gear |
 | Tiến độ | Campaign progress, missed rewards, next actions, Client.txt and manual entries |
 | Trận đánh | Battle picker by act, troop cards per character and league, card-swap recommendation |

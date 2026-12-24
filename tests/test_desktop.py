@@ -149,21 +149,21 @@ def test_stash_groups_page_and_select_the_same_filtered_items(shop):
 
     filters = {"tab": "Sell"}
     listing = api.stash_groups(scope_id, filters)
-    groups = {g["category"]: g for g in listing["groups"]}
+    groups = {g["group"]: g for g in listing["groups"]}
     assert listing["total"] == 15
-    assert set(groups) == {"jewellery", "waystone"}
+    assert set(groups) == {"Ring", "waystone"}
     assert [i["id"] for i in groups["waystone"]["items"]] == [map_id]
-    rings = groups["jewellery"]
+    rings = groups["Ring"]
     assert rings["total"] == 14 and [i["id"] for i in rings["items"]] == ring_ids[:2:-1]
 
-    ring_filter = {**filters, "category": "jewellery"}
+    ring_filter = {**filters, "group": "Ring"}
     rest = api.stash_list(scope_id, ring_filter, rings["next_cursor"])
     assert [i["id"] for i in rest["items"]] == ring_ids[2:0:-1]
     selected = api.stash_matching_ids(scope_id, ring_filter)
     assert sorted(selected) == ring_ids[1:]
     batch = api.stash_delete(scope_id, selected)
     assert batch["deleted"] == 14
-    assert api.stash_groups(scope_id, filters)["groups"][0]["category"] == "waystone"
+    assert api.stash_groups(scope_id, filters)["groups"][0]["group"] == "waystone"
     assert api.stash_undo_many(scope_id, batch["event_ids"])["undone"] == 14
     assert api.stash_groups(scope_id, filters)["total"] == 15
 
